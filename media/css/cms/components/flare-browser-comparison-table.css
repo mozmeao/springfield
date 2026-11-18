@@ -178,7 +178,7 @@
     margin: 0;
 }
 
-.fl-browser-comparison-table-note {
+.fl-browser-comparison-table-supporting-text {
     color: var(--browser-comparison-table-text-color);
     font-size: var(--fl-theme-font-size-body-2xs);
     margin-block-start: var(--token-spacing-md);

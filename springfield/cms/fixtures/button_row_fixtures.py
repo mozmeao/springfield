@@ -23,7 +23,7 @@ def get_button_row_blocks() -> list[dict]:
                         "spacing": "",
                         "alignment": "",
                         "buttons": [dict(buttons["primary"], id="btnrow01-0000-0000-0000-000000000002")],
-                        "note": "",
+                        "supporting_text": "",
                         "auto_width_buttons": False,
                     },
                 }
@@ -44,7 +44,7 @@ def get_button_row_blocks() -> list[dict]:
                             dict(buttons["primary"], id="btnrow02-0000-0000-0000-000000000002"),
                             dict(buttons["secondary"], id="btnrow02-0000-0000-0000-000000000003"),
                         ],
-                        "note": "",
+                        "supporting_text": "",
                         "auto_width_buttons": False,
                     },
                 }
@@ -66,7 +66,7 @@ def get_button_row_blocks() -> list[dict]:
                             dict(buttons["secondary"], id="btnrow03-0000-0000-0000-000000000003"),
                             dict(buttons["link"], id="btnrow03-0000-0000-0000-000000000004"),
                         ],
-                        "note": "",
+                        "supporting_text": "",
                         "auto_width_buttons": False,
                     },
                 }
@@ -74,7 +74,7 @@ def get_button_row_blocks() -> list[dict]:
         ),
         section(
             heading_text="With Help Text",
-            subheading_text="The optional help text field renders a note below the buttons.",
+            subheading_text="Optional supporting text renders below the buttons.",
             section_id="btnrow04-0000-0000-0000-000000000000",
             content_blocks=[
                 {
@@ -84,7 +84,7 @@ def get_button_row_blocks() -> list[dict]:
                         "spacing": "small",
                         "alignment": "",
                         "buttons": [dict(buttons["primary"], id="btnrow04-0000-0000-0000-000000000002")],
-                        "note": '<p data-block-key="btnrow04">Optional help text can appear below the buttons.</p>',
+                        "supporting_text": '<p data-block-key="btnrow04">Optional supporting text can appear below the buttons.</p>',
                         "auto_width_buttons": False,
                     },
                 }
@@ -106,7 +106,7 @@ def get_button_row_blocks() -> list[dict]:
                             dict(buttons["primary"], id="btnrow05-0000-0000-0000-000000000002"),
                             dict(buttons["secondary"], id="btnrow05-0000-0000-0000-000000000003"),
                         ],
-                        "note": "",
+                        "supporting_text": "",
                         "auto_width_buttons": True,
                     },
                 }
@@ -135,7 +135,7 @@ def get_button_row_test_page() -> FreeFormPage2026:
         "<p>The Button Row block groups 1–3 buttons in a horizontal row. "
         "Use <b>spacing</b> to add vertical margin above the row (small or large). "
         "Use <b>alignment</b> to left-align (start), right-align (end), or center (default) the buttons. "
-        "An optional <b>help text</b> field renders as a short note below the buttons. "
+        "Optional <b>supporting text</b> renders below the buttons. "
         "When <b>orientation</b> is stacked, enable <b>auto-width buttons</b> to shrink buttons to fit "
         "their content instead of stretching full width.</p>"
     )

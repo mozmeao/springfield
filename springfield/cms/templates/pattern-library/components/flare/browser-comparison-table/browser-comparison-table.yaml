@@ -26,4 +26,4 @@ context:
           label: "No"
         - icon_name: circle-semi-filled
           label: Limited
-  note: "* Comparison reflects default settings at the time of publication."
+  supporting_text: "* Comparison reflects default settings at the time of publication."

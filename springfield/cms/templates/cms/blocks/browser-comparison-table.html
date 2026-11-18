@@ -70,9 +70,9 @@
     {% endfor %}
   </content:body>
 
-  {% if value.note %}
-    <content:note>
-      {{ value.note|richtext }}
-    </content:note>
+  {% if value.supporting_text %}
+    <content:supporting_text>
+      {{ value.supporting_text|richtext }}
+    </content:supporting_text>
   {% endif %}
 </include:browser-comparison-table>
