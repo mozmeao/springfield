@@ -1478,7 +1478,7 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
             min_num=1,
             max_num=max_buttons,
         )
-        help_text = RichTextBlock(
+        note = RichTextBlock(
             features=LIMITED_TEXT_FEATURES,
             required=False,
             label="Note",
@@ -1490,7 +1490,7 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
             label_format = "Button Row"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
-                children=["buttons", "help_text"],
+                children=["buttons", "note"],
                 settings=["orientation", "spacing", "alignment", "auto_width_buttons"],
             )
 
@@ -1635,7 +1635,7 @@ class ComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(ComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(ComparisonTableRowBlock, min_num=1)
-    fine_print = RichTextBlock(
+    note = RichTextBlock(
         features=LIMITED_TEXT_FEATURES,
         required=False,
         label="Note",
@@ -1646,7 +1646,7 @@ class ComparisonTableBlock(blocks.StructBlock):
         template = "cms/blocks/comparison-table.html"
         label = "Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "fine_print"],
+            children=["header_row", "content_rows", "note"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -1792,7 +1792,7 @@ class BrowserComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1)
-    fine_print = RichTextBlock(
+    note = RichTextBlock(
         features=LIMITED_TEXT_FEATURES,
         required=False,
         label="Note",
@@ -1803,7 +1803,7 @@ class BrowserComparisonTableBlock(blocks.StructBlock):
         template = "cms/blocks/browser-comparison-table.html"
         label = "Browser Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "fine_print"],
+            children=["header_row", "content_rows", "note"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 

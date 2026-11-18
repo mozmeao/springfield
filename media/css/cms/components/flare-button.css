@@ -488,14 +488,14 @@ Copy-to-Clipboard Button
 Button row
 ===================================================================== */
 
-.fl-button-row-help-text {
+.fl-button-row-note {
     margin-block: var(--token-spacing-md);
     margin-inline: auto;
     max-inline-size: var(--token-width-desktop-content);
     text-align: center;
 }
 
-.fl-button-row-help-text ul {
+.fl-button-row-note ul {
     display: flex;
     flex-wrap: wrap;
     gap: var(--token-spacing-lg);
@@ -506,7 +506,7 @@ Button row
     padding-inline: var(--token-spacing-lg);
 }
 
-.fl-button-row-help-text li {
+.fl-button-row-note li {
     flex: 0 1 auto;
     margin: 0;
     max-inline-size: 200px;

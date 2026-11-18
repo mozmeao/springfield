@@ -60,7 +60,7 @@ def get_icon_card_variants() -> list[dict]:
                     },
                     {
                         "type": "buttons",
-                        "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                        "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                         "id": "2026kc01-0002-0000-0000-000000000004",
                     },
                 ],
@@ -89,7 +89,7 @@ def get_icon_card_variants() -> list[dict]:
                     },
                     {
                         "type": "buttons",
-                        "value": {"spacing": "", "buttons": [buttons["ghost"]], "help_text": ""},
+                        "value": {"spacing": "", "buttons": [buttons["ghost"]], "note": ""},
                         "id": "2026kc01-0003-0000-0000-000000000004",
                     },
                 ],
@@ -118,7 +118,7 @@ def get_icon_card_variants() -> list[dict]:
                     },
                     {
                         "type": "buttons",
-                        "value": {"spacing": "", "buttons": [buttons["primary"]], "help_text": ""},
+                        "value": {"spacing": "", "buttons": [buttons["primary"]], "note": ""},
                         "id": "2026kc01-0004-0000-0000-000000000004",
                     },
                 ],

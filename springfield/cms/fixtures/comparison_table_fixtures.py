@@ -65,7 +65,7 @@ def get_comparison_table_variants() -> list[dict]:
             },
             "id": "ctbl0002-0000-0000-0000-000000000002",
         },
-        # With fine print below the table
+        # With a note below the table
         {
             "type": "comparison_table",
             "value": {
@@ -73,7 +73,7 @@ def get_comparison_table_variants() -> list[dict]:
                 "mobile_behavior": "scroll",
                 "header_row": [make_header_row("ctbl03")],
                 "content_rows": make_content_rows("ctbl03"),
-                "fine_print": '<p data-block-key="ctbl03fp">* Response times are estimates and may vary based on issue complexity.</p>',
+                "note": '<p data-block-key="ctbl03fp">* Response times are estimates and may vary based on issue complexity.</p>',
             },
             "id": "ctbl0003-0000-0000-0000-000000000003",
         },
@@ -98,7 +98,7 @@ def get_comparison_table_test_page() -> FreeFormPage2026:
             content_blocks=[variants[1]],
             section_id="ctblsec02-0000-0000-0000-000000000002",
         ),
-        section(heading_text="With fine print", content_blocks=[variants[2]], section_id="ctblsec03-0000-0000-0000-000000000003"),
+        section(heading_text="With a note", content_blocks=[variants[2]], section_id="ctblsec03-0000-0000-0000-000000000003"),
     ]
     page.upper_content = sections
     page.content = sections

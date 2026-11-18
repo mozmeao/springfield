@@ -70,9 +70,9 @@
     {% endfor %}
   </content:body>
 
-  {% if value.fine_print %}
-    <content:fine_print>
-      {{ value.fine_print|richtext }}
-    </content:fine_print>
+  {% if value.note %}
+    <content:note>
+      {{ value.note|richtext }}
+    </content:note>
   {% endif %}
 </include:browser-comparison-table>
