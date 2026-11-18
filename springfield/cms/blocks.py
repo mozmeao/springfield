@@ -620,7 +620,7 @@ class RequireAltTextMixin(blocks.StructBlock):
 
 class IconPositionBlock(blocks.ChoiceBlock):
     def __init__(self, default="after", **kwargs):
-        kwargs.setdefault("label", "Icon Position")
+        kwargs.setdefault("label", "Icon position")
         super().__init__(choices=(("before", "Before text"), ("after", "After text")), default=default, **kwargs)
 
 
