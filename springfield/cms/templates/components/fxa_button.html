@@ -15,8 +15,8 @@
 
 {% if icon_name %}
   {% set inner_html %}
-    {% if icon_position == "left" %}
-      {% set extra_class = "fl-icon-left" %}
+    {% if icon_position == "before" %}
+      {% set extra_class = "fl-icon-before" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true
@@ -24,8 +24,8 @@
       />
     {% endif %}
     {{ label }}
-    {% if icon_position == "right" %}
-      {% set extra_class = "fl-icon-right" %}
+    {% if icon_position == "after" %}
+      {% set extra_class = "fl-icon-after" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true

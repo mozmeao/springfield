@@ -11,7 +11,7 @@ context:
       - label: Learn More
         link: /learn-more/
         icon_name: forward
-        icon_position: right
+        icon_position: after
     image:
       url: /media/img/firefox/flare/placeholder-scene.png
       alt: Main Card Image
@@ -23,7 +23,7 @@ context:
       - label: Learn More
         link: /learn-more/
         icon_name: forward
-        icon_position: right
+        icon_position: after
     image:
       url: /media/img/firefox/flare/placeholder-scene.png
       alt: Main Card Image

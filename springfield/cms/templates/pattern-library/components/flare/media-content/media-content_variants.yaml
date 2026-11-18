@@ -25,7 +25,7 @@ context:
           link: testurl
           external: false
           icon_name: forward
-          icon_position: right
+          icon_position: after
       media:
         url: /media/img/firefox/flare/placeholder.png
         alt: Placeholder Image
@@ -49,12 +49,12 @@ context:
           link: testurl
           external: false
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
           theme_class: button-secondary
       media:
         url: /media/img/firefox/flare/placeholder.png
@@ -72,7 +72,7 @@ context:
           link: testurl
           external: false
           icon_name: forward
-          icon_position: right
+          icon_position: after
       media:
         url: /media/img/firefox/flare/placeholder.png
         alt: Placeholder Image
@@ -90,7 +90,7 @@ context:
           link: testurl
           external: false
           icon_name: forward
-          icon_position: right
+          icon_position: after
       video:
         url: https://www.youtube.com/watch?v=F-nFQryDB0s
         poster: /media/img/firefox/flare/placeholder.png
@@ -109,7 +109,7 @@ context:
           link: testurl
           external: false
           icon_name: forward
-          icon_position: right
+          icon_position: after
       video:
         url: https://assets.mozilla.net/video/red-pandas.webm
         poster: /media/img/firefox/flare/placeholder.png

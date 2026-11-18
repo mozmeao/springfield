@@ -81,7 +81,7 @@ def get_navigation_variants() -> list[dict]:
                             label="About Firefox features",
                             custom_url="/features/",
                             icon="forward",
-                            icon_position="right",
+                            icon_position="after",
                             block_id="2026nav0-0000-0000-0000-000000000204",
                         ),
                         nav_separator(block_id="2026nav0-0000-0000-0000-000000000205"),

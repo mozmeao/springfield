@@ -23,14 +23,6 @@
     white-space: nowrap;
 }
 
-.fl-tag .fl-icon-left {
-    margin-inline-end: var(--token-spacing-xs);
-}
-
-.fl-tag .fl-icon-right {
-    margin-inline-start: var(--token-spacing-xs);
-}
-
 .fl-tag.is-small {
     padding: var(--token-spacing-xs) var(--token-spacing-sm);
 }

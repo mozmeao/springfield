@@ -24,7 +24,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "",
                     "icon": "",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "c4c4c73d-a612-452d-b1af-f4c0810fb441",
                 },
                 "pretranslated_label": None,
@@ -49,7 +49,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "secondary",
                     "icon": "forward",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "cfdf0d2c-7eee-49c2-8747-80450e22dbdd",
                 },
                 "pretranslated_label": None,
@@ -74,7 +74,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "ghost",
                     "icon": "back",
-                    "icon_position": "left",
+                    "icon_position": "before",
                     "analytics_id": "83b0d9d6-2b49-4704-b06a-1300704e12fc",
                 },
                 "pretranslated_label": None,
@@ -99,7 +99,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "ghost",
                     "icon": "comment",
-                    "icon_position": "left",
+                    "icon_position": "before",
                     "analytics_id": "83b0d9d6-2b49-4704-b06a-1300704e12fc",
                 },
                 "pretranslated_label": None,
@@ -124,7 +124,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "gold",
                     "icon": "competitiveness",
-                    "icon_position": "left",
+                    "icon_position": "before",
                     "analytics_id": "83b0d9d6-2b49-4704-b06a-1300704e12fc",
                 },
                 "pretranslated_label": None,
@@ -149,7 +149,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "link",
                     "icon": None,
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "83b0d9d6-2b49-4704-b06a-1300704e12fc",
                 },
                 "pretranslated_label": None,
@@ -171,7 +171,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
         "external_mozilla": {
             "type": "button",
             "value": {
-                "settings": {"theme": "", "icon": "", "icon_position": "right", "analytics_id": "5383592c-13c2-407a-82fe-f099617c05d9"},
+                "settings": {"theme": "", "icon": "", "icon_position": "after", "analytics_id": "5383592c-13c2-407a-82fe-f099617c05d9"},
                 "pretranslated_label": None,
                 "custom_label": "Mozilla",
                 "link": {
@@ -194,7 +194,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "secondary",
                     "icon": "forward",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "b4adffda-872a-4f2b-b45a-63ac7cb71e91",
                 },
                 "pretranslated_label": None,
@@ -219,7 +219,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "ghost",
                     "icon": "export-data",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "77d97583-3536-48ae-a72f-6a67077b9988",
                 },
                 "pretranslated_label": None,
@@ -244,7 +244,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "ghost",
                     "icon": "search",
-                    "icon_position": "left",
+                    "icon_position": "before",
                     "analytics_id": "4c411613-ef35-46c0-9eff-3a1bef76dabd",
                 },
                 "pretranslated_label": None,
@@ -269,7 +269,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "ghost",
                     "icon": "single-user",
-                    "icon_position": "left",
+                    "icon_position": "before",
                     "analytics_id": "d9456b7f-015d-4799-a2c8-e67a2246bf4f",
                 },
                 "pretranslated_label": None,
@@ -285,7 +285,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "",
                     "icon": "downloads",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "d414c71a-feef-4106-8e77-26b01ea38237",
                     "show_default_browser_checkbox": False,
                 },
@@ -300,7 +300,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "secondary",
                     "icon": "downloads",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "d414c71a-feef-4106-8e77-26b01ea38237",
                     "show_default_browser_checkbox": True,
                 },
@@ -323,7 +323,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "",
                     "icon": "downloads",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "fb000001-0000-0000-0000-000000000001",
                 },
                 "pretranslated_label": None,
@@ -338,7 +338,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "secondary",
                     "icon": "downloads",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "fb000001-0000-0000-0000-000000000003",
                 },
                 "pretranslated_label": None,
@@ -353,7 +353,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "",
                     "icon": "device-mobile",
-                    "icon_position": "left",
+                    "icon_position": "before",
                     "analytics_id": "qrmodal1-0000-0000-0000-000000000001",
                 },
                 "pretranslated_label": None,
@@ -370,7 +370,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                 "settings": {
                     "theme": "link",
                     "icon": "play-fill",
-                    "icon_position": "right",
+                    "icon_position": "after",
                     "analytics_id": "vidmodal-0000-0000-0000-000000000001",
                 },
                 "pretranslated_label": None,
@@ -392,7 +392,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                         "settings": {
                             "theme": "ghost",
                             "icon": "back",
-                            "icon_position": "left",
+                            "icon_position": "before",
                             "analytics_id": "0fef2106-9dd4-4185-9d5d-e9c352392c15",
                         },
                         "pretranslated_label": None,
@@ -417,7 +417,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                         "settings": {
                             "theme": "ghost",
                             "icon": "diamond",
-                            "icon_position": "left",
+                            "icon_position": "before",
                             "analytics_id": "151a5822-63b4-4621-b146-4135044f21b8",
                         },
                         "pretranslated_label": None,
@@ -442,7 +442,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                         "settings": {
                             "theme": "ghost",
                             "icon": "paperclip",
-                            "icon_position": "left",
+                            "icon_position": "before",
                             "analytics_id": "2ce75501-5dc6-44cf-8609-61ee89c914b0",
                         },
                         "pretranslated_label": None,
@@ -467,7 +467,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                         "settings": {
                             "theme": "secondary",
                             "icon": "email-shield",
-                            "icon_position": "left",
+                            "icon_position": "before",
                             "analytics_id": "569de137-625d-48f7-bbfb-0fe87b43da83",
                         },
                         "pretranslated_label": None,
@@ -492,7 +492,7 @@ def get_button_variants(full=False) -> dict[str, dict]:
                         "settings": {
                             "theme": "",
                             "icon": "plane",
-                            "icon_position": "left",
+                            "icon_position": "before",
                             "analytics_id": "db29813f-1941-4e78-83ac-856943e34490",
                         },
                         "pretranslated_label": None,
@@ -779,7 +779,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "",
                                         "icon": "open-tabs",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour01-0000-0000-0000-000000000010",
                                     },
                                     "button_type": "open_new_tab",
@@ -794,7 +794,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "open-tabs",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour01-0000-0000-0000-000000000011",
                                     },
                                     "button_type": "open_new_tab_customize",
@@ -809,7 +809,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "open-tabs",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour01-0000-0000-0000-000000000012",
                                     },
                                     "button_type": "open_new_tab_customize_widgets",
@@ -851,7 +851,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "",
                                         "icon": "settings",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000010",
                                     },
                                     "button_type": "open_about_preferences",
@@ -866,7 +866,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "settings",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000011",
                                     },
                                     "button_type": "open_about_preferences_general",
@@ -881,7 +881,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "home",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000012",
                                     },
                                     "button_type": "open_about_preferences_home",
@@ -902,7 +902,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "search",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000013",
                                     },
                                     "button_type": "open_about_preferences_search",
@@ -917,7 +917,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "lock",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000014",
                                     },
                                     "button_type": "open_about_preferences_privacy",
@@ -932,7 +932,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "lock",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000023",
                                     },
                                     "button_type": "open_about_preferences_privacy_vpn",
@@ -947,7 +947,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "sparkles",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000015",
                                     },
                                     "button_type": "open_about_preferences_ai",
@@ -968,7 +968,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "sparkle-single",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000016",
                                     },
                                     "button_type": "open_about_preferences_experimental",
@@ -983,7 +983,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "sync",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000017",
                                     },
                                     "button_type": "open_about_preferences_sync",
@@ -998,7 +998,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000018",
                                     },
                                     "button_type": "open_about_preferences_more_from_mozilla",
@@ -1013,7 +1013,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000022",
                                     },
                                     "button_type": "open_about_preferences_about",
@@ -1034,7 +1034,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "sync",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000019",
                                     },
                                     "button_type": "open_about_preferences_sync_import_browser_data",
@@ -1049,7 +1049,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "sparkle-single",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000020",
                                     },
                                     "button_type": "set_newtab_wallpaper",
@@ -1065,7 +1065,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "secondary",
                                         "icon": "",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour02-0000-0000-0000-000000000021",
                                     },
                                     "button_type": "set_treatment_tag",
@@ -1108,7 +1108,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "",
                                         "icon": "shield-checkmark",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour03-0000-0000-0000-000000000010",
                                     },
                                     "button_type": "open_protections_report",
@@ -1153,7 +1153,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "",
                                         "icon": "sparkles",
-                                        "icon_position": "left",
+                                        "icon_position": "before",
                                         "analytics_id": "uitour04-0000-0000-0000-000000000010",
                                     },
                                     "button_type": "open_smart_window",
@@ -1198,7 +1198,7 @@ def get_button_blocks() -> list[dict]:
                                     "settings": {
                                         "theme": "",
                                         "icon": "",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "uitour05-0000-0000-0000-000000000010",
                                     },
                                     "button_type": "pin_to_taskbar",
