@@ -38,6 +38,7 @@
 - Every field that sets where a QR code points is now called "QR Code URL", with the same help text: the QR Code block, Mobile Store Button / QR Code, Home Kit Banner, QR Code Modal Button, the Banner, QR Code and Floating QR Code snippets, and the page-level "Override QR Code URL". If you leave off `https://` it is added when you save, `http://` is changed to `https://`, and `tel:`, `mailto:` and `sms:` links are kept as they are. Anything else, like plain text, shows an error.
 - "Icon position" on buttons, nav links and tags, and the Roadmap button's icon position, now offer "Before text" and "After text". Existing buttons were converted and their icons stay on the same side. In right-to-left languages, "Before text" means the icon comes first in reading order.
 - The Roadmap "Learn more" button now shows its arrow icon.
+- The text under a Button Row, at the end of a Tab, and under the Comparison and Browser Comparison tables is now called "Note" in every block. Notes allow the same short formatting as headings (bold, italic, links and the Firefox logo), so lists, headings, images and embeds can no longer be added to the Button Row note.
 
 ## 2026-11-17
 
