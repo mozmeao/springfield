@@ -29,4 +29,4 @@ context:
         - content: Business reviews
         - content: Quarterly
         - content: "—"
-  note: "* Response times are estimates and may vary based on issue complexity."
+  supporting_text: "* Response times are estimates and may vary based on issue complexity."

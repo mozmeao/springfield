@@ -4386,7 +4386,7 @@ def comparison_cell_is_filled(cell_data: dict) -> bool:
 
 
 def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_class: str = "fl-comparison-table"):
-    """Assert a comparison table's cells, highlight and note.
+    """Assert a comparison table's cells, highlight and supporting text.
 
     Shared by the comparison table and the browser comparison table, which render
     the same rows into their own set of classes.
@@ -4441,12 +4441,12 @@ def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_c
             if cell_data["column_span"] > 1:
                 assert cell_el.get("colspan") == str(cell_data["column_span"])
 
-    note = value.get("note")
-    note_el = wrapper_el.find("div", class_=f"{table_class}-note")
-    if note:
-        assert note_el.get_text(strip=True) == BeautifulSoup(note, "html.parser").get_text(strip=True)
+    supporting_text = value.get("supporting_text")
+    supporting_text_el = wrapper_el.find("div", class_=f"{table_class}-supporting-text")
+    if supporting_text:
+        assert supporting_text_el.get_text(strip=True) == BeautifulSoup(supporting_text, "html.parser").get_text(strip=True)
     else:
-        assert note_el is None
+        assert supporting_text_el is None
 
 
 def test_comparison_table_variants(index_page, rf):
@@ -4958,17 +4958,17 @@ def test_button_row_block_honours_max_buttons_override():
 @pytest.mark.parametrize(
     "block, field_name, help_text",
     [
-        (ButtonRowBlock(), "note", "Optional short text shown below the buttons."),
-        (TabBlock(), "note", "Optional short text shown at the end of the tab."),
-        (ComparisonTableBlock(), "note", "Optional short text shown below the table."),
-        (BrowserComparisonTableBlock(), "note", "Optional short text shown below the table."),
+        (ButtonRowBlock(), "supporting_text", "Optional short text shown below the buttons."),
+        (TabBlock(), "supporting_text", "Optional short text shown at the end of the tab."),
+        (ComparisonTableBlock(), "supporting_text", "Optional short text shown below the table."),
+        (BrowserComparisonTableBlock(), "supporting_text", "Optional short text shown below the table."),
     ],
 )
-def test_note_fields_share_label_help_text_and_limited_features(block, field_name, help_text):
-    note = block.child_blocks[field_name]
-    assert note.label == "Note"
-    assert note.field.help_text == help_text
-    assert note.features == LIMITED_TEXT_FEATURES
+def test_supporting_text_fields_share_label_help_text_and_limited_features(block, field_name, help_text):
+    supporting_text = block.child_blocks[field_name]
+    assert supporting_text.label == "Supporting text"
+    assert supporting_text.field.help_text == help_text
+    assert supporting_text.features == LIMITED_TEXT_FEATURES
 
 
 def test_cards_list_block_passes_max_buttons_down_to_cards():
@@ -5194,14 +5194,14 @@ def test_uitour_button_treatment_tag_name_is_not_translatable():
     assert UITourButtonBlock().child_blocks["treatment_tag_name"].get_translatable_segments("wnp-show-callout") == []
 
 
-def _make_button_row_raw(count=1, spacing="", alignment="", note="", auto_width_buttons=False):
+def _make_button_row_raw(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btnrow-{i}") for i in range(count)]
     return {
         "spacing": spacing,
         "alignment": alignment,
         "buttons": buttons,
-        "note": note,
+        "supporting_text": supporting_text,
         "auto_width_buttons": auto_width_buttons,
     }
 
@@ -5239,16 +5239,16 @@ def test_button_row_no_spacing_class_when_empty(rf):
     assert "fl-buttons-spacing" not in html
 
 
-def test_button_row_renders_note(rf):
-    raw = _make_button_row_raw(note='<p data-block-key="test">Note text here.</p>')
+def test_button_row_renders_supporting_text(rf):
+    raw = _make_button_row_raw(supporting_text='<p data-block-key="test">Supporting text here.</p>')
     html = _render_button_row(raw, rf)
-    assert "fl-button-row-note" in html
-    assert "Note text here." in html
+    assert "fl-button-row-supporting-text" in html
+    assert "Supporting text here." in html
 
 
-def test_button_row_omits_note_div_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(note=""), rf)
-    assert "fl-button-row-note" not in html
+def test_button_row_omits_supporting_text_div_when_empty(rf):
+    html = _render_button_row(_make_button_row_raw(supporting_text=""), rf)
+    assert "fl-button-row-supporting-text" not in html
 
 
 def test_button_row_renders_auto_width_buttons_class(rf):
@@ -5731,7 +5731,7 @@ def _tab_value(referral_controls=True, **overrides):
         "tab_name": "First tab",
         "heading": "<p>Tab heading</p>",
         "description": "<p>Tab description</p>",
-        "note": "<p>Tab note</p>",
+        "supporting_text": "<p>Tab supporting text</p>",
         "referral_controls": [],
     }
     if referral_controls is True:
@@ -6115,7 +6115,7 @@ def test_tab_block_renders_when_referral_controls_key_absent_from_stored_json():
         "tab_name": "Legacy tab",
         "heading": "<p>Legacy heading</p>",
         "description": "<p>Legacy description</p>",
-        "note": "<p>Legacy note</p>",
+        "supporting_text": "<p>Legacy supporting text</p>",
     }
     value = block.to_python(legacy_raw)
 
@@ -6137,7 +6137,7 @@ def test_tab_block_omits_referral_controls_when_invite_url_missing():
     assert soup.find("button", attrs={"data-js": "fl-copy-to-clipboard"}) is None
 
 
-def test_tab_block_renders_referral_controls_between_description_and_note():
+def test_tab_block_renders_referral_controls_between_description_and_supporting_text():
     soup = BeautifulSoup(_render_tab(), "html.parser")
     panel = soup.find("div", class_="fl-tab")
 
@@ -6148,10 +6148,10 @@ def test_tab_block_renders_referral_controls_between_description_and_note():
             order.append("description")
         elif "fl-referral-controls" in classes:
             order.append("controls")
-        elif "fl-tab-note" in classes:
-            order.append("note")
+        elif "fl-tab-supporting-text" in classes:
+            order.append("supporting_text")
 
-    assert order == ["description", "controls", "note"]
+    assert order == ["description", "controls", "supporting_text"]
 
 
 # Impact dashboard / badges (inside TabBlock)
@@ -6355,7 +6355,7 @@ def test_tab_block_renders_badge_without_image():
     assert _badge_elements(soup)[0].find("div", class_="fl-badge-media") is None
 
 
-def test_tab_block_renders_impact_dash_between_referral_controls_and_note():
+def test_tab_block_renders_impact_dash_between_referral_controls_and_supporting_text():
     html = _render_tab(install_count=5, impact_dash=_impact_dash([_badge(1)]))
     panel = BeautifulSoup(html, "html.parser").find("div", class_="fl-tab")
 
@@ -6368,10 +6368,10 @@ def test_tab_block_renders_impact_dash_between_referral_controls_and_note():
             order.append("controls")
         elif "fl-impact-dash" in classes:
             order.append("impact_dash")
-        elif "fl-tab-note" in classes:
-            order.append("note")
+        elif "fl-tab-supporting-text" in classes:
+            order.append("supporting_text")
 
-    assert order == ["description", "controls", "impact_dash", "note"]
+    assert order == ["description", "controls", "impact_dash", "supporting_text"]
 
 
 @pytest.mark.django_db

@@ -170,7 +170,7 @@ def _build_upper_content():
     def _button_row(row_id, buttons):
         return {
             "type": "button_row",
-            "value": {"spacing": "", "buttons": buttons, "note": ""},
+            "value": {"spacing": "", "buttons": buttons, "supporting_text": ""},
             "id": row_id,
         }
 
