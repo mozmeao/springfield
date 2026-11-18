@@ -124,7 +124,7 @@ def get_button_row_test_page() -> FreeFormPage2026:
         slug=slug,
         parent=index_page,
         defaults={
-            "title": "Buttons with layout",
+            "title": "Buttons with Layout",
         },
     )
 
@@ -132,7 +132,7 @@ def get_button_row_test_page() -> FreeFormPage2026:
     page.upper_content = with_fresh_ids(blocks)
     page.content = with_fresh_ids(blocks)
     page.docs = (
-        "<p>The Buttons with layout block groups 1–3 buttons in a horizontal row. "
+        "<p>The Buttons with Layout block groups 1–3 buttons in a horizontal row. "
         "Use <b>spacing</b> to add vertical margin above the row (small or large). "
         "Use <b>alignment</b> to left-align (start), right-align (end), or center (default) the buttons. "
         "Optional <b>supporting text</b> renders below the buttons. "

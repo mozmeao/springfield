@@ -7601,4 +7601,4 @@ def test_buttons_fields_are_labelled_by_the_number_allowed(block, label):
 
 
 def test_button_row_is_shown_as_buttons_with_layout():
-    assert ButtonRowBlock().meta.label == "Buttons with layout"
+    assert ButtonRowBlock().meta.label == "Buttons with Layout"
