@@ -83,7 +83,7 @@ def buttons_block(block_id, buttons):
     return {"type": "buttons", "value": buttons, "id": block_id}
 
 
-def button_row(block_id, buttons, orientation="horizontal", spacing="", alignment="", note=""):
+def button_row(block_id, buttons, orientation="horizontal", spacing="", alignment="", supporting_text=""):
     return {
         "type": "button_row",
         "value": {
@@ -91,7 +91,7 @@ def button_row(block_id, buttons, orientation="horizontal", spacing="", alignmen
             "spacing": spacing,
             "alignment": alignment,
             "buttons": buttons,
-            "note": note,
+            "supporting_text": supporting_text,
         },
         "id": block_id,
     }

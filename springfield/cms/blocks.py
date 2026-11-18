@@ -1478,10 +1478,10 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
             min_num=1,
             max_num=max_buttons,
         )
-        note = RichTextBlock(
+        supporting_text = RichTextBlock(
             features=LIMITED_TEXT_FEATURES,
             required=False,
-            label="Note",
+            label="Supporting text",
             help_text="Optional short text shown below the buttons.",
         )
 
@@ -1490,7 +1490,7 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
             label_format = "Button Row"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
-                children=["buttons", "note"],
+                children=["buttons", "supporting_text"],
                 settings=["orientation", "spacing", "alignment", "auto_width_buttons"],
             )
 
@@ -1635,10 +1635,10 @@ class ComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(ComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(ComparisonTableRowBlock, min_num=1)
-    note = RichTextBlock(
+    supporting_text = RichTextBlock(
         features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Note",
+        label="Supporting text",
         help_text="Optional short text shown below the table.",
     )
 
@@ -1646,7 +1646,7 @@ class ComparisonTableBlock(blocks.StructBlock):
         template = "cms/blocks/comparison-table.html"
         label = "Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "note"],
+            children=["header_row", "content_rows", "supporting_text"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -1792,10 +1792,10 @@ class BrowserComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1)
-    note = RichTextBlock(
+    supporting_text = RichTextBlock(
         features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Note",
+        label="Supporting text",
         help_text="Optional short text shown below the table.",
     )
 
@@ -1803,7 +1803,7 @@ class BrowserComparisonTableBlock(blocks.StructBlock):
         template = "cms/blocks/browser-comparison-table.html"
         label = "Browser Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "note"],
+            children=["header_row", "content_rows", "supporting_text"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -2376,10 +2376,10 @@ class TabBlock(blocks.StructBlock):
     impact_dash = TabImpactDashBlock(max_num=1, min_num=0, required=False)
     comparison_table = TabComparisonTableBlock(max_num=1, min_num=0, required=False)
     browser_comparison_table = TabBrowserComparisonTableBlock(max_num=1, min_num=0, required=False)
-    note = RichTextBlock(
+    supporting_text = RichTextBlock(
         features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Note",
+        label="Supporting text",
         help_text="Optional short text shown at the end of the tab.",
     )
 

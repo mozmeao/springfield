@@ -144,7 +144,7 @@
     }
 }
 
-.fl-comparison-table-note {
+.fl-comparison-table-supporting-text {
     color: var(--comparison-table-text-color);
     font-size: var(--fl-theme-font-size-body-2xs);
     margin-block-start: var(--token-spacing-md);

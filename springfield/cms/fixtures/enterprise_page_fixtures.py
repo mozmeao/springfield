@@ -353,7 +353,7 @@ def enterprise_content():
                     size="large",
                 )
             ],
-            note=(
+            supporting_text=(
                 '<p data-block-key="entb10help">Not ready for Firefox Enterprise?<br/>'
                 f'<a href="{DOWNLOAD_URL}">Download Firefox for your organization for free.</a></p>'
             ),
