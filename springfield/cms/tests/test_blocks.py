@@ -4386,7 +4386,7 @@ def comparison_cell_is_filled(cell_data: dict) -> bool:
 
 
 def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_class: str = "fl-comparison-table"):
-    """Assert a comparison table's cells, highlight and fine print.
+    """Assert a comparison table's cells, highlight and note.
 
     Shared by the comparison table and the browser comparison table, which render
     the same rows into their own set of classes.
@@ -4441,12 +4441,12 @@ def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_c
             if cell_data["column_span"] > 1:
                 assert cell_el.get("colspan") == str(cell_data["column_span"])
 
-    fine_print = value.get("fine_print")
-    fine_print_el = wrapper_el.find("div", class_=f"{table_class}-fine-print")
-    if fine_print:
-        assert fine_print_el.get_text(strip=True) == BeautifulSoup(fine_print, "html.parser").get_text(strip=True)
+    note = value.get("note")
+    note_el = wrapper_el.find("div", class_=f"{table_class}-note")
+    if note:
+        assert note_el.get_text(strip=True) == BeautifulSoup(note, "html.parser").get_text(strip=True)
     else:
-        assert fine_print_el is None
+        assert note_el is None
 
 
 def test_comparison_table_variants(index_page, rf):
@@ -4958,10 +4958,10 @@ def test_button_row_block_honours_max_buttons_override():
 @pytest.mark.parametrize(
     "block, field_name, help_text",
     [
-        (ButtonRowBlock(), "help_text", "Optional short text shown below the buttons."),
+        (ButtonRowBlock(), "note", "Optional short text shown below the buttons."),
         (TabBlock(), "note", "Optional short text shown at the end of the tab."),
-        (ComparisonTableBlock(), "fine_print", "Optional short text shown below the table."),
-        (BrowserComparisonTableBlock(), "fine_print", "Optional short text shown below the table."),
+        (ComparisonTableBlock(), "note", "Optional short text shown below the table."),
+        (BrowserComparisonTableBlock(), "note", "Optional short text shown below the table."),
     ],
 )
 def test_note_fields_share_label_help_text_and_limited_features(block, field_name, help_text):
@@ -5194,14 +5194,14 @@ def test_uitour_button_treatment_tag_name_is_not_translatable():
     assert UITourButtonBlock().child_blocks["treatment_tag_name"].get_translatable_segments("wnp-show-callout") == []
 
 
-def _make_button_row_raw(count=1, spacing="", alignment="", help_text="", auto_width_buttons=False):
+def _make_button_row_raw(count=1, spacing="", alignment="", note="", auto_width_buttons=False):
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btnrow-{i}") for i in range(count)]
     return {
         "spacing": spacing,
         "alignment": alignment,
         "buttons": buttons,
-        "help_text": help_text,
+        "note": note,
         "auto_width_buttons": auto_width_buttons,
     }
 
@@ -5239,16 +5239,16 @@ def test_button_row_no_spacing_class_when_empty(rf):
     assert "fl-buttons-spacing" not in html
 
 
-def test_button_row_renders_help_text(rf):
-    raw = _make_button_row_raw(help_text='<p data-block-key="test">Help text here.</p>')
+def test_button_row_renders_note(rf):
+    raw = _make_button_row_raw(note='<p data-block-key="test">Note text here.</p>')
     html = _render_button_row(raw, rf)
-    assert "fl-button-row-help-text" in html
-    assert "Help text here." in html
+    assert "fl-button-row-note" in html
+    assert "Note text here." in html
 
 
-def test_button_row_omits_help_text_div_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(help_text=""), rf)
-    assert "fl-button-row-help-text" not in html
+def test_button_row_omits_note_div_when_empty(rf):
+    html = _render_button_row(_make_button_row_raw(note=""), rf)
+    assert "fl-button-row-note" not in html
 
 
 def test_button_row_renders_auto_width_buttons_class(rf):

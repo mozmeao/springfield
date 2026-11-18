@@ -40,7 +40,7 @@ def _illustration_card(card_id, eyebrow, headline, content, media, buttons):
         card_content.append(
             {
                 "type": "buttons",
-                "value": {"orientation": "horizontal", "spacing": "", "buttons": buttons, "help_text": ""},
+                "value": {"orientation": "horizontal", "spacing": "", "buttons": buttons, "note": ""},
                 "id": f"{card_id[:8]}-0000-0000-0000-000000000004",
             }
         )

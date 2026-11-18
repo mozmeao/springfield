@@ -23,7 +23,7 @@ def get_button_row_blocks() -> list[dict]:
                         "spacing": "",
                         "alignment": "",
                         "buttons": [dict(buttons["primary"], id="btnrow01-0000-0000-0000-000000000002")],
-                        "help_text": "",
+                        "note": "",
                         "auto_width_buttons": False,
                     },
                 }
@@ -44,7 +44,7 @@ def get_button_row_blocks() -> list[dict]:
                             dict(buttons["primary"], id="btnrow02-0000-0000-0000-000000000002"),
                             dict(buttons["secondary"], id="btnrow02-0000-0000-0000-000000000003"),
                         ],
-                        "help_text": "",
+                        "note": "",
                         "auto_width_buttons": False,
                     },
                 }
@@ -66,7 +66,7 @@ def get_button_row_blocks() -> list[dict]:
                             dict(buttons["secondary"], id="btnrow03-0000-0000-0000-000000000003"),
                             dict(buttons["link"], id="btnrow03-0000-0000-0000-000000000004"),
                         ],
-                        "help_text": "",
+                        "note": "",
                         "auto_width_buttons": False,
                     },
                 }
@@ -84,7 +84,7 @@ def get_button_row_blocks() -> list[dict]:
                         "spacing": "small",
                         "alignment": "",
                         "buttons": [dict(buttons["primary"], id="btnrow04-0000-0000-0000-000000000002")],
-                        "help_text": '<p data-block-key="btnrow04">Optional help text can appear below the buttons.</p>',
+                        "note": '<p data-block-key="btnrow04">Optional help text can appear below the buttons.</p>',
                         "auto_width_buttons": False,
                     },
                 }
@@ -106,7 +106,7 @@ def get_button_row_blocks() -> list[dict]:
                             dict(buttons["primary"], id="btnrow05-0000-0000-0000-000000000002"),
                             dict(buttons["secondary"], id="btnrow05-0000-0000-0000-000000000003"),
                         ],
-                        "help_text": "",
+                        "note": "",
                         "auto_width_buttons": True,
                     },
                 }

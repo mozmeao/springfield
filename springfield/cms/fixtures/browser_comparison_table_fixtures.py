@@ -81,7 +81,7 @@ def get_browser_comparison_table_variants() -> list[dict]:
             },
             "id": "bctbl002-0000-0000-0000-000000000002",
         },
-        # With fine print below the table
+        # With a note below the table
         {
             "type": "browser_comparison_table",
             "value": {
@@ -89,7 +89,7 @@ def get_browser_comparison_table_variants() -> list[dict]:
                 "mobile_behavior": "stacked",
                 "header_row": [make_header_row("bctbl03")],
                 "content_rows": make_content_rows("bctbl03"),
-                "fine_print": '<p data-block-key="bctbl03fp">* Comparison reflects default settings at the time of publication.</p>',
+                "note": '<p data-block-key="bctbl03fp">* Comparison reflects default settings at the time of publication.</p>',
             },
             "id": "bctbl003-0000-0000-0000-000000000003",
         },
@@ -116,7 +116,7 @@ def get_browser_comparison_table_test_page() -> FreeFormPage2026:
             section_id="bctblsec1-0000-0000-0000-000000000001",
         ),
         section(heading_text="Scroll — highlighted column 3", content_blocks=[variants[1]], section_id="bctblsec2-0000-0000-0000-000000000002"),
-        section(heading_text="With fine print", content_blocks=[variants[2]], section_id="bctblsec3-0000-0000-0000-000000000003"),
+        section(heading_text="With a note", content_blocks=[variants[2]], section_id="bctblsec3-0000-0000-0000-000000000003"),
     ]
     page.upper_content = sections
     page.content = sections

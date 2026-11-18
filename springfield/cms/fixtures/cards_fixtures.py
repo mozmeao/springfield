@@ -54,7 +54,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["primary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["primary"]], "note": ""},
                     "id": "2026sc01-0001-0000-0000-000000000004",
                 },
             ],
@@ -84,7 +84,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "note": ""},
                     "id": "2026sc01-0002-0000-0000-000000000004",
                 },
             ],
@@ -114,7 +114,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "note": ""},
                     "id": "2026sc01-0003-0000-0000-000000000004",
                 },
             ],
@@ -144,7 +144,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                     "id": "2026sc01-0004-0000-0000-000000000004",
                 },
             ],
@@ -266,7 +266,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                     "id": "2026ic01-0001-0000-0000-000000000005",
                 },
             ],
@@ -298,7 +298,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                     "id": "2026ic01-0002-0000-0000-000000000005",
                 },
             ],
@@ -330,7 +330,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                     "id": "2026ic01-0003-0000-0000-000000000004",
                 },
             ],
@@ -362,7 +362,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                     "id": "2026ic01-0004-0000-0000-000000000004",
                 },
             ],
@@ -590,7 +590,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["primary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["primary"]], "note": ""},
                     "id": "2026oc01-0001-0000-0000-000000000003",
                 },
             ],
@@ -621,7 +621,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "note": ""},
                     "id": "2026oc01-0002-0000-0000-000000000004",
                 },
             ],
@@ -646,7 +646,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "note": ""},
                     "id": "2026oc01-0003-0000-0000-000000000003",
                 },
             ],
@@ -676,7 +676,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "note": ""},
                     "id": "2026oc01-0004-0000-0000-000000000004",
                 },
             ],
