@@ -88,19 +88,19 @@
      data-cta-position="{{ block_position }}"
      data-cta-uid="{{ analytics_id }}"
   >
-    {% if icon_name and icon_position == "left" %}
+    {% if icon_name and icon_position == "before" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true
-        extra_class="fl-icon-left"
+        extra_class="fl-icon-before"
       />
     {% endif %}
     {{ label }}
-    {% if icon_name and icon_position == "right" %}
+    {% if icon_name and icon_position == "after" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true
-        extra_class="fl-icon-right"
+        extra_class="fl-icon-after"
       />
     {% endif %}
   </a>

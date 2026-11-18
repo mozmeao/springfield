@@ -2,7 +2,7 @@ name: "Firefox Account Button"
 context:
     label: "Sign in to Firefox Account"
     icon_name: 'forward'
-    icon_position: 'right'
+    icon_position: 'after'
     utm_parameters:
         utm_source: "www.firefox.com"
         utm_medium: "referral"

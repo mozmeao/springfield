@@ -13,7 +13,7 @@ context:
       theme_class: ""
       external: false
       icon_name: ""
-      icon_position: "right"
+      icon_position: "after"
   media:
     url: /media/img/firefox/flare/placeholder.png
     alt: Firefox browser window

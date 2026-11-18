@@ -69,7 +69,7 @@ def get_mobile_browsers_cards():
     link_button_settings = {
         "theme": "link",
         "icon": None,
-        "icon_position": "right",
+        "icon_position": "after",
         "analytics_id": "",
     }
 
@@ -263,7 +263,7 @@ def get_set_as_default_button_block() -> dict:
                                 "settings": {
                                     "theme": "",
                                     "icon": "",
-                                    "icon_position": "right",
+                                    "icon_position": "after",
                                     "analytics_id": "sad00001-0000-0000-0000-000000000002",
                                 },
                                 "pretranslated_label": None,

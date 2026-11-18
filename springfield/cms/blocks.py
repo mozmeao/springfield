@@ -618,6 +618,12 @@ class RequireAltTextMixin(blocks.StructBlock):
         return cleaned
 
 
+class IconPositionBlock(blocks.ChoiceBlock):
+    def __init__(self, default="after", **kwargs):
+        kwargs.setdefault("label", "Icon Position")
+        super().__init__(choices=(("before", "Before text"), ("after", "After text")), default=default, **kwargs)
+
+
 class IconChoiceBlock(ThumbnailChoiceBlock):
     def __init__(self, thumbnail_size=20, **kwargs):
         super().__init__(
@@ -891,12 +897,7 @@ def BaseButtonSettings(themes=BUTTON_THEMES, **kwargs):
             inline_form=True,
         )
         icon = IconChoiceBlock(required=False)
-        icon_position = blocks.ChoiceBlock(
-            choices=(("left", "Left"), ("right", "Right")),
-            default="right",
-            label="Icon Position",
-            inline_form=True,
-        )
+        icon_position = IconPositionBlock(inline_form=True)
         analytics_id = UUIDBlock(
             label="Analytics ID",
             help_text="Unique identifier for analytics tracking. Leave blank to auto-generate.",
@@ -1287,12 +1288,7 @@ def DownloadFirefoxButtonSettings(themes=BUTTON_THEMES, **kwargs):
             label="Button Size",
             inline_form=True,
         )
-        icon_position = blocks.ChoiceBlock(
-            choices=(("left", "Left"), ("right", "Right")),
-            default="right",
-            label="Icon Position",
-            inline_form=True,
-        )
+        icon_position = IconPositionBlock(inline_form=True)
         icon = IconChoiceBlock(required=False)
         analytics_id = UUIDBlock(
             label="Analytics ID",
@@ -1526,12 +1522,7 @@ class CTABlock(blocks.StructBlock):
 class TagBlock(blocks.StructBlock):
     title = blocks.CharBlock()
     icon = IconChoiceBlock()
-    icon_position = blocks.ChoiceBlock(
-        choices=(("before", "Before"), ("after", "After")),
-        default="before",
-        label="Icon Position",
-        inline_form=True,
-    )
+    icon_position = IconPositionBlock(default="before", inline_form=True)
     color = blocks.ChoiceBlock(
         choices=[
             ("purple", "Purple"),
@@ -4133,9 +4124,7 @@ class RoadmapItemBlock(blocks.StructBlock):
     # to make it more flexible like the figma designs.
     secondary_button_link = SpringfieldLinkBlock(required=False, label="Primary Button Link")
     secondary_button_icon = IconChoiceBlock(required=False, label="Primary Button Icon")
-    secondary_button_icon_position = blocks.ChoiceBlock(
-        choices=[("left", "Left"), ("right", "Right")], default="right", label="Primary Button Icon Position"
-    )
+    secondary_button_icon_position = IconPositionBlock(label="Primary Button Icon Position")
     secondary_button_label = blocks.CharBlock(required=False, label="Primary Button Label")
     secondary_button_analytics_id = UUIDBlock(
         label="Primary Button Analytics ID",
@@ -4703,12 +4692,7 @@ class NavLinkValue(blocks.StructValue):
 class NavLinkBlock(LabelSourceMixin, blocks.StructBlock):
     link = SpringfieldLinkBlock()
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4747,12 +4731,7 @@ class NavWhatsNewLinkBlock(LabelSourceMixin, blocks.StructBlock):
     """A link to the What's New Index page when available for the active locale"""
 
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4780,12 +4759,7 @@ class NavWhatsNextLinkBlock(LabelSourceMixin, blocks.StructBlock):
     """A link to the What's Next page when available for the active locale"""
 
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
