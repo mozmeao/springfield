@@ -7678,13 +7678,13 @@ def test_code_block_saved_without_a_caption_can_be_translated():
 @pytest.mark.parametrize(
     "block, field_name, label, default",
     [
-        (ButtonBlock().child_blocks["settings"], "icon_position", "Icon Position", "after"),
-        (UITourButtonBlock().child_blocks["settings"], "icon_position", "Icon Position", "after"),
-        (TagBlock(), "icon_position", "Icon Position", "before"),
+        (ButtonBlock().child_blocks["settings"], "icon_position", "Icon position", "after"),
+        (UITourButtonBlock().child_blocks["settings"], "icon_position", "Icon position", "after"),
+        (TagBlock(), "icon_position", "Icon position", "before"),
         (RoadmapItemBlock(), "secondary_button_icon_position", "Primary Button Icon Position", "after"),
-        (NavLinkBlock(), "icon_position", "Icon Position", "before"),
-        (NavWhatsNewLinkBlock(), "icon_position", "Icon Position", "before"),
-        (NavWhatsNextLinkBlock(), "icon_position", "Icon Position", "before"),
+        (NavLinkBlock(), "icon_position", "Icon position", "before"),
+        (NavWhatsNewLinkBlock(), "icon_position", "Icon position", "before"),
+        (NavWhatsNextLinkBlock(), "icon_position", "Icon position", "before"),
     ],
 )
 def test_icon_position_fields_offer_before_and_after_text(block, field_name, label, default):
