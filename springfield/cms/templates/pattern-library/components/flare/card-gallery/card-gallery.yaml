@@ -30,6 +30,6 @@ context:
   callout_card:
     headline: Callout Card Headline
     description: This is the description for the callout card in the card gallery.
-  cta:
+  buttons:
     label: Call to Action
     link: /products/

@@ -223,7 +223,7 @@ def get_freeform_page_test_page() -> FreeFormPage2026:
                             "id": "44444444-4444-4444-4444-444444444444",
                         }
                     ],
-                    "cta": [],
+                    "buttons": [],
                 },
                 "id": "e5f6a7b8-c9d0-1234-ef01-345678901234",
             },
@@ -496,7 +496,7 @@ def get_scroll_to_see_more_snippet_test_page() -> FreeFormPage2026:
                 }
             ],
             "content": [],
-            "cta": [],
+            "buttons": [],
         },
         "id": "ssm00002-0000-0000-0000-000000000001",
     }

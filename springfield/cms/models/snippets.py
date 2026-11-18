@@ -633,12 +633,23 @@ class NavigationSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixi
         use_json_field=True,
         help_text="Where the logo links to. Falls back to the site home page if empty.",
     )
+    buttons = StreamField(
+        [("button", MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=1))],
+        blank=True,
+        # Nullable so code from the previous release, which doesn't know this column, can still insert rows.
+        null=True,
+        max_num=1,
+        use_json_field=True,
+        help_text="Override the header download button. Falls back to the default Firefox download button if empty.",
+    )
+    # Superseded by `buttons` and kept, not shown to editors or translated, until the release that
+    # drops it, so code from the previous release can still read it during the deploy.
     cta_button = StreamField(
         [("button", MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=1))],
         blank=True,
         max_num=1,
         use_json_field=True,
-        help_text="Override the header download button. Falls back to the default Firefox download button if empty.",
+        editable=False,
     )
 
     panels = [
@@ -654,7 +665,7 @@ class NavigationSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixi
             heading="Logo",
         ),
         FieldPanel("items"),
-        FieldPanel("cta_button", heading="CTA Button"),
+        FieldPanel("buttons", heading="Button"),
     ]
 
     class Meta(BaseDraftTranslatableSnippetMixin.Meta):
