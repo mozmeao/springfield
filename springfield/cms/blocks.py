@@ -1598,8 +1598,8 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
         )
 
         class Meta:
-            label = "Buttons with layout"
-            label_format = "Buttons with layout"
+            label = "Buttons with Layout"
+            label_format = "Buttons with Layout"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
                 children=["buttons", "supporting_text"],
