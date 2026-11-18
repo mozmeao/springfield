@@ -81,14 +81,14 @@
       </div>
     </content:callout_card>
 
-    {% if cta %}
-      <content:cta>
+    {% if buttons %}
+      <content:buttons>
         <include:button
-          label="{{ cta.label }}"
-          link="{{ cta.link }}"
-          icon_name="{{ cta.icon_name }}"
-          icon_position="{{ cta.icon_position }}" />
-      </content:cta>
+          label="{{ buttons.label }}"
+          link="{{ buttons.link }}"
+          icon_name="{{ buttons.icon_name }}"
+          icon_position="{{ buttons.icon_position }}" />
+      </content:buttons>
     {% endif %}
   </include:card-gallery>
 </div>

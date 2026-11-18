@@ -274,7 +274,7 @@ def get_card_gallery():
                 "headline": '<p data-block-key="5z7qg">Control your corner of the internet</p>',
                 "description": '<p data-block-key="f9aqa">Tweak settings, extensions and themes to match your vibe.</p>',
             },
-            "cta": [],
+            "buttons": [],
         },
         "id": "6f56633b-38e3-4b67-8f54-a01ac1bd080a",
     }

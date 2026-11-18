@@ -155,7 +155,7 @@ def control_layer_section():
                     "id": "ent-b3-cards-list",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "ent-b3-section",
     }
@@ -260,7 +260,7 @@ def two_ways_section():
                     "id": "ent-b6-two-column-cards",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "ent-b6-section",
     }
@@ -881,7 +881,7 @@ def get_enterprise_navigation_snippet(parent, product_page, support_page, contac
             "logo_alt": "Firefox Enterprise",
             "logo_dark": None,
             "logo_link": [{"type": "link", "value": link_value(page=parent), "id": "ent-nav-logolink"}],
-            "cta_button": [
+            "buttons": [
                 {
                     "type": "button",
                     "value": [

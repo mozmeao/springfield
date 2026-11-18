@@ -39,6 +39,7 @@
 - "Icon position" on buttons, nav links and tags, and the Roadmap button's icon position, now offer "Before text" and "After text". Existing buttons were converted and their icons stay on the same side. In right-to-left languages, "Before text" means the icon comes first in reading order.
 - The Roadmap "Learn more" button now shows its arrow icon.
 - The text under a Button Row, at the end of a Tab, and under the Comparison and Browser Comparison tables is now called "Supporting text" in every block (it was "Help text", "Note" and "Fine print"). It allows the same short formatting as headings (bold, italic, links and the Firefox logo), so lists, headings, images and embeds can no longer be added to the Button Row's supporting text. Existing text was converted.
+- "Button Row" is now called "Buttons with layout". Fields that hold buttons are called "Button" when they allow one and "Buttons" when they allow more: Section and Card Gallery's "Call to Action" is now "Button", Showcase's is now "Buttons", and the navigation's "CTA Button" is now "Button". Existing content was converted.
 
 ## 2026-11-17
 
