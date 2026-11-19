@@ -105,7 +105,7 @@ def get_section_test_page() -> FreeFormPage2026:
     page.content = with_fresh_ids(get_section_variants())
     page.docs = (
         "<p>The Section is the main structural block: a heading, an optional pictogram, a stack of inner content blocks, "
-        "and an optional single call-to-action. Reach for it whenever a part of the page needs its own heading and grouping.</p>"
+        "and an optional button. Reach for it whenever a part of the page needs its own heading and grouping.</p>"
         "<p>Two settings do most of the work. <b>Anchor ID</b> makes the section a jump target for navigation and in-page links. "
         "<b>Show To</b> controls who sees it — by platform, Firefox status, default-browser state and more — removing the whole "
         "section for everyone else.</p>"
