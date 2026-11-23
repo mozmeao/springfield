@@ -1,3 +1,11 @@
+## 2026-12-01
+
+- The Video and Animation blocks have an "Uploaded Video" / "Uploaded Animation" field. Choose a WebM video from Documents or upload a new one, instead of asking a developer to add the file to assets.mozilla.net.
+    - Fill in either this field or the URL field, not both.
+    - The video must be a real WebM file of 5 MB or less. Other document types are unchanged.
+    - A WebM document can only be replaced with another WebM video.
+    - In the Video block, an uploaded video needs a Poster image, the same as an assets.mozilla.net video.
+
 ## 2026-11-30
 
 - Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.
