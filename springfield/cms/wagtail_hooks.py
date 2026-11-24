@@ -913,13 +913,15 @@ def leading_conditional_blocks(page):
         blocks = list(page.hero or [])
     else:
         blocks = list(page.upper_content) + list(page.content)
-    resolved_blocks = [resolved for block in blocks if (resolved := resolve_synced_block(block))]
-    for block in resolved_blocks:
-        if not block_renders_a_heading(block):
+    for block in blocks:
+        resolved = resolve_synced_block(block)
+        if not resolved:
             continue
-        if not block_has_display_conditions(block):
+        if not block_renders_a_heading(resolved):
+            continue
+        if not block_has_display_conditions(resolved):
             break
-        leading.append(block)
+        leading.append(resolved)
     return leading
 
 
