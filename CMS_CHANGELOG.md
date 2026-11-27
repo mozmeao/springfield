@@ -1,3 +1,9 @@
+## 2026-12-03
+
+- Pages have a Regular or Compact type scale. Page headings (the page title, section headings and rich-text headings) are smaller on Compact; card, form and other component headings look the same on both. Free Form pages have a "Type scale" setting on the Settings tab, Regular by default. Enterprise-themed pages, blog pages, article index and article detail pages, contact pages, roadmap pages, the Smart Window explainer and the Flare docs index always use Compact.
+- The first heading on a page uses the large Display size, as before, except banners, which use the page heading size. In an intro with media beside the heading, Display steps down to the page heading size on wide screens, where the media sits beside it.
+- Rich-text headings use the same size as other page headings at that level, so a rich-text H2 is now larger and condensed.
+
 ## 2026-12-01
 
 - Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
