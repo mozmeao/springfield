@@ -283,7 +283,8 @@
           {% set block_index = loop.index %}
           {% set block_type = block.block_type %}
           {% set block_position = "block-" ~ block_index ~ "-" ~ block_type %}
-          {% set block_level = 2 %}
+          {# The carousel has no heading of its own and follows the hero's h1, so level 1 makes its slide titles h2. #}
+          {% set block_level = 1 if block_type == "sliding_carousel" else 2 %}
           {% include_block block %}
         {% endfor %}
       </div>
