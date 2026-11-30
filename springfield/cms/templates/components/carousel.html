@@ -4,9 +4,9 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{# props has_kit=True, items=[] #}
+{# props has_kit=True, items=[], anchor_id="" #}
 
-<section class="fl-section">
+<section class="fl-section" {% if anchor_id %}id="{{ anchor_id }}"{% endif %}>
   <div class="fl-section-container">
     <div class="fl-carousel {% if has_kit %}fl-carousel-has-kit{% endif %}">
       <div class="fl-carousel-heading">
