@@ -65,6 +65,7 @@ from springfield.cms.blocks import (
     EnterpriseDownloadBlock,
     FeaturedImageSectionBlock,
     FieldsetAndLegendBlock,
+    FormContentBlock,
     HiddenFieldBlock,
     HomeKitBannerBlock,
     IconChoiceBlock,
@@ -91,9 +92,10 @@ from springfield.cms.blocks import (
     VideoBlock,
     validate_animation_url,
 )
-from springfield.cms.fields import StreamField
+from springfield.cms.fields import QRCodeURLField, StreamField
+from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT
 from springfield.cms.rich_text import RichTextBlock, RichTextField
-from springfield.cms.routing.arming import QueryParamValueArmingCondition
+from springfield.cms.routing.arming import OrganicArmingCondition, QueryParamValueArmingCondition
 from springfield.cms.routing.mixins import RoutingMixin
 from springfield.cms.utils import mark_locale_fallback_exempt
 from springfield.firefox.firefox_details import firefox_desktop
@@ -323,10 +325,10 @@ class QRCodeFloatingSnippetMixin(AbstractSpringfieldCMSPage):
         verbose_name="Show Floating QR Code Snippet",
         help_text="If true, the second-generation floating QR code snippet is displayed on the page.",
     )
-    floating_qr_url = models.CharField(
+    floating_qr_url = QRCodeURLField(
         blank=True,
-        verbose_name="Override Floating QR Code URL",
-        help_text="Override the snippet URL. A QR code will be generated from this. Not used if an override image is set.",
+        verbose_name="Override QR Code URL",
+        help_text=f"{QR_CODE_URL_HELP_TEXT} Replaces the snippet's QR Code URL on this page.",
     )
     floating_qr_image = models.ForeignKey(
         "cms.SpringfieldImage",
@@ -409,7 +411,7 @@ class QRCodeFloatingSnippetMixin(AbstractSpringfieldCMSPage):
     def clean(self):
         super().clean()
         if self.floating_qr_url and self.floating_qr_image:
-            raise ValidationError("Only one of 'Floating QR Code URL Override' and 'Floating QR Code Image Override' is allowed.")
+            raise ValidationError("Only one of 'Override QR Code URL' and 'Override Floating QR Code Image' is allowed.")
         if self.show_qr_code_snippet and self.show_floating_qr_code_snippet:
             raise ValidationError("Only one of the Floating QR Code snippets can be enabled.")
         if not self.show_floating_qr_code_snippet and any(
@@ -490,9 +492,11 @@ class DownloadIndexPage(AbstractSpringfieldCMSPage):
         return redirect(reverse("firefox.all"))
 
 
-class DownloadPage(ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
-    parent_page_types = ["cms.DownloadIndexPage"]
+class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
+    # A download page may also nest under another as a routing variant.
+    parent_page_types = ["cms.DownloadIndexPage", "cms.DownloadPage"]
     image_alt_fields = ("featured_image",)
+    routing_target_page_types = ["cms.DownloadPage"]
 
     ftl_files = [
         "cms/download",
@@ -612,6 +616,28 @@ class DownloadPage(ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage
     def __str__(self):
         return f"DownloadPage: {self.title} - {self.locale}"
 
+    @classmethod
+    def get_routing_trigger(cls):
+        """Every visitor is armed; rules are matched on the server."""
+        return OrganicArmingCondition()
+
+    def is_routing_canonical(self):
+        """A download page directly under the download index hosts rules; its variants don't."""
+        parent = self.get_parent() if self.pk else None
+        return bool(parent and parent.specific_class is DownloadIndexPage)
+
+    def is_routing_variant(self):
+        """A download page nested under another is a routing target, reached only through its parent."""
+        parent = self.get_parent() if self.pk else None
+        return bool(parent and parent.specific_class is DownloadPage)
+
+    @property
+    def noindex(self):
+        return self.is_routing_variant()
+
+    def get_sitemap_urls(self, request=None):
+        return [] if self.is_routing_variant() else super().get_sitemap_urls(request)
+
     def clean(self):
         super().clean()
         if errors := self.clean_image_alt_text():
@@ -628,8 +654,9 @@ class DownloadPage(ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage
             "ios": "/browsers/mobile/ios",
             "chromebook": "/browsers/desktop/chromebook",
         }
-        parent = self.get_parent().specific
-        children = parent.get_children().filter(downloadpage__isnull=False).live().public().specific()
+        # A routing variant nests under another download page, so list the index's pages.
+        index = DownloadIndexPage.objects.ancestor_of(self).last() or self.get_parent()
+        children = index.get_children().filter(downloadpage__isnull=False).live().public().specific()
         for page in children:
             platform_links[page.platform] = page.get_url()
         context["platform_links"] = platform_links
@@ -1136,11 +1163,15 @@ def _get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
         ("notification", NotificationBlock(group="Notification")),
         ("intro", IntroBlock(allow_uitour=allow_uitour, group="Intro")),
         ("section", SectionBlock(allow_uitour=allow_uitour, group="Main")),
-        ("showcase", ShowcaseBlock(group="Media")),
+        ("showcase", ShowcaseBlock(allow_tabs=True, group="Media")),
         ("carousel", CarouselBlock(group="Media")),
         ("sliding_carousel", SlidingCarouselBlock(group="Media")),
         ("card_gallery", CardGalleryBlock(group="Media")),
         ("media_content", MediaContentBlock(group="Media", template="cms/blocks/sections/media-content-section.html")),
+        (
+            "form_content",
+            FormContentBlock(group="Main", template="cms/blocks/sections/form-content-section.html"),
+        ),
         ("cards_list", CardsListBlock(template="cms/blocks/sections/cards-list-section.html", allow_uitour=allow_uitour, group="Main")),
         ("featured_image_section", FeaturedImageSectionBlock(allow_uitour=allow_uitour, group="Media")),
         ("mobile_store_qr_code", MobileStoreQRCodeBlock(group="Media")),
@@ -1374,7 +1405,7 @@ class WhatsNewIndexPage(AbstractSpringfieldCMSPage):
             .live()
             .public()
             .annotate(version=F("whatsnewpage2026__version"))
-            .exclude(version__icontains="general")
+            .filter(slug=F("version"), slug__regex=r"^\d+$")
             .order_by("-version")
             .specific()
         )
@@ -2378,7 +2409,7 @@ class ReferralHubPage(AbstractSpringfieldCMSPage):
 
     upper_content = StreamField(
         [
-            ("showcase", ShowcaseBlock(allow_tabs=True)),
+            ("showcase", ShowcaseBlock(allow_tabs=True, allow_referral_tabs=True)),
         ],
         max_num=1,
         null=True,
@@ -2397,7 +2428,7 @@ class ReferralHubPage(AbstractSpringfieldCMSPage):
     )
     extra_content = StreamField(
         [
-            ("showcase", ShowcaseBlock(allow_tabs=True)),
+            ("showcase", ShowcaseBlock(allow_tabs=True, allow_referral_tabs=True)),
         ],
         max_num=1,
         null=True,
@@ -2544,7 +2575,7 @@ class ReferralGetFirefoxPage(AbstractSpringfieldCMSPage):
     upper_content = StreamField(
         [
             ("intro", KitIntroBlock(allow_referral_download=True)),
-            ("showcase", ShowcaseBlock(allow_tabs=True)),
+            ("showcase", ShowcaseBlock(allow_tabs=True, allow_referral_tabs=True)),
             ("cards_list", CardsListBlock(template="cms/blocks/sections/cards-list-section.html")),
             ("carousel", CarouselBlock()),
         ],
@@ -2649,21 +2680,18 @@ class ReferralGetFirefoxPage(AbstractSpringfieldCMSPage):
 
 
 class ShareFirefoxPage(AbstractSpringfieldCMSPage):
-    """
-    Only served in SHARE_FIREFOX_PAGE_LOCALES. The en-US page exists only as the
-    source for translation.
-    """
+    """Landing page for sharing Firefox, without referral attribution."""
 
-    # if the en-US page is published, the page will 404
-    SHARE_FIREFOX_PAGE_LOCALES = ("fr", "de")
-
-    parent_page_types = ["cms.HomePage"]
+    # StructuralPage so it can live under a folder such as /landing/.
+    parent_page_types = ["cms.HomePage", "cms.StructuralPage"]
     template = "cms/share_firefox_page.html"
 
     upper_content = StreamField(
         [
             ("intro", KitIntroBlock(allow_media_above_buttons=True)),
-            ("showcase", ShowcaseBlock(allow_tabs=True)),
+            # Not "intro": that name already holds the Kit Intro in existing pages.
+            ("side_intro", IntroBlock()),
+            ("showcase", ShowcaseBlock(allow_tabs=True, allow_referral_tabs=True)),
             ("cards_list", CardsListBlock(template="cms/blocks/sections/cards-list-section.html")),
             ("carousel", CarouselBlock()),
         ],
@@ -2683,12 +2711,26 @@ class ShareFirefoxPage(AbstractSpringfieldCMSPage):
         use_json_field=True,
     )
 
+    show_pre_footer = models.BooleanField(
+        default=False,
+        verbose_name="Show Pre-Footer",
+        help_text="If true, the page will display the default pre-footer section.",
+    )
+    show_nav_cta = models.BooleanField(
+        default=False,
+        verbose_name="Show Navigation CTA",
+        help_text="If true, the download button will appear in the navigation bar for this page.",
+    )
+
     content_panels = AbstractSpringfieldCMSPage.content_panels + [
         FieldPanel("upper_content"),
         FieldPanel("lower_content"),
     ]
 
-    settings_panels = AbstractSpringfieldCMSPage.settings_panels
+    settings_panels = AbstractSpringfieldCMSPage.settings_panels + [
+        FieldPanel("show_nav_cta"),
+        FieldPanel("show_pre_footer"),
+    ]
 
     search_fields = AbstractSpringfieldCMSPage.search_fields + [
         index.SearchField("upper_content"),
@@ -2701,15 +2743,3 @@ class ShareFirefoxPage(AbstractSpringfieldCMSPage):
 
     class Meta:
         verbose_name = "Share Firefox Page"
-
-    def get_sitemap_urls(self, request=None):
-        if self.locale.language_code not in self.SHARE_FIREFOX_PAGE_LOCALES:
-            return []
-        return super().get_sitemap_urls(request)
-
-    def serve(self, request, *args, **kwargs):
-        if self.locale.language_code not in self.SHARE_FIREFOX_PAGE_LOCALES:
-            mark_locale_fallback_exempt(request)
-            raise Http404("Share Firefox page is not served in this locale")
-
-        return super().serve(request, *args, **kwargs)

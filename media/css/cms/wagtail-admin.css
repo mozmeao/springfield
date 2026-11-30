@@ -110,6 +110,16 @@
     white-space: nowrap;
 }
 
+.listing .inline-edit-cell[data-inline-cell='save'] {
+    min-width: 12rem;
+}
+
+.listing .inline-edit-status {
+    display: block;
+    min-height: 1lh;
+    white-space: nowrap;
+}
+
 .listing tr[data-inline-dirty] {
     box-shadow: inset 4px 0 0 var(--w-color-warning-100);
 }
@@ -118,4 +128,12 @@
     list-style: none;
     margin: 0;
     padding: 0;
+}
+
+.fl-admin-code-block [data-contentpath='code'] textarea {
+    font-family:
+        ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas,
+        'Liberation Mono', monospace;
+    font-size: 0.875rem;
+    tab-size: 4;
 }
