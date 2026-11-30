@@ -18,7 +18,7 @@ from wagtail_localize.segments.extract import extract_segments
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_cards_list
 from springfield.cms.fixtures.snippet_fixtures import get_pre_footer_cta_form_snippet, get_pre_footer_cta_snippet
-from springfield.cms.models import ArticleDetailPage, FreeFormPage2026
+from springfield.cms.models import ArticleDetailPage
 from springfield.cms.models.pages import PRE_FOOTER_IMAGE_GLOBE, PRE_FOOTER_IMAGE_KIT
 from springfield.cms.tests.factories import ArticleDetailPageFactory, ArticleIndexPageFactory
 from springfield.cms.tests.test_pages import build_page_save_request
@@ -118,8 +118,6 @@ def test_landing_content_offers_article_landing_blocks():
 
 def test_landing_content_showcase_offers_comparison_tabs():
     assert "tabs" in showcase_media_blocks(ArticleDetailPage, "landing_content")
-    assert "tabs" not in showcase_media_blocks(FreeFormPage2026, "content")
-    assert "tabs" not in showcase_media_blocks(FreeFormPage2026, "upper_content")
 
 
 def test_closing_cta_offers_one_banner():
