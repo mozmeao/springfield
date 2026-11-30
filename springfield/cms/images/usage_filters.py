@@ -11,7 +11,6 @@ from django.db.models import CharField, Q
 from django.db.models.functions import Cast
 from django.utils.translation import gettext_lazy
 
-from wagtail.admin.widgets import AdminPageChooser
 from wagtail.images import get_image_model
 from wagtail.models import Locale, Page, ReferenceIndex, TranslatableMixin
 
@@ -20,16 +19,6 @@ DARK_PATH_PATTERN = r"(^|\.)([^.]*_dark_mode(_mobile)?|dark_mode(_mobile)?_image
 
 
 MODE_CHOICES = [("dark", gettext_lazy("Dark")), ("light", gettext_lazy("Light"))]
-
-
-class FilterPageChooser(AdminPageChooser):
-    """A page chooser for filter forms, where a non-numeric page id in the URL means no page instead of an error."""
-
-    def get_instance(self, value):
-        try:
-            return super().get_instance(value)
-        except (ValueError, TypeError):
-            return None
 
 
 def get_non_default_locales():

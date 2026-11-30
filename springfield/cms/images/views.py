@@ -2,6 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from django import forms
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -31,7 +32,6 @@ from springfield.cms.images.forms import InlineImageForm
 from springfield.cms.images.usage import NO_USAGE, get_image_usages
 from springfield.cms.images.usage_filters import (
     MODE_CHOICES,
-    FilterPageChooser,
     filter_images_by_locale,
     filter_images_by_mode,
     filter_images_under_pages,
@@ -117,10 +117,9 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
         queryset=Locale.objects.none(),
         method="filter_by_language",
     )
-    used_under = django_filters.ModelChoiceFilter(
+    used_under = django_filters.CharFilter(
         label=gettext_lazy("Used under page"),
-        queryset=Page.objects.all(),
-        widget=FilterPageChooser(),
+        widget=forms.TextInput(attrs={"placeholder": gettext_lazy("Page title")}),
         method="filter_by_page_tree",
     )
 
@@ -145,8 +144,8 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
     def filter_by_language(self, images, name, locale):
         return filter_images_by_locale(images, locale)
 
-    def filter_by_page_tree(self, images, name, page):
-        return filter_images_under_pages(images, [page])
+    def filter_by_page_tree(self, images, name, title):
+        return filter_images_under_pages(images, Page.objects.filter(title__icontains=title))
 
 
 class SpringfieldImageIndexView(IndexView):
