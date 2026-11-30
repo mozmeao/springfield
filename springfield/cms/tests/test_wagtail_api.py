@@ -187,6 +187,17 @@ def test_draft_only_token_cannot_publish(client, draft_only_headers, live_freefo
     assert "Live copy" in live_freeform_page.content[0].value.source
 
 
+@pytest.mark.parametrize("switch_state", [True, False])
+@pytest.mark.parametrize("method", ["get", "head"])
+@pytest.mark.parametrize("path", ["not-an-endpoint/", "pages/1/actions/copy/"])
+def test_unmatched_api_paths_are_never_cached(client, switch_state, method, path):
+    with override_switch(WAGTAIL_API_SWITCH, active=switch_state):
+        response = getattr(client, method)(f"{API_ROOT}{path}")
+
+    assert response.status_code == 404
+    assert response["Cache-Control"] == NEVER_CACHE
+
+
 @override_switch(WAGTAIL_API_SWITCH, active=True)
 def test_copy_is_not_served(client, api_headers, live_freeform_page):
     response = client.post(

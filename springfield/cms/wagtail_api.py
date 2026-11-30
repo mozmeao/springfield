@@ -7,12 +7,14 @@ Wagtail's v3 API, served only while the `WAGTAIL_API_ENABLED` waffle switch is o
 
 The switch lets the API be turned on for a working session and off again without a deploy.
 No response is cacheable, so drafts never reach a shared cache and turning the switch on or off takes effect at once.
+A catch-all route ends the URL patterns, so a miss anywhere under the API prefix is uncacheable too.
 The copy endpoint is left out because it skips the hook that gives copied pages their own analytics IDs.
 """
 
 import functools
 
 from django.http import Http404, HttpResponseNotFound
+from django.urls import re_path
 from django.views.decorators.cache import never_cache
 
 import waffle
@@ -37,9 +39,15 @@ def require_wagtail_api_switch(view_func):
     return switched_view
 
 
+def api_not_found(request, *args, **kwargs):
+    raise Http404
+
+
 EXCLUDED_URL_NAMES = {"pages_actions_copy"}
 
 app_name = api.urls_namespace
 urlpatterns = [pattern for pattern in api.urls[0] if pattern.name not in EXCLUDED_URL_NAMES]
+# Without this, unmatched paths fall through to the site 404, which CacheMiddleware makes cacheable
+urlpatterns.append(re_path(r"", api_not_found, name="api_not_found"))
 urlpatterns = decorate_urlpatterns(urlpatterns, require_wagtail_api_switch)
 urlpatterns = decorate_urlpatterns(urlpatterns, never_cache)
