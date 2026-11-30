@@ -41,7 +41,7 @@ def tag_aspect_ratios(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0169_freeformpage2026_marketing_attribution_mode_and_more"),
+        ("cms", "0170_articledetailpage_hero_landing_closing_cta"),
         ("taggit", "0006_rename_taggeditem_content_type_object_id_taggit_tagg_content_8fc721_idx"),
         ("contenttypes", "0002_remove_content_type_name"),
     ]
