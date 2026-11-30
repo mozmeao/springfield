@@ -494,7 +494,7 @@ class LocalizedLiveSnippetChooserBlock(SnippetChooserBlock):
         return super().clean(value)
 
 
-class SyncedBlockChooserBlock(SnippetChooserBlock):
+class SyncedBlockChooserBlock(LocalizedLiveSnippetChooserBlock):
     """Places a synced block snippet on a page.
 
     It is not sent for translation, so translated pages keep pointing at the same snippet and the

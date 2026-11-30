@@ -1246,8 +1246,11 @@ def block_anchor_id(block):
     return (block_settings or {}).get("anchor_id") or ""
 
 
-def synced_block_errors(upper_content, content):
-    """Problems with the synced blocks in a FreeFormPage2026's two stream areas, keyed by field name, then block index."""
+def synced_block_anchor_errors(upper_content, content):
+    """
+    Anchor problems with the synced blocks in a FreeFormPage2026's two stream areas, keyed by field name, then block
+    index.
+    """
     areas = {"upper_content": upper_content or [], "content": content or []}
     anchor_id_counts = Counter(
         block_anchor_id(resolved) for blocks in areas.values() for block in blocks if (resolved := resolve_synced_block(block))
@@ -1259,14 +1262,10 @@ def synced_block_errors(upper_content, content):
             if block.block_type != "synced_block" or block.value is None:
                 continue
             snippet = block.value
-            messages = []
-            if not snippet.live:
-                messages.append(f"{snippet.name}: The selected snippet is not published.")
             anchor_id = block_anchor_id(resolve_synced_block(block)) if snippet.content else ""
             if anchor_id and anchor_id_counts[anchor_id] > 1:
-                messages.append(f'{snippet.name}: anchor ID "{anchor_id}" is already used by another block on this page.')
-            if messages:
-                errors.setdefault(field_name, {})[block_index] = messages
+                message = f'{snippet.name}: anchor ID "{anchor_id}" is already used by another block on this page.'
+                errors.setdefault(field_name, {})[block_index] = [message]
     return errors
 
 
@@ -1275,7 +1274,7 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        errors = synced_block_errors(cleaned_data.get("upper_content"), cleaned_data.get("content"))
+        errors = synced_block_anchor_errors(cleaned_data.get("upper_content"), cleaned_data.get("content"))
         for field_name, block_errors in errors.items():
             # One error per field, because the StreamField widget shows only the first.
             self.add_error(

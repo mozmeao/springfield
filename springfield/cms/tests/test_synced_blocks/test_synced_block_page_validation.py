@@ -51,17 +51,17 @@ def synced_block_pks(stream_value):
     return [child.value.pk for child in stream_value if child.block_type == "synced_block"]
 
 
-def assert_page_rejects(response, snippet_name, reason_text):
+def assert_page_rejects(response, *texts):
     assert response.status_code == 200
     form_errors = response.context["form"].errors
-    messages = [
+    error_messages = [
         message
         for field_name in ("upper_content", "content")
         if field_name in form_errors
         for block_error in form_errors[field_name].as_data()[0].block_errors.values()
         for message in block_error.messages
     ]
-    assert any(snippet_name in message and reason_text in message for message in messages), messages
+    assert any(all(text in message for text in texts) for message in error_messages), error_messages
 
 
 def synced_in_split_page_upper(snippet):
@@ -117,7 +117,7 @@ def test_page_rejects_unpublished_synced_block(admin_client, freeform_page_facto
 
     response = save_draft(admin_client, page, content=[synced_block_form_data(snippet)])
 
-    assert_page_rejects(response, "Draft pricing table", "The selected snippet is not published.")
+    assert_page_rejects(response, "The selected snippet is not published.")
 
 
 @pytest.mark.parametrize(
