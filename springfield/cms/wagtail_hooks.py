@@ -51,6 +51,7 @@ from springfield.cms.admin_views import (
 )
 from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, resolve_synced_block
 from springfield.cms.blocks import regenerate_analytics_ids
+from springfield.cms.images.chooser import SpringfieldImageChooseResultsView, SpringfieldImageChooseView
 from springfield.cms.images.tags import ImageTagViewSet
 from springfield.cms.images.views import SpringfieldImageIndexView, SpringfieldImageUploadView, inline_edit_image
 from springfield.cms.models import (
@@ -102,7 +103,7 @@ def register_cms_admin_urls():
 
 @hooks.register("register_admin_urls", order=-1)
 def register_image_listing_urls():
-    """URLs for the image listing's inline editing.
+    """URLs for the image listing's inline editing and the image chooser's usage filters.
 
     Registered ahead of Wagtail's own image URLs, so any path here that Wagtail also serves
     resolves to the view registered here, while the wagtailimages URL names still reverse to it.
@@ -110,6 +111,22 @@ def register_image_listing_urls():
     return [
         path("images/", SpringfieldImageIndexView.as_view(), name="cms_image_index"),
         path("images/results/", SpringfieldImageIndexView.as_view(results_only=True), name="cms_image_index_results"),
+        path(
+            "images/chooser/",
+            image_chooser_viewset.construct_view(
+                SpringfieldImageChooseView,
+                icon=image_chooser_viewset.icon,
+                page_title=image_chooser_viewset.choose_one_text,
+                search_tab_label=image_chooser_viewset.search_tab_label,
+                creation_tab_label=image_chooser_viewset.creation_tab_label,
+            ),
+            name="cms_image_chooser",
+        ),
+        path(
+            "images/chooser/results/",
+            image_chooser_viewset.construct_view(SpringfieldImageChooseResultsView),
+            name="cms_image_chooser_results",
+        ),
         path("images/<int:image_id>/inline-edit/", inline_edit_image, name="cms_image_inline_edit"),
         path("images/chooser/create/", image_chooser_viewset.construct_view(SpringfieldImageUploadView), name="cms_image_chooser_upload"),
     ]

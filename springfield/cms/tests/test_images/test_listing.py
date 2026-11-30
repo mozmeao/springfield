@@ -208,6 +208,12 @@ def test_listing_filters_combine_independently(admin_client, usage_images, make_
     assert listed_image_pks(admin_client, mode="dark", language=usage_images["german"].pk) == {dark_and_german.pk}
 
 
+def test_listing_ignores_a_non_numeric_page_filter(admin_client):
+    response = admin_client.get(reverse("wagtailimages:index"), {"used_under": "abc"})
+
+    assert response.status_code == 200
+
+
 def test_listing_renders_the_page_chooser(admin_client):
     response = admin_client.get(reverse("wagtailimages:index"))
 

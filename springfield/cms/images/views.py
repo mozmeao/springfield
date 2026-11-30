@@ -19,7 +19,7 @@ import django_filters
 from taggit.models import Tag
 from wagtail.admin.modal_workflow import render_modal_workflow
 from wagtail.admin.ui.tables import BaseColumn
-from wagtail.admin.widgets import AdminPageChooser, AdminTagWidget
+from wagtail.admin.widgets import AdminTagWidget
 from wagtail.images import get_image_model
 from wagtail.images.views.chooser import ImageUploadView
 from wagtail.images.views.images import ImagesFilterSet, IndexView
@@ -29,7 +29,14 @@ from wagtail.permissions import policy_registry
 
 from springfield.cms.images.forms import InlineImageForm
 from springfield.cms.images.usage import NO_USAGE, get_image_usages
-from springfield.cms.images.usage_filters import filter_images_by_locale, filter_images_by_mode, filter_images_under_page
+from springfield.cms.images.usage_filters import (
+    MODE_CHOICES,
+    FilterPageChooser,
+    filter_images_by_locale,
+    filter_images_by_mode,
+    filter_images_under_page,
+    get_non_default_locales,
+)
 
 
 @require_POST
@@ -102,7 +109,7 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
 
     mode = django_filters.ChoiceFilter(
         label=gettext_lazy("Mode"),
-        choices=[("dark", gettext_lazy("Dark")), ("light", gettext_lazy("Light"))],
+        choices=MODE_CHOICES,
         method="filter_by_mode",
     )
     language = django_filters.ModelChoiceFilter(
@@ -113,13 +120,13 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
     used_under = django_filters.ModelChoiceFilter(
         label=gettext_lazy("Used under page"),
         queryset=Page.objects.all(),
-        widget=AdminPageChooser(),
+        widget=FilterPageChooser(),
         method="filter_by_page_tree",
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.filters["language"].queryset = Locale.objects.exclude(pk=Locale.get_default().pk)
+        self.filters["language"].queryset = get_non_default_locales()
         self.filters["language"].field.label_from_instance = Locale.get_display_name
         if "tag" in self.filters:
             image_content_type = ContentType.objects.get_for_model(self._meta.model)
