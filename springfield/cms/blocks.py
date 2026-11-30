@@ -3876,12 +3876,17 @@ class CarouselSettings(blocks.StructBlock):
         label="Show To",
         help_text="Control which users can see this content block",
     )
+    anchor_id = blocks.CharBlock(
+        required=False,
+        default="",
+        help_text="Add an ID to make this section linkable from navigation (e.g., 'overview', 'features')",
+    )
 
     class Meta:
         icon = "cog"
         collapsed = True
         label = "Settings"
-        label_format = "Show to: {show_to}"
+        label_format = "Anchor ID: {anchor_id} - Show to: {show_to}"
         form_classname = "compact-form struct-block"
 
 

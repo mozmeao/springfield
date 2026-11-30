@@ -1,3 +1,7 @@
+## 2026-11-30
+
+- Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.
+
 ## 2026-11-25
 
 - Free Form pages can use Tabs in a Showcase's Media, as the referral and share pages do. Give each tab a Browser comparison table to compare Firefox with more browsers than one table fits. Free Form tabs don't offer Referral controls or Impact dashboard, which only work on referral pages.
