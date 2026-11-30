@@ -48,6 +48,7 @@ from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
     UI_TOUR_CLASSES,
     UITOUR_BUTTON_SMART_WINDOW,
+    ArticleImageBlock,
     BannerBlock,
     BaseField,
     BrowserComparisonTableBlock,
@@ -979,6 +980,7 @@ class ArticleDetailPage(ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCM
     content = StreamField(
         [
             ("text", RichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL)),
+            ("article_image", ArticleImageBlock()),
             ("video", VideoBlock()),
             ("button_row", ButtonRowBlock()),
             ("comparison_table", ComparisonTableBlock()),

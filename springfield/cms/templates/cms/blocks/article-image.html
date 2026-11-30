@@ -1,0 +1,11 @@
+{#
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{% set sizes = "152px" if value.size == "small" else "(min-width: 1200px) 680px, (min-width: 600px) 50vw, 100vw" %}
+
+<div class="fl-article-image fl-article-image-{{ value.size }}">
+  {% include_block value.image %}
+</div>
