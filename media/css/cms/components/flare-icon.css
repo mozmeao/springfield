@@ -1376,6 +1376,10 @@
     --icon-src: url('/media/img/firefox/flare/icons/desktop-16/private-mode/private-mode-fill-16.svg');
 }
 
+.fl-icon-proton {
+    --icon-src: url('/media/img/firefox/flare/icons/mobile-24/browsers/proton-24.svg');
+}
+
 .fl-icon-qr-code {
     --icon-src: url('/media/img/firefox/flare/icons/mobile-24/qr-code/qr-code-24.svg');
 }
@@ -1854,6 +1858,7 @@
 .fl-icon-edge,
 .fl-icon-firefox,
 .fl-icon-opera,
+.fl-icon-proton,
 .fl-icon-safari {
     background: var(--icon-src) no-repeat center / contain;
     -webkit-mask: none;
