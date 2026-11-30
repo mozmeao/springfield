@@ -1961,6 +1961,31 @@ class VideoValue(VideoSourceValue):
         return get_youtube_video_id(self.get("video_url")) or ""
 
 
+ARTICLE_IMAGE_SIZE_CHOICES = (
+    ("default", "Default (fills content width)"),
+    ("small", "Small (152x134)"),
+)
+
+
+class ArticleImageBlock(blocks.StructBlock):
+    """An image within article content, aligned to the inline start, with optional light/dark and mobile variants."""
+
+    image = ImageVariantsBlock()
+    size = blocks.ChoiceBlock(
+        choices=ARTICLE_IMAGE_SIZE_CHOICES,
+        default="default",
+        help_text="Small fits the image inside a 152x134 box, for spot illustrations.",
+        inline_form=True,
+    )
+
+    class Meta:
+        icon = "image"
+        label = "Image"
+        label_format = "Image - {image}"
+        template = "cms/blocks/article-image.html"
+        form_layout = blocks.BlockGroup(children=["image"], settings=["size"])
+
+
 class VideoBlock(VideoSourceMixin, blocks.StructBlock):
     video_file = UploadedVideoChooserBlock(
         required=False,
