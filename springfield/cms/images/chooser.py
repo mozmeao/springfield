@@ -10,16 +10,15 @@ from wagtail.models import Locale, Page
 
 from springfield.cms.images.usage_filters import (
     MODE_CHOICES,
-    FilterPageChooser,
     filter_images_by_locale,
     filter_images_by_mode,
-    filter_images_under_page,
+    filter_images_under_pages,
     get_non_default_locales,
 )
 
 
 class UsageFilterMixin(forms.Form):
-    """Chooser filters on how an image is used: dark or light mode, language and page tree."""
+    """Chooser filters on how an image is used: dark or light mode, language and the tree of pages matching a title."""
 
     mode = forms.ChoiceField(
         label=gettext_lazy("Mode"),
@@ -27,12 +26,15 @@ class UsageFilterMixin(forms.Form):
         required=False,
     )
     language = forms.ModelChoiceField(label=gettext_lazy("Language"), queryset=Locale.objects.none(), required=False)
-    used_under = forms.ModelChoiceField(
+    # A nested page chooser closes the image chooser modal too, so match pages by title instead.
+    used_under = forms.CharField(
         label=gettext_lazy("Used under page"),
-        queryset=Page.objects.all(),
-        widget=FilterPageChooser(),
+        widget=forms.TextInput(attrs={"placeholder": gettext_lazy("Page title"), "data-chooser-modal-search-filter": True}),
         required=False,
     )
+
+    # Rendered side by side by the wagtailimages/chooser/chooser.html override.
+    row_field_names = ("mode", "language", "used_under", "collection_id")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -44,8 +46,8 @@ class UsageFilterMixin(forms.Form):
             objects = filter_images_by_mode(objects, mode)
         if locale := self.cleaned_data.get("language"):
             objects = filter_images_by_locale(objects, locale)
-        if page := self.cleaned_data.get("used_under"):
-            objects = filter_images_under_page(objects, page)
+        if title := self.cleaned_data.get("used_under"):
+            objects = filter_images_under_pages(objects, Page.objects.filter(title__icontains=title))
         return super().filter(objects)
 
 

@@ -34,7 +34,7 @@ from springfield.cms.images.usage_filters import (
     FilterPageChooser,
     filter_images_by_locale,
     filter_images_by_mode,
-    filter_images_under_page,
+    filter_images_under_pages,
     get_non_default_locales,
 )
 
@@ -146,7 +146,7 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
         return filter_images_by_locale(images, locale)
 
     def filter_by_page_tree(self, images, name, page):
-        return filter_images_under_page(images, page)
+        return filter_images_under_pages(images, [page])
 
 
 class SpringfieldImageIndexView(IndexView):

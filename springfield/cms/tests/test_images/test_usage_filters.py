@@ -9,7 +9,7 @@ from springfield.blog.models import BlogAuthor
 from springfield.cms.images.usage_filters import (
     filter_images_by_locale,
     filter_images_by_mode,
-    filter_images_under_page,
+    filter_images_under_pages,
     get_light_counterpart_path,
     is_dark_path,
 )
@@ -129,7 +129,7 @@ def test_page_tree_filter_covers_translations_and_descendants(make_image, make_r
     make_reference(a, SimpleRichTextPageFactory(parent=english_download, slug="child"), "og_image")
     make_reference(b, SimpleRichTextPageFactory(parent=french_download, slug="enfant", locale=french), "og_image")
     make_reference(c, SimpleRichTextPageFactory(parent=root_page, slug="other"), "og_image")
-    assert set(filter_images_under_page(SpringfieldImage.objects.all(), english_download)) == {a, b}
+    assert set(filter_images_under_pages(SpringfieldImage.objects.all(), [english_download])) == {a, b}
 
 
 def test_page_tree_filter_ignores_snippet_references(make_image, make_reference, root_page):
@@ -138,4 +138,4 @@ def test_page_tree_filter_ignores_snippet_references(make_image, make_reference,
     child = SimpleRichTextPageFactory(parent=parent, slug="child")
     author = BlogAuthor.objects.create(pk=child.pk, name="Ada", slug="ada", locale=Locale.get_default())
     make_reference(image, author, "image")
-    assert list(filter_images_under_page(SpringfieldImage.objects.all(), parent)) == []
+    assert list(filter_images_under_pages(SpringfieldImage.objects.all(), [parent])) == []

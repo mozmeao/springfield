@@ -107,10 +107,11 @@ def filter_images_by_locale(images, locale):
     return images.filter(pk__in=[int(image_id) for image_id in image_ids])
 
 
-def filter_images_under_page(images, page):
-    """Keep images used by `page`, its translations, or any of their descendants."""
+def filter_images_under_pages(images, pages):
+    """Keep images used by any of `pages`, their translations, or any of their descendants."""
     tree = Q(pk__in=[])
-    for path in Page.objects.filter(translation_key=page.translation_key).values_list("path", flat=True):
+    translation_keys = [page.translation_key for page in pages]
+    for path in Page.objects.filter(translation_key__in=translation_keys).values_list("path", flat=True):
         tree |= Q(path__startswith=path)
     page_ids = Page.objects.filter(tree).annotate(pk_text=Cast("pk", CharField())).values("pk_text")
     references = get_image_references().filter(base_content_type=ContentType.objects.get_for_model(Page), object_id__in=page_ids)

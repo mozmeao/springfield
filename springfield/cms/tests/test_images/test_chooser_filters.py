@@ -16,8 +16,8 @@ from springfield.cms.tests.factories import SimpleRichTextPageFactory
 def usage(make_image, make_reference, root_page):
     """Dark images titled Hero and Logo, each on its own page, and a light Hero that is the light twin of the dark Hero."""
     usage = {key: make_image(title=title) for key, title in [("dark_hero", "Hero"), ("dark_logo", "Logo"), ("light_hero", "Hero")]}
-    usage["dark_hero_page"] = SimpleRichTextPageFactory(parent=root_page, slug="hero")
-    usage["dark_logo_page"] = SimpleRichTextPageFactory(parent=root_page, slug="logo")
+    usage["dark_hero_page"] = SimpleRichTextPageFactory(parent=root_page, slug="hero", title="Hero page")
+    usage["dark_logo_page"] = SimpleRichTextPageFactory(parent=root_page, slug="logo", title="Logo page")
     make_reference(usage["dark_hero"], usage["dark_hero_page"], "featured_image_dark_mode")
     make_reference(usage["light_hero"], usage["dark_hero_page"], "featured_image")
     make_reference(usage["dark_logo"], usage["dark_logo_page"], "featured_image_dark_mode")
@@ -50,8 +50,8 @@ def test_chooser_search_and_usage_filter_combine(admin_client, usage):
     assert listed_image_pks(admin_client, q="Hero", mode="dark") == {usage["dark_hero"].pk}
 
 
-def test_chooser_filters_by_page_tree(admin_client, usage):
-    assert listed_image_pks(admin_client, used_under=usage["dark_logo_page"].pk) == {usage["dark_logo"].pk}
+def test_chooser_filters_by_the_tree_of_pages_matching_a_title(admin_client, usage):
+    assert listed_image_pks(admin_client, used_under="logo") == {usage["dark_logo"].pk}
 
 
 def test_chooser_renders_the_usage_filter_fields(admin_client, usage):
@@ -62,5 +62,5 @@ def test_chooser_renders_the_usage_filter_fields(admin_client, usage):
     assert soup.select_one("input[name='used_under']") is not None
 
 
-def test_chooser_ignores_a_non_numeric_page_filter(admin_client):
-    chooser_html(admin_client, used_under="abc")
+def test_chooser_page_title_filter_without_matches_lists_no_images(admin_client, usage):
+    assert listed_image_pks(admin_client, used_under="no such page") == set()
