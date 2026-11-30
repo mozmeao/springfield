@@ -30,18 +30,6 @@ def synced_block_item(snippet):
     return {"type": "synced_block", "value": snippet.pk, "id": str(uuid4())}
 
 
-def synced_in_content_only(snippet):
-    return {"content": [synced_block_item(snippet)]}
-
-
-def synced_in_split_page_upper(snippet):
-    return {"upper_content": [synced_block_item(snippet)], "content": [section_item("Lower")]}
-
-
-def synced_in_split_page_lower(snippet):
-    return {"upper_content": [section_item("Upper")], "content": [synced_block_item(snippet)]}
-
-
 def collapse_whitespace(html):
     return " ".join(str(html).split())
 

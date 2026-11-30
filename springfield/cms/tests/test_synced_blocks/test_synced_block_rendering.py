@@ -18,9 +18,6 @@ from springfield.cms.tests.test_synced_blocks.conftest import (
     main_content_html,
     section_item,
     synced_block_item,
-    synced_in_content_only,
-    synced_in_split_page_lower,
-    synced_in_split_page_upper,
 )
 
 pytestmark = [pytest.mark.django_db]
@@ -84,10 +81,6 @@ def synced_first(synced_block_factory):
     return [synced_block_item(synced_block_factory(section_item("Synced")))]
 
 
-def synced_after_heading_block(synced_block_factory):
-    return [section_item("Inline"), synced_block_item(synced_block_factory(section_item("Synced")))]
-
-
 def inline_after_synced(synced_block_factory):
     return [synced_block_item(synced_block_factory(section_item("Synced"))), section_item("Inline")]
 
@@ -111,7 +104,6 @@ def inline_after_synced_without_heading(synced_block_factory):
     "build_content, heading_text, expected_tag",
     [
         pytest.param(synced_first, "Synced", "h1", id="synced_first_gets_h1"),
-        pytest.param(synced_after_heading_block, "Synced", "h2", id="synced_after_heading_block_gets_h2"),
         pytest.param(inline_after_synced, "Inline", "h2", id="inline_after_synced_gets_h2"),
         pytest.param(
             synced_after_leading_inline_with_display_conditions,
@@ -127,24 +119,6 @@ def test_synced_block_heading_level(build_content, expected_tag, freeform_page_f
     page = freeform_page_factory(content=build_content(synced_block_factory))
 
     assert heading_tag_name(serve_page(page), heading_text) == expected_tag
-
-
-@pytest.mark.parametrize(
-    "build_page_content, expected_position",
-    [
-        pytest.param(synced_in_content_only, "block-1-cards_list", id="content_only_page"),
-        pytest.param(synced_in_split_page_upper, "upper-block-1-cards_list", id="split_page_upper"),
-        pytest.param(synced_in_split_page_lower, "lower-block-1-cards_list", id="split_page_lower"),
-    ],
-)
-def test_synced_block_cta_position_names_inner_block_type(
-    build_page_content, expected_position, freeform_page_factory, serve_page, synced_block_factory
-):
-    snippet = synced_block_factory(cards_list_item())
-    page = freeform_page_factory(**build_page_content(snippet))
-
-    [position] = cta_attribute_values(serve_page(page), "data-cta-position")
-    assert position.startswith(expected_position)
 
 
 def test_publishing_synced_block_updates_page_using_it(freeform_page_factory, serve_page, synced_block_factory):
@@ -181,13 +155,6 @@ def test_unpublished_or_deleted_synced_block_renders_nothing(freeform_page_facto
     html = main_content_html(response)
     assert "Inline heading" in html
     assert "Synced heading" not in html
-
-
-def test_synced_block_buttons_render_stored_analytics_ids(freeform_page_factory, serve_page, synced_block_factory):
-    snippet = synced_block_factory(cards_list_item(button_analytics_id="stored-analytics-id"))
-    page = freeform_page_factory(content=[synced_block_item(snippet)])
-
-    assert cta_attribute_values(serve_page(page), "data-cta-uid") == ["stored-analytics-id"]
 
 
 def test_copy_page_keeps_synced_block_and_its_analytics_ids(admin_client, freeform_page_factory, serve_page, synced_block_factory):

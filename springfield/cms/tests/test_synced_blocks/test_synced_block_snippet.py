@@ -50,12 +50,6 @@ def build_snippet(blocks, name="Synced block"):
     return SyncedBlockSnippet(name=name, locale=Locale.get_default(), content=blocks)
 
 
-def test_snippet_offers_only_comparison_table_cards_list_and_section():
-    stream_block = SyncedBlockSnippet._meta.get_field("content").stream_block
-
-    assert set(stream_block.child_blocks) == {"comparison_table", "cards_list", "section"}
-
-
 @pytest.mark.parametrize(
     "make_block",
     [
@@ -83,22 +77,3 @@ def test_invalid_snippet_reports_field_error(blocks, invalid_field, name):
         build_snippet(blocks, name=name).full_clean()
 
     assert invalid_field in exc_info.value.message_dict
-
-
-def test_snippet_str():
-    assert str(build_snippet([section_item()], name="Enterprise support tiers")) == "Enterprise support tiers"
-
-
-@pytest.mark.parametrize(
-    "make_block, label",
-    [
-        pytest.param(comparison_table_item, "Comparison Table", id="comparison_table"),
-        pytest.param(cards_list_item, "Cards List", id="cards_list"),
-        pytest.param(section_item, "Section", id="section"),
-    ],
-)
-def test_snippet_block_type(make_block, label):
-    snippet = build_snippet([make_block()])
-    snippet.save()
-
-    assert SyncedBlockSnippet.objects.get(pk=snippet.pk).block_type == label

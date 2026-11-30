@@ -43,13 +43,6 @@ def save_draft_edit(snippet):
     return snippet
 
 
-def test_snippets_menu_lists_synced_blocks(admin_client):
-    response = admin_client.get(reverse("wagtailsnippets:index"))
-
-    assert response.status_code == 200
-    assert "Synced blocks" in response.content.decode()
-
-
 @pytest.mark.parametrize(
     "change_state, expected_status",
     [

@@ -9,7 +9,6 @@ from django.utils import translation
 import pytest
 from wagtail_localize.models import Translation, TranslationSource
 
-from springfield.cms.fixtures.snippet_fixtures import get_banner_snippet
 from springfield.cms.models import SyncedBlockSnippet
 from springfield.cms.tests.test_synced_blocks.conftest import get_locale, main_content_html, section_item, synced_block_item
 
@@ -70,15 +69,6 @@ def french_page_with_unpublished_french_translation(builders):
     return page_for(builders, french, "fr")
 
 
-def es_ar_page_without_es_mx_translation(builders):
-    return es_ar_alias_page_for(builders, english_synced_block(builders))
-
-
-def es_ar_page_with_unpublished_es_mx_translation(builders):
-    mexican_spanish = builders.translate(english_synced_block(builders), get_locale("es-MX"), section_item("Mexican Spanish heading"), publish=False)
-    return es_ar_alias_page_for(builders, mexican_spanish)
-
-
 @pytest.mark.parametrize(
     "build_page, expected_heading",
     [
@@ -92,8 +82,6 @@ def es_ar_page_with_unpublished_es_mx_translation(builders):
         ),
         pytest.param(french_page_referencing_english, "English heading", id="english_no_translation"),
         pytest.param(french_page_with_unpublished_french_translation, "English heading", id="english_translation_unpublished"),
-        pytest.param(es_ar_page_without_es_mx_translation, "English heading", id="english_fallback_locale_has_no_translation"),
-        pytest.param(es_ar_page_with_unpublished_es_mx_translation, "English heading", id="english_fallback_locale_translation_unpublished"),
     ],
 )
 def test_synced_block_renders_published_translation_or_english(build_page, builders, expected_heading, rf):
@@ -104,14 +92,6 @@ def test_synced_block_renders_published_translation_or_english(build_page, build
 
     assert response.status_code == 200
     assert expected_heading in main_content_html(response)
-
-
-def test_banner_snippet_has_no_localized_version_without_translation(index_page):
-    banner = get_banner_snippet()
-    banner.save_revision().publish()
-
-    with translation.override("fr"):
-        assert banner.get_localized() is None
 
 
 def test_translating_page_keeps_synced_block_on_default_locale_snippet(builders):

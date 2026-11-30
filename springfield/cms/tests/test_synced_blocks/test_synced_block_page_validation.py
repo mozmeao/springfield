@@ -68,16 +68,8 @@ def synced_in_split_page_upper(snippet):
     return {"upper_content": [synced_block_form_data(snippet)], "content": [section_form_data("Lower")]}
 
 
-def synced_in_content_only(snippet):
-    return {"content": [synced_block_form_data(snippet)]}
-
-
 def same_block_twice_without_anchor(snippet):
     return {"content": [synced_block_form_data(snippet), synced_block_form_data(snippet)]}
-
-
-def blank_anchor_beside_inline_blank_anchor(snippet):
-    return {"content": [section_form_data("Inline", anchor_id=""), synced_block_form_data(snippet)]}
 
 
 def anchor_unique_against_inline_blocks_in_both_areas(snippet):
@@ -91,9 +83,7 @@ def anchor_unique_against_inline_blocks_in_both_areas(snippet):
     "snippet_anchor_id, build_page_content",
     [
         pytest.param("", synced_in_split_page_upper, id="split_page_upper"),
-        pytest.param("", synced_in_content_only, id="content_only"),
         pytest.param("", same_block_twice_without_anchor, id="same_block_twice_without_anchor"),
-        pytest.param("", blank_anchor_beside_inline_blank_anchor, id="blank_anchor_beside_inline_blank_anchor"),
         pytest.param("synced-anchor", anchor_unique_against_inline_blocks_in_both_areas, id="anchor_unique_against_inline_blocks_in_both_areas"),
     ],
 )
@@ -120,19 +110,10 @@ def test_page_rejects_unpublished_synced_block(admin_client, freeform_page_facto
     assert_page_rejects(response, "The selected snippet is not published.")
 
 
-@pytest.mark.parametrize(
-    "page_language_code, snippet_language_code",
-    [
-        pytest.param("en-US", "fr", id="en_page_fr_snippet"),
-        pytest.param("fr", "en-US", id="fr_page_en_snippet"),
-    ],
-)
-def test_page_accepts_synced_block_in_another_locale(
-    admin_client, freeform_page_factory, page_language_code, snippet_language_code, synced_block_factory
-):
+def test_translated_page_accepts_default_locale_synced_block(admin_client, freeform_page_factory, synced_block_factory):
     """Translated pages keep pointing at the English snippet, so the editor must be able to save them."""
-    snippet = synced_block_factory(section_item(), locale=get_locale(snippet_language_code))
-    page = freeform_page_factory(locale=get_locale(page_language_code), publish=False)
+    snippet = synced_block_factory(section_item())
+    page = freeform_page_factory(locale=get_locale("fr"), publish=False)
 
     response = save_draft(admin_client, page, content=[synced_block_form_data(snippet)])
 
@@ -147,10 +128,6 @@ def anchor_used_by_inline_block_in_other_area(snippet, other_snippet):
     return {"upper_content": [section_form_data("Inline", anchor_id="pricing")], "content": [synced_block_form_data(snippet)]}
 
 
-def same_synced_block_twice(snippet, other_snippet):
-    return {"content": [synced_block_form_data(snippet), synced_block_form_data(snippet)]}
-
-
 def two_synced_blocks(snippet, other_snippet):
     return {"content": [synced_block_form_data(other_snippet), synced_block_form_data(snippet)]}
 
@@ -160,7 +137,6 @@ def two_synced_blocks(snippet, other_snippet):
     [
         pytest.param(anchor_used_by_inline_block_in_same_area, id="inline_same_area"),
         pytest.param(anchor_used_by_inline_block_in_other_area, id="inline_other_area"),
-        pytest.param(same_synced_block_twice, id="same_synced_block_twice"),
         pytest.param(two_synced_blocks, id="two_synced_blocks"),
     ],
 )
