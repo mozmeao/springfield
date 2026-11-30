@@ -35,7 +35,6 @@ from modelcluster.fields import ParentalKey
 from sentry_sdk import capture_message, new_scope
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
-from wagtail.blocks import StructValue
 from wagtail.blocks.stream_block import StreamBlockValidationError
 from wagtail.models import Orderable, Page as WagtailBasePage
 from wagtail.rich_text import RichText
@@ -48,6 +47,7 @@ from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.geo import get_country_from_request
 from springfield.base.i18n import normalize_language
 from springfield.base.waffle import switch
+from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, synced_block_anchor_errors
 from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
     UI_TOUR_CLASSES,
@@ -1231,44 +1231,6 @@ LOWER_FREEFORM_PAGE_BLOCKS = get_freeform_page_blocks(allow_uitour=True, allow_k
 SYNCED_BLOCK = ("synced_block", SyncedBlockChooserBlock(label="Synced Block", group="Main"))
 
 
-def resolve_synced_block(block):
-    """The block a stream child stands for: a synced block's inner block, else the child itself.
-
-    None when a synced block's snippet was deleted.
-    """
-    if block.block_type != "synced_block":
-        return block
-    return block.value.content[0] if block.value and block.value.content else None
-
-
-def block_anchor_id(block):
-    block_settings = block.value.get("settings") if isinstance(block.value, StructValue) else None
-    return (block_settings or {}).get("anchor_id") or ""
-
-
-def synced_block_anchor_errors(upper_content, content):
-    """
-    Anchor problems with the synced blocks in a FreeFormPage2026's two stream areas, keyed by field name, then block
-    index.
-    """
-    areas = {"upper_content": upper_content or [], "content": content or []}
-    anchor_id_counts = Counter(
-        block_anchor_id(resolved) for blocks in areas.values() for block in blocks if (resolved := resolve_synced_block(block))
-    )
-
-    errors = {}
-    for field_name, blocks in areas.items():
-        for block_index, block in enumerate(blocks):
-            if block.block_type != "synced_block" or block.value is None:
-                continue
-            snippet = block.value
-            anchor_id = block_anchor_id(resolve_synced_block(block)) if snippet.content else ""
-            if anchor_id and anchor_id_counts[anchor_id] > 1:
-                message = f'{snippet.name}: anchor ID "{anchor_id}" is already used by another block on this page.'
-                errors.setdefault(field_name, {})[block_index] = [message]
-    return errors
-
-
 class FreeFormPage2026Form(WagtailAdminPageForm):
     """Admin form for FreeFormPage2026 that checks its synced blocks on every editor save."""
 
@@ -1282,28 +1244,6 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
                 StreamBlockValidationError(block_errors={block_index: ValidationError(messages) for block_index, messages in block_errors.items()}),
             )
         return cleaned_data
-
-
-def block_renders_a_heading(block):
-    """True when the block carries heading text, and so occupies a level in the page's
-    heading hierarchy.
-
-    Notifications are excluded: they have a headline field, but render it as plain text
-    inside the notification body rather than as a heading element.
-    """
-    if block.block_type == "notification" or not isinstance(block.value, dict):
-        return False
-    # Some blocks' heading is rich text rather than a HeadingBlock; those don't take a level.
-    heading = block.value.get("heading")
-    return bool((isinstance(heading, dict) and heading.get("heading_text")) or block.value.get("headline"))
-
-
-def block_has_display_conditions(block):
-    if not isinstance(block.value, dict):
-        return False
-    block_settings = block.value.get("settings")
-    show_to = (block_settings and block_settings.get("show_to")) or block.value.get("show_to")
-    return bool(show_to and show_to.has_conditions)
 
 
 class RenderedBlocksMixin:

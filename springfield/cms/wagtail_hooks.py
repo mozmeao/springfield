@@ -48,6 +48,7 @@ from springfield.cms.admin_views import (
     WorkspaceView,
     create_translation_sharing_link,
 )
+from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, resolve_synced_block
 from springfield.cms.blocks import regenerate_analytics_ids
 from springfield.cms.images.tags import ImageTagViewSet
 from springfield.cms.images.views import SpringfieldImageIndexView, inline_edit_image
@@ -71,7 +72,6 @@ from springfield.cms.models import (
     Tag,
     WhatsNewPage2026,
 )
-from springfield.cms.models.pages import block_has_display_conditions, block_renders_a_heading, resolve_synced_block
 from springfield.cms.routing.admin import build_signal_payload
 from springfield.cms.routing.admin_views import RoutingRulesIndexView, RoutingSignalsReferenceView
 from springfield.cms.utils import get_cms_environment
