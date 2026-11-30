@@ -3,7 +3,9 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import logging.config
+import os
 import sys
+import tempfile
 from copy import deepcopy
 from urllib.parse import urlparse
 
@@ -162,6 +164,11 @@ if (len(sys.argv) > 1 and sys.argv[1] == "test") or "pytest" in sys.modules:
     RQ_EMAIL_DEFAULT_QUEUE = f"test_{RQ_EMAIL_DEFAULT_QUEUE}"
     RQ_QUEUES = {f"test_{queue_name}": queue_config for queue_name, queue_config in RQ_QUEUES.items()}
 
+    # Uploads and renditions would otherwise land in the local dev site's media folder, and tests
+    # never remove what they save. Set here, before springfield.urls reads it for the media route.
+    # Named per process so parallel workers stay apart and tests that reload settings reuse it.
+    MEDIA_ROOT = os.path.join(tempfile.gettempdir(), f"springfield-test-media-{os.getpid()}")
+
 
 # 3. DJANGO-CSP SETTINGS
 if extra_csp_default_src := config("CSP_DEFAULT_SRC", default="", parser=ListOf(str, allow_empty=False)):  # noqa: F405
@@ -188,7 +195,9 @@ CONTENT_SECURITY_POLICY = {
         "object-src": {csp.constants.NONE},
         "script-src": _csp_script_src,
         "style-src": _csp_style_src,
-        "upgrade-insecure-requests": False if DEBUG else True,  # noqa: F405
+        # WebKit applies this to http://localhost (Chromium and Firefox exempt it), so its scripts
+        # never load there. The PR integration tests serve a plain-http container and turn it off.
+        "upgrade-insecure-requests": config("CSP_UPGRADE_INSECURE_REQUESTS", default=str(not DEBUG), parser=bool),  # noqa: F405
         "report-uri": csp_report_uri,
     },
 }

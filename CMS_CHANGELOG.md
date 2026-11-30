@@ -1,3 +1,8 @@
+## 2026-11-25
+
+- Free Form pages can use Tabs in a Showcase's Media, as the referral and share pages do. Give each tab a Browser comparison table to compare Firefox with more browsers than one table fits. Free Form tabs don't offer Referral controls or Impact dashboard, which only work on referral pages.
+- On phones, a tab with an icon shows only its icon, on every page with tabs. Tabs without an icon keep their name.
+
 ## 2026-11-24
 
 - The "Enable marketing attribution" checkbox on the Promote tab (Free Form, Home and Smart Window pages) is now a "Marketing attribution" setting with three options: Disabled, Enabled (always promoted), and Enabled only with ?promoted=1. Pages that had the checkbox ticked are set to Enabled (always promoted).
@@ -22,6 +27,7 @@
 
 - Generated QR codes now use rounded dots and corners with the Firefox logo in the middle, matching the designed QR images.
 - Fixed the QR Code block, which encoded the wrong value instead of its QR Code Data.
+- Download pages directly under the download index have a User Routing tab. Rules send visitors from chosen countries to a download page nested under it; everyone else, search engines included, sees the page unchanged. Rules need at least one country condition, and the kill switch in Options pauses them. Routing stays off until the `user_routing` switch is on.
 
 ## 2026-11-05
 - When a page's English text is edited after it has been translated, the translation editor's "Previous translations" panel shows the previous translation for that text, so it can be read and reused instead of retyped.
