@@ -15,7 +15,7 @@ import springfield.cms.models.snippets
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0169_freeformpage2026_marketing_attribution_mode_and_more"),
+        ("cms", "0170_articledetailpage_hero_landing_closing_cta"),
         ("wagtailcore", "0098_apitoken"),
     ]
 
