@@ -73,6 +73,7 @@ from springfield.cms.blocks import (
     KitBannerBlock,
     KitIntroBlock,
     LocalizedLiveSnippetChooserBlock,
+    MediaContentBlock,
     NotificationBlock,
     PhoneFieldBlock,
     RelatedArticlesListBlock,
