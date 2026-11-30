@@ -772,7 +772,7 @@ class PencilBannerSnippetViewSet(LocaleDefaultingSnippetViewSet):
     list_display = ["title_plain", "locale", "live"]
 
 
-def pages_referencing(snippets):
+def get_pages_usage_for_snippets(snippets):
     """The ids of the pages referencing each snippet, keyed by the snippet's pk as a string."""
     pages = defaultdict(set)
     for to_object_id, object_id in ReferenceIndex.get_references_to_in_bulk(snippets).values_list("to_object_id", "object_id"):
@@ -780,7 +780,7 @@ def pages_referencing(snippets):
     return pages
 
 
-def synced_block_translations(snippets):
+def get_synced_block_translations(snippets):
     """Every translation of the given synced blocks, the given ones included."""
     translation_keys = {snippet.translation_key for snippet in snippets}
     return list(SyncedBlockSnippet.objects.filter(translation_key__in=translation_keys).only("translation_key", "locale"))
@@ -790,8 +790,8 @@ class SyncedBlockIndexView(LocaleDefaultingIndexView):
     def get_table(self, object_list):
         # Translated pages keep referencing the default-locale snippet, so usage is counted
         # across all translations of a synced block and a page placing it twice counts once.
-        translations = synced_block_translations(object_list)
-        pages_by_snippet = pages_referencing(translations)
+        translations = get_synced_block_translations(object_list)
+        pages_by_snippet = get_pages_usage_for_snippets(translations)
         default_locale_id = WagtailLocale.get_default().pk
         pages_by_translation_key = defaultdict(set)
         default_locale_pks = {}
@@ -956,7 +956,7 @@ def protect_used_synced_blocks(request, instances):
     if not instances or not isinstance(instances[0], SyncedBlockSnippet):
         return None
 
-    pages_by_snippet = pages_referencing(instances)
+    pages_by_snippet = get_pages_usage_for_snippets(instances)
     used_snippets = [snippet for snippet in instances if pages_by_snippet[str(snippet.pk)]]
     for snippet in used_snippets:
         page_count = len(pages_by_snippet[str(snippet.pk)])
@@ -968,8 +968,8 @@ def protect_used_synced_blocks(request, instances):
         return redirect("wagtailsnippets_cms_syncedblocksnippet:list")
 
     if request.method == "GET":
-        translations = synced_block_translations(instances)
-        pages_by_translation = pages_referencing(translations)
+        translations = get_synced_block_translations(instances)
+        pages_by_translation = get_pages_usage_for_snippets(translations)
         used_translation_keys = {translation.translation_key for translation in translations if pages_by_translation[str(translation.pk)]}
         for snippet in instances:
             if snippet.translation_key in used_translation_keys:

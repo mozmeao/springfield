@@ -1246,11 +1246,11 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
         return cleaned_data
 
 
-class RenderedBlocksMixin:
+class BlocksToRenderMixin:
     """Gives a page with upper_content and content the blocks its template renders."""
 
     @cached_property
-    def rendered_blocks(self):
+    def blocks_to_render(self):
         """upper_content and content as the page renders them, keyed by field name.
 
         Each item is (block, html_id_suffix, block_level, block_position). A synced block is replaced
@@ -1358,7 +1358,7 @@ class ArticleDetailPagePencilBannerPlacement(Orderable):
 
 
 class FreeFormPage2026(
-    RenderedBlocksMixin,
+    BlocksToRenderMixin,
     PageThemeMixin,
     PreFooterImageMixin,
     PromotedPageMixin,
@@ -1513,7 +1513,7 @@ class WhatsNewIndexPage(AbstractSpringfieldCMSPage):
 
 
 class WhatsNewPage2026(
-    RenderedBlocksMixin, RoutingMixin, PageThemeMixin, PreFooterImageMixin, UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage
+    BlocksToRenderMixin, RoutingMixin, PageThemeMixin, PreFooterImageMixin, UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage
 ):
     """A 2026 version of the What's New page with optional upper/lower split layout."""
 

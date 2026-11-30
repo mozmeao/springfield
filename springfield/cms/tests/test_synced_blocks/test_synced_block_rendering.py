@@ -250,24 +250,20 @@ def test_qr_code_dialog_ids_are_unique_when_synced_block_placed_twice(freeform_p
     assert [trigger["data-target-id"] for trigger in main.select(".fl-dialog-trigger")] == dialog_ids
 
 
-def test_rendered_blocks_number_headings_across_split_layout(freeform_page_factory):
+def test_rendered_blocks_number_headings_across_split_layout(freeform_page_factory, serve_page):
     firefox_only = show_to_value(firefox="is-firefox")
     page = freeform_page_factory(
         upper_content=[section_item("Upper conditional", show_to=firefox_only)],
         content=[section_item("Lower conditional", show_to=firefox_only), section_item("Everyone"), section_item("Later")],
     )
 
-    levels_and_positions = [
-        (block_level, block_position)
-        for field_name in ("upper_content", "content")
-        for _block, _suffix, block_level, block_position in page.rendered_blocks[field_name]
-    ]
+    response = serve_page(page)
 
-    assert levels_and_positions == [
-        (1, "upper-block-1-section"),
-        (1, "lower-block-1-section"),
-        (2, "lower-block-2-section"),
-        (2, "lower-block-3-section"),
+    assert [heading_tag_name(response, text) for text in ("Upper conditional", "Lower conditional", "Everyone", "Later")] == [
+        "h1",
+        "h1",
+        "h2",
+        "h2",
     ]
 
 

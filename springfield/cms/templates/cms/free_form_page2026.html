@@ -14,7 +14,7 @@
 {% endblock %}
 
 {% block flare_header %}
-  {% set theme = "dark" if page.rendered_blocks["upper_content"] and not page.theme == "enterprise" else None %}
+  {% set theme = "dark" if page.blocks_to_render["upper_content"] and not page.theme == "enterprise" else None %}
   {% set theme = "light" if page.theme == "enterprise" else theme %}
 
   {% set hide_nav_cta = not page.show_nav_cta %}
@@ -26,17 +26,17 @@
 
 {% block content %}
 <div class="fl-page fl-freeform-page">
-  {% if page.rendered_blocks["upper_content"] %}
+  {% if page.blocks_to_render["upper_content"] %}
     <div class="fl-main has-gradient-bottom">
       <div class="fl-split-page-upper has-gradient-bottom no-gap">
-        {% for block, html_id_suffix, block_level, block_position in page.rendered_blocks["upper_content"] %}
+        {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["upper_content"] %}
           {% include_block block %}
         {% endfor %}
       </div>
 
-      {% if page.rendered_blocks["content"] %}
+      {% if page.blocks_to_render["content"] %}
         <div class="fl-split-page-lower no-gap">
-          {% for block, html_id_suffix, block_level, block_position in page.rendered_blocks["content"] %}
+          {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["content"] %}
             {% include_block block %}
           {% endfor %}
         </div>
@@ -44,7 +44,7 @@
     </div>
   {% else %}
     <div class="fl-main has-gradient-bottom">
-      {% for block, html_id_suffix, block_level, block_position in page.rendered_blocks["content"] %}
+      {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["content"] %}
         {% include_block block %}
       {% endfor %}
     </div>
