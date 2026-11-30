@@ -191,3 +191,67 @@ def test_deleting_an_unused_synced_block_is_allowed(admin_client, synced_block_f
     admin_client.post(delete_url(snippet))
 
     assert not SyncedBlockSnippet.objects.filter(pk=snippet.pk).exists()
+
+
+def unpublish_url(snippet):
+    return reverse("wagtailsnippets_cms_syncedblocksnippet:unpublish", args=[snippet.pk])
+
+
+def is_live(snippet):
+    return SyncedBlockSnippet.objects.get(pk=snippet.pk).live
+
+
+def test_unpublishing_a_synced_block_used_on_a_live_page_is_blocked(admin_client, freeform_page_factory, synced_block_factory):
+    snippet = synced_block_factory(section_item(), name="Shared section")
+    freeform_page_factory(content=[synced_block_item(snippet)])
+
+    response = admin_client.post(unpublish_url(snippet), follow=True)
+
+    assert is_live(snippet)
+    messages = [str(message) for message in response.context["messages"]]
+    expected_message = '"Shared section" is used on 1 published page. Remove it from those pages before unpublishing it.'
+    assert expected_message in messages
+
+
+def test_unpublishing_a_synced_block_used_only_on_draft_pages_is_allowed(admin_client, freeform_page_factory, synced_block_factory):
+    snippet = synced_block_factory(section_item())
+    freeform_page_factory(content=[synced_block_item(snippet)]).unpublish()
+
+    admin_client.post(unpublish_url(snippet))
+
+    assert not is_live(snippet)
+
+
+def test_unpublishing_an_unused_synced_block_is_allowed(admin_client, synced_block_factory):
+    snippet = synced_block_factory(section_item())
+
+    admin_client.post(unpublish_url(snippet))
+
+    assert not is_live(snippet)
+
+
+def test_unpublishing_a_translation_shown_on_a_live_page_is_blocked(
+    admin_client, freeform_page_factory, synced_block_factory, synced_block_translation_factory
+):
+    """Translated pages reference the English snippet but show the translation, and lose the block without it."""
+    english, french = english_snippet_with_french_translation(synced_block_factory, synced_block_translation_factory)
+    # Creates the English page and its French translation, both referencing the English snippet.
+    freeform_page_factory(content=[synced_block_item(english)], locale=get_locale("fr"))
+
+    response = admin_client.post(unpublish_url(french), follow=True)
+
+    assert is_live(french)
+    messages = [str(message) for message in response.context["messages"]]
+    expected_message = '"Section partagée" is used on 1 published page. Remove it from those pages before unpublishing it.'
+    assert expected_message in messages
+
+
+def test_unpublishing_a_translation_used_only_on_other_language_pages_is_allowed(
+    admin_client, freeform_page_factory, synced_block_factory, synced_block_translation_factory
+):
+    english, french = english_snippet_with_french_translation(synced_block_factory, synced_block_translation_factory)
+    freeform_page_factory(content=[synced_block_item(english)])
+
+    admin_client.post(unpublish_url(french))
+
+    assert not is_live(french)

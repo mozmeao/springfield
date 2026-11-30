@@ -31,7 +31,7 @@ from wagtail.admin.ui.tables import LiveStatusTagColumn, UpdatedAtColumn, UsageC
 from wagtail.documents.rich_text import DocumentLinkHandler
 from wagtail.documents.rich_text.contentstate import DocumentLinkElementHandler
 from wagtail.fields import StreamField
-from wagtail.models import Locale as WagtailLocale, ReferenceIndex, TranslatableMixin
+from wagtail.models import Locale as WagtailLocale, Page, ReferenceIndex, TranslatableMixin
 from wagtail.rich_text import LinkHandler
 from wagtail.rich_text.pages import PageLinkHandler
 from wagtail.snippets.models import register_snippet
@@ -978,6 +978,29 @@ def protect_used_synced_blocks(request, instances):
                     f'Pages in {snippet.locale.get_display_name()} that show "{snippet}" will fall back to another language once it is deleted.',
                 )
     return None
+
+
+@hooks.register("before_unpublish")
+def protect_live_synced_blocks(request, instance):
+    """Refuse to unpublish a synced block that live pages in its language show, since they would lose the block.
+
+    Translated pages reference the default-locale snippet, so the pages are found through every translation.
+    """
+    if not isinstance(instance, SyncedBlockSnippet):
+        return None
+
+    pages_by_translation = get_pages_usage_for_snippets(get_synced_block_translations([instance]))
+    page_ids = set().union(*pages_by_translation.values())
+    # shortcut: ignores pages in locales that fall back to this one; count them too if FALLBACK_LOCALES grows.
+    page_count = Page.objects.live().filter(pk__in=page_ids, locale_id=instance.locale_id).count()
+    if not page_count:
+        return None
+
+    messages.error(
+        request,
+        f'"{instance}" is used on {page_count} published page{"" if page_count == 1 else "s"}. Remove it from those pages before unpublishing it.',
+    )
+    return redirect("wagtailsnippets_cms_syncedblocksnippet:list")
 
 
 @hooks.register("register_admin_urls")
