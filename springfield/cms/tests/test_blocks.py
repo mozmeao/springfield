@@ -55,6 +55,7 @@ from springfield.cms.blocks import (
     ButtonRowBlock,
     CardsListBlock,
     CarouselBlock,
+    CarouselSettings,
     CertificationListBlock,
     CodeBlock,
     ComparisonImageHeaderBlock,
@@ -3664,6 +3665,16 @@ def test_sliding_carousel_block_anchor_id_is_the_section_id(placeholder_images, 
 
     section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
     assert section.get("id") == (anchor_id or None)
+
+
+def test_carousel_settings_saved_without_anchor_id_extract_for_translation():
+    block = CarouselSettings()
+    value = block.to_python({"show_to": SHOW_TO_ALL})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+
+    assert value["anchor_id"] == ""
+    assert "anchor_id" in [segment.path for segment in segments]
 
 
 def test_sliding_carousel_block(index_page, placeholder_images, rf):

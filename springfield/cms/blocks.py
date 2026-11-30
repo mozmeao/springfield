@@ -3861,6 +3861,7 @@ class CarouselSettings(blocks.StructBlock):
     )
     anchor_id = blocks.CharBlock(
         required=False,
+        default="",
         help_text="Add an ID to make this section linkable from navigation (e.g., 'overview', 'features')",
     )
 
