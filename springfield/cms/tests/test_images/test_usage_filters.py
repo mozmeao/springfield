@@ -2,10 +2,6 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import re
-
-from django.contrib.contenttypes.models import ContentType
-
 import pytest
 from wagtail.models import Locale, ReferenceIndex
 
@@ -22,25 +18,6 @@ from springfield.cms.models.images import SpringfieldImage
 from springfield.cms.tests.factories import ArticleDetailPageFactory, ArticleIndexPageFactory, LocaleFactory, SimpleRichTextPageFactory
 
 pytestmark = [pytest.mark.django_db]
-
-
-@pytest.fixture
-def make_reference():
-    """Create a ReferenceIndex row from `source` to `image` at `content_path`, without going through a page's fields."""
-
-    def create(image, source, content_path):
-        return ReferenceIndex.objects.create(
-            content_type=ContentType.objects.get_for_model(source),
-            base_content_type=source.get_base_content_type(),
-            object_id=str(source.pk),
-            to_content_type=ContentType.objects.get_for_model(SpringfieldImage),
-            to_object_id=str(image.pk),
-            model_path=re.sub(r"[0-9a-f]{4,}(-[0-9a-f]{4,})*", "block", content_path),
-            content_path=content_path,
-            content_path_hash=ReferenceIndex._get_content_path_hash(content_path),
-        )
-
-    return create
 
 
 @pytest.mark.parametrize(

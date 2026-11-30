@@ -167,3 +167,59 @@ def test_tag_filter_offers_every_image_tag_alphabetically(admin_client, make_ima
     tag_choices = [checkbox["value"] for checkbox in soup.select("input[name='tag']")]
     assert tag_choices == ["apple", *popular_tag_names, "Zebra"]
     assert [image.pk for image in response.context["object_list"]] == [rare_image.pk]
+
+
+def listed_image_pks(admin_client, **filters):
+    response = admin_client.get(reverse("wagtailimages:index"), filters)
+    assert response.status_code == 200
+    return {image.pk for image in response.context["object_list"]}
+
+
+@pytest.fixture
+def usage_images(make_image, make_reference, root_page):
+    """A dark image on an English page, and an image only the German translation of another page uses."""
+    german = LocaleFactory(language_code="de")
+    dark, german_only, unused = make_image(), make_image(), make_image()
+    english_page = SimpleRichTextPageFactory(parent=root_page, slug="firefox-home")
+    german_page = SimpleRichTextPageFactory(parent=root_page, slug="startseite", locale=german, translation_key=english_page.translation_key)
+    make_reference(dark, english_page, "featured_image_dark_mode")
+    make_reference(german_only, german_page, "og_image")
+    return {"german": german, "english_page": english_page, "dark": dark, "german_only": german_only, "unused": unused}
+
+
+def test_listing_filters_by_mode(admin_client, usage_images):
+    assert listed_image_pks(admin_client, mode="dark") == {usage_images["dark"].pk}
+
+
+def test_listing_filters_by_language(admin_client, usage_images):
+    assert listed_image_pks(admin_client, language=usage_images["german"].pk) == {usage_images["german_only"].pk}
+
+
+def test_listing_filters_by_page_tree(admin_client, usage_images):
+    pks = listed_image_pks(admin_client, used_under=usage_images["english_page"].pk)
+    assert pks == {usage_images["dark"].pk, usage_images["german_only"].pk}
+
+
+def test_listing_filters_combine_independently(admin_client, usage_images, make_image, make_reference, root_page):
+    dark_and_german = make_image()
+    german_page = SimpleRichTextPageFactory(parent=root_page, slug="seite", locale=usage_images["german"])
+    make_reference(dark_and_german, german_page, "featured_image_dark_mode")
+    assert listed_image_pks(admin_client, mode="dark") == {usage_images["dark"].pk, dark_and_german.pk}
+    assert listed_image_pks(admin_client, mode="dark", language=usage_images["german"].pk) == {dark_and_german.pk}
+
+
+def test_listing_renders_the_page_chooser(admin_client):
+    response = admin_client.get(reverse("wagtailimages:index"))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.select_one("input[name='used_under']") is not None
+    assert soup.select_one("[data-chooser-url]") is not None
+
+
+def test_language_filter_does_not_offer_the_default_locale(admin_client):
+    german = LocaleFactory(language_code="de")
+    response = admin_client.get(reverse("wagtailimages:index"))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    offered = {option["value"] for option in soup.select("select[name='language'] option") if option["value"]}
+    assert offered == {str(german.pk)}

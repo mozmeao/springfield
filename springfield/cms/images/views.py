@@ -15,18 +15,21 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
+import django_filters
 from taggit.models import Tag
 from wagtail.admin.modal_workflow import render_modal_workflow
 from wagtail.admin.ui.tables import BaseColumn
-from wagtail.admin.widgets import AdminTagWidget
+from wagtail.admin.widgets import AdminPageChooser, AdminTagWidget
 from wagtail.images import get_image_model
 from wagtail.images.views.chooser import ImageUploadView
 from wagtail.images.views.images import ImagesFilterSet, IndexView
 from wagtail.log_actions import log
+from wagtail.models import Locale, Page
 from wagtail.permissions import policy_registry
 
 from springfield.cms.images.forms import InlineImageForm
 from springfield.cms.images.usage import NO_USAGE, get_image_usages
+from springfield.cms.images.usage_filters import filter_images_by_locale, filter_images_by_mode, filter_images_under_page
 
 
 @require_POST
@@ -95,10 +98,29 @@ class UsageListColumn(BaseColumn):
 
 class SpringfieldImagesFilterSet(ImagesFilterSet):
     """Wagtail's image filters, offering every image tag alphabetically instead of only the ten
-    most used."""
+    most used, plus filters on how the image is used: dark or light mode, language and page tree."""
+
+    mode = django_filters.ChoiceFilter(
+        label=gettext_lazy("Mode"),
+        choices=[("dark", gettext_lazy("Dark")), ("light", gettext_lazy("Light"))],
+        method="filter_by_mode",
+    )
+    language = django_filters.ModelChoiceFilter(
+        label=gettext_lazy("Language"),
+        queryset=Locale.objects.none(),
+        method="filter_by_language",
+    )
+    used_under = django_filters.ModelChoiceFilter(
+        label=gettext_lazy("Used under page"),
+        queryset=Page.objects.all(),
+        widget=AdminPageChooser(),
+        method="filter_by_page_tree",
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.filters["language"].queryset = Locale.objects.exclude(pk=Locale.get_default().pk)
+        self.filters["language"].field.label_from_instance = Locale.get_display_name
         if "tag" in self.filters:
             image_content_type = ContentType.objects.get_for_model(self._meta.model)
             tag_names = (
@@ -109,6 +131,15 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
             )
             self.filters["tag"].extra["choices"] = [(tag_name, tag_name) for tag_name in tag_names]
             self.filters["tag"].extra["help_text"] = gettext_lazy("Filter by tag.")
+
+    def filter_by_mode(self, images, name, mode):
+        return filter_images_by_mode(images, mode)
+
+    def filter_by_language(self, images, name, locale):
+        return filter_images_by_locale(images, locale)
+
+    def filter_by_page_tree(self, images, name, page):
+        return filter_images_under_page(images, page)
 
 
 class SpringfieldImageIndexView(IndexView):
