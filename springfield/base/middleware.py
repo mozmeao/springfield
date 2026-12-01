@@ -87,7 +87,7 @@ class SpringfieldLangCodeFixupMiddleware(MiddlewareMixin):
         # handled by the rest of this function when we come back to it.
         # Also fixes https://github.com/mozilla/bedrock/issues/5931
         lang_via_querystring = request.GET.get("lang", None)
-        if lang_via_querystring is not None:
+        if lang_via_querystring is not None and path_needs_lang_code(request.path):
             cleaned_lang_via_querystring = normalize_language(lang_via_querystring)
             # Drop the lang querystring to avoid a redirect loop;
             # request.GET is immutable so we have to edit a copy

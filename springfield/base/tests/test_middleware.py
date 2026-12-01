@@ -233,6 +233,7 @@ class TestMetricsViewTimingMiddleware(DjangoTestCase):
         ("/de/path/to/thing/?lang=vv", 302, "/en-US/path/to/thing/", None),
         ("/de/path/to/thing/?lang", 302, "/en-US/path/to/thing/", None),
         ("/de/path/to/thing/?lang=fr&test=true&foo=bar", 302, "/fr/path/to/thing/?test=true&foo=bar", None),
+        ("/healthz/?lang=fr", 200, None, ""),
     ),
     ids=[
         "Bare root path",
@@ -251,6 +252,7 @@ class TestMetricsViewTimingMiddleware(DjangoTestCase):
         "?lang querystring for invalid locale",
         "?lang querystring with no value",
         "?lang querystring for valid locale and further querystrings",
+        "?lang querystring ignored outside the localised site",
     ],
 )
 def test_SpringfieldLangCodeFixupMiddleware(

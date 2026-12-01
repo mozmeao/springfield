@@ -13,7 +13,7 @@ from wagtail.models import APIToken, GroupPagePermission
 
 from springfield.cms.fixtures.snippet_fixtures import get_pencil_banner_snippet
 from springfield.cms.models import FreeFormPage2026
-from springfield.cms.tests.factories import FlareDocsIndexPageFactory, FreeFormPage2026Factory
+from springfield.cms.tests.factories import FlareDocsIndexPageFactory, FreeFormPage2026Factory, SimpleRichTextPageFactory
 from springfield.cms.wagtail_api import WAGTAIL_API_SWITCH
 
 pytestmark = [pytest.mark.django_db]
@@ -195,6 +195,27 @@ def test_unmatched_api_paths_are_never_cached(client, switch_state, method, path
         response = getattr(client, method)(f"{API_ROOT}{path}")
 
     assert response.status_code == 404
+    assert response["Cache-Control"] == NEVER_CACHE
+
+
+@pytest.mark.parametrize("switch_state", [True, False])
+def test_api_miss_is_not_redirected_to_a_matching_cms_page(client, minimal_site, switch_state):
+    # The CMS locale fallback would otherwise read "api" as a locale and redirect to /en-US/v3-preview/
+    SimpleRichTextPageFactory(parent=minimal_site.root_page, slug="v3-preview", live=True)
+
+    with override_switch(WAGTAIL_API_SWITCH, active=switch_state):
+        response = client.get(API_ROOT)
+
+    assert response.status_code == 404
+    assert response["Cache-Control"] == NEVER_CACHE
+
+
+@pytest.mark.parametrize("switch_state", [True, False])
+def test_lang_querystring_does_not_redirect_api_requests(client, api_headers, switch_state):
+    with override_switch(WAGTAIL_API_SWITCH, active=switch_state):
+        response = client.get(f"{API_ROOT}pages/?lang=de", headers=api_headers)
+
+    assert response.status_code == (200 if switch_state else 404)
     assert response["Cache-Control"] == NEVER_CACHE
 
 
