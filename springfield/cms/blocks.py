@@ -431,6 +431,7 @@ def start_or_check_youtube_thumbnail_deadline(url):
 
 
 _ICON_LABEL_OVERRIDES = {
+    "proton": "Proton VPN",
     "screenshot-camera": "Camera (Screenshot)",
 }
 
