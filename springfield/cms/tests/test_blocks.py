@@ -55,6 +55,8 @@ from springfield.cms.blocks import (
     ButtonBlock,
     ButtonRowBlock,
     CardsListBlock,
+    CarouselBlock,
+    CarouselSettings,
     CertificationListBlock,
     CodeBlock,
     ComparisonImageHeaderBlock,
@@ -79,6 +81,7 @@ from springfield.cms.blocks import (
     SectionBlock,
     SetAsDefaultButtonBlock,
     ShowcaseBlock,
+    SlidingCarouselBlock,
     SpringfieldLinkBlock,
     TabBlock,
     TabsBlock,
@@ -3679,6 +3682,39 @@ def test_carousel_block(index_page, placeholder_images, rf):
                 )
 
 
+@pytest.mark.parametrize("anchor_id", ["how-it-works", ""])
+def test_carousel_block_anchor_id_is_the_section_id(placeholder_images, rf, anchor_id):
+    block = CarouselBlock()
+    raw_value = get_home_carousel()["value"]
+    value = block.to_python({**raw_value, "settings": {"show_to": SHOW_TO_ALL, "anchor_id": anchor_id}})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
+    assert section.get("id") == (anchor_id or None)
+
+
+@pytest.mark.parametrize("anchor_id", ["how-it-works", ""])
+def test_sliding_carousel_block_anchor_id_is_the_section_id(placeholder_images, rf, anchor_id):
+    block = SlidingCarouselBlock()
+    value = block.to_python({"settings": {"show_to": SHOW_TO_ALL, "anchor_id": anchor_id}, "slides": get_sliding_carousel_slides()})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
+    assert section.get("id") == (anchor_id or None)
+
+
+def test_carousel_settings_saved_without_anchor_id_extract_for_translation():
+    block = CarouselSettings()
+    value = block.to_python({"show_to": SHOW_TO_ALL})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+
+    assert value["anchor_id"] == ""
+    assert "anchor_id" in [segment.path for segment in segments]
+
+
 def test_sliding_carousel_block(index_page, placeholder_images, rf):
     slides = get_sliding_carousel_slides()
     page = get_sliding_carousel_test_page()
@@ -4723,6 +4759,9 @@ class TestIconDisplayLabel:
         """For an exception, icon_display_label() returns the expected value."""
         assert icon_display_label("screenshot-camera-16") == "Camera (Screenshot)"
 
+    def test_proton_override(self):
+        assert icon_display_label("proton-24") == "Proton VPN"
+
 
 class TestIconValueFn:
     def test_strips_directory_and_size_suffix(self):
@@ -4745,6 +4784,9 @@ class TestIconValueFn:
 
     def test_non_colliding_path_returns_css_name(self):
         assert icon_value_fn("mobile-24/cursors/cursors-24") == "cursors"
+
+    def test_browser_logo_returns_css_name(self):
+        assert icon_value_fn("mobile-24/browsers/proton-24") == "proton"
 
 
 def _make_icon_list_item_value(icon_name, thumbnail_url=None):
