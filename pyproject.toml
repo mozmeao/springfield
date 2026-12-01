@@ -91,7 +91,7 @@ dev = [
     # the IE SauceLabs integration job then fails with "Error executing JavaScript". Hold here
     # until the IE job is removed or upstream ships ES5 atoms (SeleniumHQ/selenium#18175).
     "selenium==4.51.0",
-    "translate-toolkit==3.20.3",
+    "translate-toolkit==3.20.6",
     "wagtail-factories==4.5.0",
     # Related to moz-l10n-lint, used in CI
     "cl-ext.lang==0.1.0",
