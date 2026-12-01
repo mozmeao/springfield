@@ -4721,6 +4721,9 @@ class TestIconDisplayLabel:
         """For an exception, icon_display_label() returns the expected value."""
         assert icon_display_label("screenshot-camera-16") == "Camera (Screenshot)"
 
+    def test_proton_override(self):
+        assert icon_display_label("proton-24") == "Proton VPN"
+
 
 class TestIconValueFn:
     def test_strips_directory_and_size_suffix(self):
@@ -4744,6 +4747,9 @@ class TestIconValueFn:
 
     def test_non_colliding_path_returns_css_name(self):
         assert icon_value_fn("mobile-24/cursors/cursors-24") == "cursors"
+
+    def test_browser_logo_returns_css_name(self):
+        assert icon_value_fn("mobile-24/browsers/proton-24") == "proton"
 
 
 def _make_icon_list_item_value(icon_name, thumbnail_url=None):

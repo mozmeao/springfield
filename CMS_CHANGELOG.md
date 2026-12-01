@@ -1,6 +1,7 @@
 ## 2026-11-30
 
 - Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.
+- Icon pickers have a full-colour Proton VPN logo, next to the Brave, Chrome, Edge, Opera and Safari logos.
 
 ## 2026-11-25
 
