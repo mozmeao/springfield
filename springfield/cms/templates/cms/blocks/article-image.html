@@ -4,7 +4,8 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{% set sizes = "152px" if value.size == "small" else "(min-width: 1200px) 680px, (min-width: 600px) 50vw, 100vw" %}
+{# Matches .fl-article-main: content width min(725px, 100vw) minus its 16px inline padding. #}
+{% set sizes = "152px" if value.size == "small" else "(min-width: 757px) 693px, calc(100vw - 32px)" %}
 
 <div class="fl-article-image fl-article-image-{{ value.size }}">
   {% include_block value.image %}

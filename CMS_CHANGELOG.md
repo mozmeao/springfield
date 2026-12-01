@@ -9,6 +9,10 @@
 
 ## 2026-12-01
 
+- Article Detail pages have a new "Image" block for pictures inside the article text, with the usual image options including dark mode and mobile variants. A "Size" setting picks Default, which fills the article's content width, or Small (152x134) for spot illustrations.
+
+## 2026-12-01
+
 - Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
 
 ## 2026-12-02

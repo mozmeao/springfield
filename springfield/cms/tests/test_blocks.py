@@ -585,6 +585,7 @@ def assert_image_variants_attributes(
         assert img_tag["alt"] == image_soup["alt"]
         assert img_tag["class"] == image_soup["class"]
         assert img_tag["loading"] == image_soup["loading"]
+        assert img_tag["sizes"] == image_soup["sizes"]
         assert img_tag["width"] == image_soup["width"]
         assert img_tag["height"] == image_soup["height"]
         assert img_tag["src"] == image_soup["src"]
@@ -907,7 +908,7 @@ def test_image_variants_block_decodes_legacy_content_without_an_alt_key(placehol
 @pytest.mark.parametrize(
     ("size", "expected_sizes"),
     [
-        ("default", "(min-width: 1200px) 680px, (min-width: 600px) 50vw, 100vw"),
+        ("default", "(min-width: 757px) 693px, calc(100vw - 32px)"),
         ("small", "152px"),
     ],
 )
@@ -929,7 +930,7 @@ def test_article_image_block_renders_image_variants_in_its_size_wrapper(placehol
     )
     soup = BeautifulSoup(block.render(value), "html.parser")
 
-    wrapper = soup.find("div", class_=["fl-article-image", f"fl-article-image-{size}"])
+    wrapper = soup.select_one(f"div.fl-article-image.fl-article-image-{size}")
     assert wrapper
     images_element = wrapper.find("div", class_="image-variants-display")
     assert len(images_element.find_all("img")) == 2
