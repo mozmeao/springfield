@@ -1,3 +1,7 @@
+## 2026-12-01
+
+- Article Detail pages have a new "Image" block for pictures inside the article text, with the usual image options including dark mode and mobile variants. A "Size" setting picks Default, which fills the article's content width, or Small (152x134) for spot illustrations.
+
 ## 2026-11-25
 
 - Free Form pages can use Tabs in a Showcase's Media, as the referral and share pages do. Give each tab a Browser comparison table to compare Firefox with more browsers than one table fits. Free Form tabs don't offer Referral controls or Impact dashboard, which only work on referral pages.
