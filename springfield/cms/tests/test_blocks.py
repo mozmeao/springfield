@@ -4570,6 +4570,25 @@ def test_comparison_cell_optional_content_replaces_plain_text():
     assert_comparison_result(value_cell, cell_data["value"]["optional_content"][0]["value"])
 
 
+def test_comparison_body_cells_mark_plain_text_only():
+    soup = _render_browser_comparison_table(
+        header_cells=[browser_table_cell(content="", cell_id=""), browser_table_cell(content="Firefox", cell_id="")],
+        content_rows=[
+            table_row(cells=[browser_table_cell(content="Price", cell_id=""), browser_table_cell(content="Free", cell_id="")], row_id="r0"),
+            table_row(cells=[browser_table_cell(content="Trackers", cell_id=""), browser_table_result_cell(result="yes", cell_id="c1")], row_id="r1"),
+            table_row(cells=[browser_table_cell(content="", cell_id=""), browser_table_cell(content="", cell_id="")], row_id="r2"),
+        ],
+        highlighted_column=2,
+    )
+
+    rows = soup.find("tbody").find_all("tr")
+    assert rows[0].find("th").get("class") is None
+    text_cell, result_cell, empty_cell = (row.find_all(["th", "td"])[1] for row in rows)
+    assert text_cell.get("class") == ["highlighted", "text"]
+    assert result_cell.get("class") == ["highlighted"]
+    assert empty_cell.get("class") == ["highlighted"]
+
+
 def test_comparison_header_cell_with_image_header_is_a_column_header(placeholder_images):
     header_cell = browser_table_image_header_cell(label="Firefox", cell_id="h1", image_id=placeholder_images.image.id)
     soup = _render_browser_comparison_table(
