@@ -5,9 +5,9 @@
   "private": true,
   "dependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.65.1",
     "axe-html-reporter": "^2.2.11",
-    "dotenv": "^18.0.7"
+    "dotenv": "^18.0.10"
   },
   "repository": {
     "type": "git",
