@@ -393,17 +393,19 @@ def test_normalized_get_language_only_applies_inside_its_own_thread():
         assert get_language_in_this_thread() == "en-US"
 
 
-def test_simplified_check_for_language_only_applies_inside_its_own_thread():
-    # Django ships no translations for Acholi, so stock Django says no, but it
-    # is one of our languages.
+def test_simplified_check_for_language_only_applies_inside_its_own_thread(settings):
+    # Django has no translations for a made-up code, so stock Django says no,
+    # but we declare it as one of our languages.
+    settings.LANGUAGES = [*settings.LANGUAGES, ("zz-test", "Test language")]
+
     seen_elsewhere = run_overlapping_in_threads(
         simplified_check_for_language,
-        inside_both=lambda: trans_real.check_for_language("ach"),
+        inside_both=lambda: trans_real.check_for_language("zz-test"),
     )
 
     assert seen_elsewhere is False
     with simplified_check_for_language():
-        assert trans_real.check_for_language("ach") is True
+        assert trans_real.check_for_language("zz-test") is True
 
 
 @pytest.fixture
