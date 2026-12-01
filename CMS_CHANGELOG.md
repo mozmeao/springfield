@@ -1,3 +1,7 @@
+## 2026-12-01
+
+- Article Detail pages have a new "Image" block for pictures inside the article text, with the usual image options including dark mode and mobile variants. A "Size" setting picks Default, which fills the article's content width, or Small (152x134) for spot illustrations.
+
 ## 2026-11-30
 
 - Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.

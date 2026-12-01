@@ -49,6 +49,7 @@ from springfield.cms.blocks import (
     UITOUR_BUTTON_SET_NEWTAB_WALLPAPER,
     UITOUR_BUTTON_SET_TREATMENT_TAG,
     ArticleBlock,
+    ArticleImageBlock,
     BaseArticleValue,
     BrowserComparisonTableBlock,
     ButtonBlock,
@@ -584,6 +585,7 @@ def assert_image_variants_attributes(
         assert img_tag["alt"] == image_soup["alt"]
         assert img_tag["class"] == image_soup["class"]
         assert img_tag["loading"] == image_soup["loading"]
+        assert img_tag["sizes"] == image_soup["sizes"]
         assert img_tag["width"] == image_soup["width"]
         assert img_tag["height"] == image_soup["height"]
         assert img_tag["src"] == image_soup["src"]
@@ -901,6 +903,42 @@ def test_image_variants_block_decodes_legacy_content_without_an_alt_key(placehol
     block = ImageVariantsBlock()
     value = block.to_python({"image": placeholder_images.image.id, "settings": {}})
     assert value["image_alt"] == ""
+
+
+@pytest.mark.parametrize(
+    ("size", "expected_sizes"),
+    [
+        ("default", "(min-width: 757px) 693px, calc(100vw - 32px)"),
+        ("small", "152px"),
+    ],
+)
+def test_article_image_block_renders_image_variants_in_its_size_wrapper(placeholder_images, size, expected_sizes):
+    block = ArticleImageBlock()
+    value = block.to_python(
+        {
+            "image": {
+                "image": placeholder_images.image.id,
+                "image_alt": "A browser window with a video popping out",
+                "settings": {
+                    "dark_mode_image": placeholder_images.dark_image.id,
+                    "mobile_image": None,
+                    "dark_mode_mobile_image": None,
+                },
+            },
+            "size": size,
+        }
+    )
+    soup = BeautifulSoup(block.render(value), "html.parser")
+
+    wrapper = soup.select_one(f"div.fl-article-image.fl-article-image-{size}")
+    assert wrapper
+    images_element = wrapper.find("div", class_="image-variants-display")
+    assert len(images_element.find_all("img")) == 2
+    assert_image_variants_attributes(
+        images_element=images_element,
+        images_value=value["image"],
+        sizes=expected_sizes,
+    )
 
 
 def test_icon_list_with_image_block_renders_its_alt(placeholder_images):
