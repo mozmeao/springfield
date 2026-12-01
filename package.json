@@ -45,7 +45,7 @@
     "eslint": "^10.8.0",
     "eslint-config-prettier": "^10.1.8",
     "focus-trap": "^8.2.4",
-    "glob": "^13.0.6",
+    "glob": "^15.0.0",
     "globals": "^17.14.0",
     "jasmine-browser-runner": "^5.0.0",
     "jasmine-core": "^7.0.2",
