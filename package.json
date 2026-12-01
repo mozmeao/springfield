@@ -40,11 +40,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.0.7",
     "dotenv-webpack": "^9.0.0",
     "eslint": "^10.8.0",
     "eslint-config-prettier": "^10.1.8",
-    "focus-trap": "^8.2.4",
+    "focus-trap": "^8.2.6",
     "glob": "^13.0.6",
     "globals": "^17.14.0",
     "jasmine-browser-runner": "^5.0.0",
