@@ -1620,9 +1620,9 @@ class WhatsNewPage2026(
 class SmartWindowPage(ImageAltTextMixin, PromotedPageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page to promote Smart Window"""
 
-    ALLOWED_TERRITORIES = {"US", "CA", "FR"}
+    ALLOWED_TERRITORIES = {"US", "CA", "FR", "GB"}
     ALLOWED_TERRITORIES_OPTION = "allowed_territories"
-    ALLOWED_TERRITORIES_LABEL = "US, Canada, and France only"
+    ALLOWED_TERRITORIES_LABEL = "US, Canada, France, and UK only"
     image_alt_fields = ("image",)
 
     analytics_id_fields = (
