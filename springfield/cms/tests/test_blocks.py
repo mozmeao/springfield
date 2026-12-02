@@ -54,6 +54,8 @@ from springfield.cms.blocks import (
     ButtonBlock,
     ButtonRowBlock,
     CardsListBlock,
+    CarouselBlock,
+    CarouselSettings,
     CertificationListBlock,
     CodeBlock,
     ComparisonImageHeaderBlock,
@@ -78,6 +80,7 @@ from springfield.cms.blocks import (
     SectionBlock,
     SetAsDefaultButtonBlock,
     ShowcaseBlock,
+    SlidingCarouselBlock,
     SpringfieldLinkBlock,
     TabBlock,
     TabsBlock,
@@ -3639,6 +3642,39 @@ def test_carousel_block(index_page, placeholder_images, rf):
                     cta_position=cta_position,
                     cta_text=cta_text,
                 )
+
+
+@pytest.mark.parametrize("anchor_id", ["how-it-works", ""])
+def test_carousel_block_anchor_id_is_the_section_id(placeholder_images, rf, anchor_id):
+    block = CarouselBlock()
+    raw_value = get_home_carousel()["value"]
+    value = block.to_python({**raw_value, "settings": {"show_to": SHOW_TO_ALL, "anchor_id": anchor_id}})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
+    assert section.get("id") == (anchor_id or None)
+
+
+@pytest.mark.parametrize("anchor_id", ["how-it-works", ""])
+def test_sliding_carousel_block_anchor_id_is_the_section_id(placeholder_images, rf, anchor_id):
+    block = SlidingCarouselBlock()
+    value = block.to_python({"settings": {"show_to": SHOW_TO_ALL, "anchor_id": anchor_id}, "slides": get_sliding_carousel_slides()})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
+    assert section.get("id") == (anchor_id or None)
+
+
+def test_carousel_settings_saved_without_anchor_id_extract_for_translation():
+    block = CarouselSettings()
+    value = block.to_python({"show_to": SHOW_TO_ALL})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+
+    assert value["anchor_id"] == ""
+    assert "anchor_id" in [segment.path for segment in segments]
 
 
 def test_sliding_carousel_block(index_page, placeholder_images, rf):
