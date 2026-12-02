@@ -12,6 +12,7 @@ from django.conf import settings as django_settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.test import Client, RequestFactory
+from django.urls import reverse
 
 import pytest
 import responses
@@ -3389,3 +3390,49 @@ def test_contact_page_field_groups_and_field_blocks_agree(
     assert len(page.form_fields) > len(page.form_field_blocks)
     assert [fieldset is None for fieldset, _ in page.form_field_groups] == [True, False, False]
     assert [len(fields) for _, fields in page.form_field_groups] == [2, 1, 0]
+
+
+# Admin
+
+
+def create_contact_page(parent, **fields) -> ContactPage:
+    page = ContactPage(
+        title="Enterprise Contact",
+        slug="enterprise-contact",
+        form_fields=get_form_field_variants(),
+        thank_you_message="<p>Thank you!</p>",
+        **fields,
+    )
+    parent.add_child(instance=page)
+    return page
+
+
+def test_contact_page_edit_screen_offers_basket_setup(admin_client, minimal_site: Site) -> None:
+    page = create_contact_page(minimal_site.root_page, basket_api_path=BASKET_INTAKE_PATH, basket_form_id="enterprise-contact")
+
+    response = admin_client.get(reverse("wagtailadmin_pages:edit", args=[page.id]))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("button", attrs={"data-a11y-dialog-show": "basket-setup-dialog"})
+    dialog = soup.find(id="basket-setup-dialog")
+    copied_values = [
+        element["value"] if element.name == "input" else element.string for element in dialog.select("[data-w-clipboard-target='value']")
+    ]
+    assert copied_values == [page.basket_form_id, page.basket_form_id, page.title, page.get_basket_field_map_json()]
+    assert len(dialog.select("[data-action='w-clipboard#copy']")) == 4
+
+
+def test_contact_page_edit_screen_hides_basket_setup_without_a_form_id(admin_client, minimal_site: Site) -> None:
+    page = create_contact_page(minimal_site.root_page, basket_api_path=BASKET_CONTACT_ENTERPRISE_PATH)
+
+    response = admin_client.get(reverse("wagtailadmin_pages:edit", args=[page.id]))
+
+    assert response.status_code == 200
+    assert BeautifulSoup(response.content, "html.parser").select(".basket-setup-panel") == []
+
+
+def test_contact_page_create_screen_hides_basket_setup(admin_client, minimal_site: Site) -> None:
+    response = admin_client.get(reverse("wagtailadmin_pages:add", args=["cms", "contactpage", minimal_site.root_page.id]))
+
+    assert response.status_code == 200
+    assert BeautifulSoup(response.content, "html.parser").select(".basket-setup-panel") == []

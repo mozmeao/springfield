@@ -1,0 +1,53 @@
+{# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. #}
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% load i18n wagtailadmin_tags %}
+{% trans "Basket setup" as toggle_text %}
+{% trans "Set up the basket form route" as dialog_title %}
+{% trans "Allowed form ids" as allowed_form_ids_label %}
+{% trans "Form id" as form_id_label %}
+{% trans "Name" as route_name_label %}
+{% trans "Or any name you find appropriate." as route_name_help %}
+{% trans "Field map" as field_map_label %}
+{% with page=self.instance %}
+  <div class="w-field__wrapper">
+    {% dialog_toggle dialog_id="basket-setup-dialog" classname="button button-secondary" text=toggle_text %}
+  </div>
+  {% dialog id="basket-setup-dialog" title=dialog_title %}
+    <ol>
+      <li class="w-mt-6">
+        <p>
+          {% blocktrans trimmed %}
+            <strong>Admin &gt; API Users</strong>: make sure the basket API user connected to this server has this page’s form id in its allowed form ids.
+          {% endblocktrans %}
+        </p>
+        {% include "wagtailadmin/panels/basket_setup_copy_field.html" with field_id="basket-setup-allowed-form-ids" label=allowed_form_ids_label value=page.basket_form_id %}
+      </li>
+      <li class="w-mt-6">
+        <p>
+          {% blocktrans trimmed %}
+            <strong>Admin &gt; Form Routes</strong>: create (or update) a form route with the same form id.
+          {% endblocktrans %}
+        </p>
+        {% include "wagtailadmin/panels/basket_setup_copy_field.html" with field_id="basket-setup-form-id" label=form_id_label value=page.basket_form_id %}
+        {% include "wagtailadmin/panels/basket_setup_copy_field.html" with field_id="basket-setup-route-name" label=route_name_label help=route_name_help value=page.title %}
+        <div class="w-mt-3">
+          <p class="w-field__label">{% trans "Active" %}</p>
+          <div class="help">{% trans "Tick it to ensure submissions are processed." %}</div>
+        </div>
+        <div class="w-mt-3">
+          <p class="w-field__label">{% trans "Form destinations" %}</p>
+          <ol type="a">
+            <li>{% trans "Pick the destination type." %}</li>
+            <li>{% trans "Give it a label." %}</li>
+            <li>
+              {% blocktrans trimmed %}
+                Copy this to “Field map”, replacing the values with the column names in your destination form.
+              {% endblocktrans %}
+              {% include "wagtailadmin/panels/basket_setup_copy_field.html" with field_id="basket-setup-field-map" label=field_map_label value=page.get_basket_field_map_json multiline=True %}
+            </li>
+          </ol>
+        </div>
+      </li>
+    </ol>
+  {% enddialog %}
+{% endwith %}

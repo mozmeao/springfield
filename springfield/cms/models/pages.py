@@ -34,7 +34,7 @@ from django_htmx.http import HttpResponseClientRedirect
 from modelcluster.fields import ParentalKey
 from sentry_sdk import capture_message, new_scope
 from wagtail.admin.forms import WagtailAdminPageForm
-from wagtail.admin.panels import FieldPanel, FieldRowPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
+from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
 from wagtail.blocks.stream_block import StreamBlockValidationError
 from wagtail.models import Orderable, Page as WagtailBasePage
 from wagtail.rich_text import RichText
@@ -2000,6 +2000,14 @@ BASKET_ENDPOINT_FIELDS = {
 BASKET_API_PATH_CHOICES = [(path, path) for path in [*BASKET_ENDPOINT_FIELDS, BASKET_INTAKE_PATH]]
 
 
+class BasketSetupPanel(HelpPanel):
+    """Basket setup button and instructions, shown only once the page has a basket form id."""
+
+    class BoundPanel(HelpPanel.BoundPanel):
+        def is_shown(self):
+            return bool(self.instance.basket_form_id) and super().is_shown()
+
+
 class ContactPageForm(WagtailAdminPageForm):
     """Admin form for ContactPage that validates the allowed slug only when publishing.
 
@@ -2124,7 +2132,9 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
             [
                 FieldPanel("to_email_address"),
                 FieldPanel("basket_api_path"),
-                FieldPanel("basket_form_id"),
+                FieldRowPanel(
+                    [FieldPanel("basket_form_id"), BasketSetupPanel(template="wagtailadmin/panels/basket_setup.html", classname="basket-setup-panel")]
+                ),
                 FieldPanel("redirect_to"),
                 FieldPanel("document_download"),
                 FieldPanel("document_download_label"),
