@@ -9,7 +9,7 @@ import importlib
 
 from django.db import migrations
 
-cms_backfill = importlib.import_module("springfield.cms.migrations.0170_backfill_image_alt_text")
+cms_backfill = importlib.import_module("springfield.cms.migrations.0173_backfill_image_alt_text")
 
 
 def backfill_blog_alt_text(apps, schema_editor):
@@ -19,7 +19,7 @@ def backfill_blog_alt_text(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("blog", "0006_blogarticlepage_image_alt_and_more"),
-        ("cms", "0170_backfill_image_alt_text"),
+        ("cms", "0173_backfill_image_alt_text"),
     ]
 
     operations = [

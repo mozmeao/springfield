@@ -196,7 +196,7 @@ def backfill_cms_alt_text(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0169_freeformpage2026_marketing_attribution_mode_and_more"),
+        ("cms", "0172_smartwindowpage_allow_uk"),
     ]
 
     operations = [
