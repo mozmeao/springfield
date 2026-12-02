@@ -155,8 +155,9 @@ def download_firefox(
     if show_ios:
         version = firefox_ios.latest_version(channel)
         if default_campaign:
-            ios_link = firefox_ios.get_download_url(locale=locale)
             campaign = ctx["request"].GET.get("utm_campaign") or default_campaign
+            # No country, so Apple sends each visitor to the store for their Apple ID.
+            ios_link = firefox_ios.store_url.replace("/{country}/", "/")
             ios_link += f"?mz_pr=firefox_mobile&pt=373246&ct={quote(campaign, safe='')}&mt=8"
         else:
             ios_link = firefox_ios.get_download_url()

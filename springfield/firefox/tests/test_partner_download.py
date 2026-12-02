@@ -267,9 +267,7 @@ def test_store_state_offers_both_store_buttons(client):
     assert store.select_one('.download-list [data-download-version="android"]')["href"].startswith(
         "https://play.google.com/store/apps/details?id=org.mozilla.firefox"
     )
-    assert store.select_one('.download-list [data-download-version="ios"]')["href"].startswith(
-        "https://apps.apple.com/us/app/apple-store/id989804926?"
-    )
+    assert store.select_one('.download-list [data-download-version="ios"]')["href"].startswith("https://apps.apple.com/app/apple-store/id989804926?")
 
 
 @pytest.mark.parametrize(
@@ -293,13 +291,13 @@ def test_store_buttons_default_to_the_partner_campaign(client, query, campaign):
         assert parse_qs(app_store_url.query) == {"mz_pr": ["firefox_mobile"], "pt": ["373246"], "ct": [campaign], "mt": ["8"]}
 
 
-def test_app_store_button_uses_the_page_languages_store(client):
+def test_app_store_button_has_no_country_on_any_language(client):
     make_partner(**WINDOWS_DE)
 
     soup = render_page(client, "/de/get/?p=acme")
 
     app_store_url = soup.select_one('section[data-state="store"] [data-download-version="ios"]')["href"]
-    assert app_store_url.startswith("https://apps.apple.com/de/app/apple-store/id989804926?")
+    assert app_store_url.startswith("https://apps.apple.com/app/apple-store/id989804926?")
 
 
 def test_page_makes_the_partner_the_default_download_campaign(client):
