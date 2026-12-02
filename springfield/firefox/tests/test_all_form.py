@@ -241,9 +241,7 @@ class TestClientData:
         offered = all_form.get_esr_next_download_url("win64", "esr", "en-US") is not None
         assert offered is (available and "en-US" in data["languagesByRelease"]["esr-next"])
 
-    def test_no_copy_is_left_hardcoded_in_the_js(self):
-        # A cheap guard against a string creeping back into the frontend: the
-        # copy the JS renders is exactly what this table carries.
+    def test_messages_carry_the_server_copy(self):
         messages = all_form.get_client_data()["messages"]
         assert messages["releaseUnavailable"] == all_form.RELEASE_UNAVAILABLE_ERROR
         assert all(messages.values())

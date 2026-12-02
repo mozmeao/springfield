@@ -184,7 +184,8 @@
               // It would be good to use `Sec-CH-UA-Platform` for this, but it
               // doesn't seem to be making any progress in standards.
               const platform = window.site.getPlatform();
-              const is64Bit = window.site.getArchSize() === 64;
+              // archSize, not getArchSize(): site.js corrects it from client hints.
+              const is64Bit = window.site.archSize === 64;
               let detected = platform;
               if (platform === 'windows') {
                 detected = is64Bit ? 'win64' : 'win';
@@ -203,6 +204,33 @@
                 // Read back by the script's provenance machine, and by CSS, which
                 // reserves room for the options pane it is about to replace.
                 form.dataset.autoDetectedOs = detected;
+              }
+
+              // A reduced user agent always says 64-bit Windows, and the real
+              // bitness only arrives later as a client hint. Correct the detected
+              // choice then, unless the visitor has already edited the form.
+              if (platform === 'windows' && navigator.userAgentData?.getHighEntropyValues) {
+                navigator.userAgentData
+                  .getHighEntropyValues(['bitness'])
+                  .then((hints) => {
+                    if (!hints.bitness) return;
+                    const os = form.elements.os;
+                    const hinted =
+                      window.site.getArchSizeClientHint(hints.bitness) === 64 ? 'win64' : 'win';
+                    const host = form.closest('firefox-download-form');
+                    if (
+                      hinted === detected ||
+                      os.value !== detected ||
+                      host?.dataset.provenance === 'edited'
+                    )
+                      return;
+                    os.namedItem(hinted).selected = true;
+                    form.dataset.autoDetectedOs = hinted;
+                    form.querySelector('.c-detected-os-label').textContent =
+                      os.namedItem(hinted).textContent;
+                    form.dispatchEvent(new Event('osdetected'));
+                  })
+                  .catch(() => {});
               }
             }
 

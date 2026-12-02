@@ -446,6 +446,66 @@ describe('all-form.js', function () {
             expect(params.getAll('attribution_sig')).toEqual(['sig']);
         });
 
+        it('drops revoked attribution from links that come back', async function () {
+            spyOn(
+                DownloadAttribution,
+                'meetsFunctionalRequirements'
+            ).and.returnValue(true);
+            const hasCookie = spyOn(
+                DownloadAttribution,
+                'hasSignedCookie'
+            ).and.returnValue(true);
+            spyOn(DownloadAttribution, 'getSignedCookie').and.returnValue({
+                attribution_code: 'code',
+                attribution_sig: 'sig'
+            });
+            const nextFrame = () =>
+                new Promise((resolve) => requestAnimationFrame(resolve));
+
+            const form = await renderForm({
+                os: 'win64',
+                release: 'esr',
+                language: 'de'
+            });
+            await nextFrame();
+            choose(form, 'release', 'beta');
+            await nextFrame();
+            // Consent withdrawn while the ESR links are out of the document.
+            hasCookie.and.returnValue(false);
+            choose(form, 'release', 'esr');
+            await nextFrame();
+
+            const href = form.querySelector(
+                '[data-download-option="esr-115"] a'
+            ).href;
+            const params = new URL(href).searchParams;
+            expect(params.has('attribution_code')).toBeFalse();
+            expect(params.has('attribution_sig')).toBeFalse();
+        });
+
+        it('reports a prefilled release the OS lacks without an edit', async function () {
+            history.replaceState(null, '', '?release=dev');
+            const form = await renderForm({ os: 'ios', release: 'dev' });
+            expect(visibleError(form, 'release')).toBe(
+                'Firefox Developer Edition is not available for iOS.'
+            );
+        });
+
+        it('stays quiet about a conflict nobody asked for', async function () {
+            const form = await renderForm({ os: 'ios', release: 'dev' });
+            expect(visibleError(form, 'release')).toBe('');
+        });
+
+        it('follows a late OS correction from the detection script', async function () {
+            const form = await renderForm({ os: 'win64', language: 'de' });
+            form.elements.os.value = 'osx';
+            form.dispatchEvent(new Event('osdetected'));
+            expect(primaryHref(form)).toContain('os=osx');
+            expect(
+                new URLSearchParams(window.location.search).has('os')
+            ).toBeFalse();
+        });
+
         it('updates the URL on edit and keeps campaign params', async function () {
             history.replaceState(null, '', '?utm_source=newsletter');
             const form = await renderForm({ os: 'win64' });

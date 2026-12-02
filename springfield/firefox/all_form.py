@@ -120,7 +120,7 @@ UNSUPPORTED_PLATFORMS_BY_RELEASE = {
 }
 
 # Fixed URL for the Linux APT installation help article (same for all Linux variants/channels).
-LINUX_APT_URL = "https://support.mozilla.org/en-US/kb/install-firefox-linux#w_install-firefox-deb-package-for-debian-based-distributions"
+LINUX_APT_URL = "https://support.mozilla.org/kb/install-firefox-linux#w_install-firefox-deb-package-for-debian-based-distributions"
 
 # Android and iOS share one system requirements article.
 MOBILE_SYSREQ_URL = "https://support.mozilla.org/kb/will-firefox-work-my-mobile-device"
@@ -760,9 +760,10 @@ def get_client_data():
     so anything that varies only by release or only by family is stored once at
     that granularity and the JS combines them.
 
-    Language is never a key. It only reaches two things: the `lang` parameter of
-    the bouncer URL, which the JS builds from `bouncerUrl` + `bouncerChannels`,
-    and the ESR 115 locale exclusion, which is a short list.
+    Language is never a key into the option tables. It reaches the `lang`
+    parameter of the bouncer URL, which the JS builds from `bouncerUrl` +
+    `bouncerChannels`, and `languagesByRelease`, which filters the language field
+    for every desktop release and gates both secondary ESR downloads.
     """
     selectable = tuple(RELEASE_LABELS)
 

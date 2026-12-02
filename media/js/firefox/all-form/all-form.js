@@ -54,6 +54,10 @@ let MICROSOFT_STORE_OS;
 let LANGUAGES_BY_RELEASE;
 let MESSAGES;
 
+// Safari 15 has no :user-invalid, and matches() throws on it. Without it, any
+// invalid field the browser reports gets its message.
+const SUPPORTS_USER_INVALID = CSS.supports('selector(:user-invalid)');
+
 function configure(data) {
     DATA = data;
     OS_VALUES = new Set(DATA.osValues);
@@ -531,6 +535,9 @@ class FirefoxDownloadFormElement extends HTMLElement {
             case 'click':
                 this._handleClick(event);
                 break;
+            case 'osdetected':
+                this._handleDetectedOs();
+                break;
         }
     }
 
@@ -567,6 +574,11 @@ class FirefoxDownloadFormElement extends HTMLElement {
         this._form.addEventListener('input', this);
         this._form.addEventListener('invalid', this, true);
         this._form.addEventListener('click', this);
+        this._form.addEventListener('osdetected', this);
+
+        // A link can prefill a release the detected OS lacks, and nothing else
+        // would say so until the visitor edits.
+        this._report();
 
         this.shadowRoot.removeEventListener('slotchange', this);
     }
@@ -1077,16 +1089,46 @@ class FirefoxDownloadFormElement extends HTMLElement {
             this._os.value = this._form.elements.os.value;
             this._release.value = this._form.elements.release.value;
             this._language.value = this._form.elements.language.value;
-
-            // Apply download attribution to potentially new links.
-            requestAnimationFrame(() => {
-                DownloadAttribution.applyAttributionDataToLinks();
-            });
         });
+
+        this._refreshAttribution();
 
         // Custom validity has already been synced by the batch above, so the
         // browser's answer is current by the time we ask for it.
         this._report();
+    }
+
+    /** The detection script corrected the OS from a late client hint. */
+    _handleDetectedOs() {
+        if (this._provenance.value === PROVENANCE.EDITED) return;
+        this._os.value = this._form.elements.os.value;
+        this._refreshAttribution();
+    }
+
+    /**
+     * Strip the signed attribution pair from every option link, then apply the
+     * current one. Options that drop out of the list keep their links for later,
+     * and withdrawing consent only cleans up links in the document, so a link
+     * coming back could otherwise still carry a revoked pair.
+     */
+    _refreshAttribution() {
+        for (const option of this._downloadOptions.values()) {
+            const link = option.querySelector('a[href]');
+            if (!link) continue;
+            const url = new URL(link.href);
+            if (
+                !url.searchParams.has('attribution_code') &&
+                !url.searchParams.has('attribution_sig')
+            )
+                continue;
+            url.searchParams.delete('attribution_code');
+            url.searchParams.delete('attribution_sig');
+            link.href = url.href;
+        }
+
+        requestAnimationFrame(() => {
+            DownloadAttribution.applyAttributionDataToLinks();
+        });
     }
 
     /**
@@ -1125,14 +1167,17 @@ class FirefoxDownloadFormElement extends HTMLElement {
         // Suppress the native bubble; we report this ourselves.
         event.preventDefault();
 
-        // Stay quiet about a field nobody has touched yet. `:user-invalid`
-        // covers the field the visitor edited directly, and after a submit
-        // attempt it covers the whole form. The machine covers the case
-        // `:user-invalid` cannot see: editing one field invalidating another —
-        // choosing Linux 32-bit is what makes the release unavailable, and the
-        // release select is where that has to be explained.
+        // Stay quiet about a field nobody has touched yet, unless a link asked
+        // for it. `:user-invalid` covers the field the visitor edited directly,
+        // and after a submit attempt it covers the whole form. The machine covers
+        // the cases `:user-invalid` cannot see: editing one field invalidating
+        // another — choosing Linux 32-bit is what makes the release unavailable,
+        // and the release select is where that has to be explained — and a
+        // prefilled release the detected OS turns out not to have.
         if (
             this._provenance.value !== PROVENANCE.EDITED &&
+            this._provenance.value !== PROVENANCE.PREFILLED &&
+            SUPPORTS_USER_INVALID &&
             !event.target.matches(':user-invalid')
         )
             return;
