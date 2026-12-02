@@ -9,6 +9,7 @@
  * Sinon docs: http://sinonjs.org/docs/
  */
 
+import { getCurrentScope } from '@sentry/browser';
 import SentryConsent from '../../../../media/js/base/sentry-consent.es6';
 
 describe('sentry-consent.es6.js', function () {
@@ -118,6 +119,27 @@ describe('sentry-consent.es6.js', function () {
 
             SentryConsent.init();
             expect(SentryConsent.initClient).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Client configuration', function () {
+        beforeEach(function () {
+            SentryConsent.initClient.and.callThrough();
+        });
+
+        afterEach(function () {
+            getCurrentScope().getClient().close();
+            getCurrentScope().setClient(undefined);
+        });
+
+        it('should not collect user info or let Sentry infer IP addresses', function () {
+            SentryConsent.initClient();
+            const client = getCurrentScope().getClient();
+
+            expect(client.getDataCollectionOptions().userInfo).toBeFalse();
+            expect(client.getOptions()._metadata.sdk.settings.infer_ip).toBe(
+                'never'
+            );
         });
     });
 });
