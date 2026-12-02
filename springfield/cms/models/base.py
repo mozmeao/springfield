@@ -23,7 +23,7 @@ from lib import l10n_utils
 from springfield.base.i18n import normalize_language
 from springfield.cms.fields import StreamField
 from springfield.cms.forms import SpringfieldCopyForm
-from springfield.cms.utils import compute_cms_page_locales, current_request
+from springfield.cms.utils import current_request, get_cms_page_content_locales, get_locales_with_aliases
 
 
 class QROpenBehavior(models.TextChoices):
@@ -36,6 +36,14 @@ class QROpenBehavior(models.TextChoices):
     OPEN = "open", "Open on page load"
     CLOSED = "closed", "Closed"
     DELAYED = "delayed", "Closed, then opens automatically"
+
+
+class MarketingAttributionMode(models.TextChoices):
+    """When a page renders as an externally promoted landing page."""
+
+    DISABLED = "", "Disabled"
+    ALWAYS = "enabled", "Enabled (always promoted)"
+    URL_PARAM = "param", "Enabled only with ?promoted=1"
 
 
 def _sample_rates_in_raw_block_data(data):
@@ -85,19 +93,26 @@ class ImageAltTextMixin:
 class PromotedPageMixin(models.Model):
     """Mixin for pages that can receive externally promoted traffic (e.g. Google Ads, Meta)."""
 
-    enable_marketing_attribution = models.BooleanField(
-        default=False,
+    marketing_attribution_mode = models.CharField(
+        max_length=16,
+        choices=MarketingAttributionMode,
+        blank=True,
+        default=MarketingAttributionMode.DISABLED,
+        verbose_name="Marketing attribution",
         help_text=(
-            "Enable marketing attribution for externally promoted pages. "
-            "Adds the 'Share how you discovered Firefox' opt-out checkbox, "
-            "consent banner support for EU visitors, and stub attribution "
-            "for CPA tracking. Must not be used together with the 'Set as "
-            "default browser' checkbox on download buttons."
+            "Treat this page as an externally promoted landing page: adds the 'Share how you "
+            "discovered Firefox' opt-out checkbox, consent banner support for EU visitors, and "
+            "stub attribution for CPA tracking. Pick 'only with ?promoted=1' for a page that "
+            "serves both organic and paid traffic; paid links must then add ?promoted=1. Must "
+            "not be used together with the 'Set as default browser' checkbox on download buttons."
         ),
     )
+    # Deprecated: superseded by `marketing_attribution_mode`, which is backfilled and the only
+    # field read. Kept so the column can be dropped in a separate, deploy-safe follow-up migration.
+    enable_marketing_attribution = models.BooleanField(default=False)
 
     promoted_panels = [
-        FieldPanel("enable_marketing_attribution"),
+        FieldPanel("marketing_attribution_mode"),
     ]
 
     class Meta:
@@ -111,22 +126,32 @@ class PromotedPageMixin(models.Model):
 
     @property
     def marketing_attribution_active(self):
-        """Whether the page renders with marketing attribution. Templates read this rather
-        than the field: a site's homepage never does, even with the field set."""
+        """Whether the current request renders the page with marketing attribution. Templates
+        read this rather than the field: a site's homepage is never always promoted, since that
+        would hide it from search engines."""
+        if self.marketing_attribution_mode == MarketingAttributionMode.URL_PARAM:
+            request = current_request.get()
+            return request is not None and request.GET.get("promoted") == "1"
         # Checked when rendering as well as in clean(), which only runs on an editor's save:
         # a script, a data migration or a promoted page swapped in as the site root can
-        # still carry the flag onto the real homepage.
-        return self.enable_marketing_attribution and not self.is_site_homepage
+        # still carry the setting onto the real homepage.
+        return self.marketing_attribution_mode == MarketingAttributionMode.ALWAYS and not self.is_site_homepage
 
     @property
     def noindex(self):
-        return self.marketing_attribution_active
+        # Pages that are promoted only with ?promoted=1 stay indexable so their organic version can rank.
+        return self.marketing_attribution_mode == MarketingAttributionMode.ALWAYS and self.marketing_attribution_active
 
     def clean(self):
         super().clean()
-        if self.enable_marketing_attribution and self.is_site_homepage:
+        if self.marketing_attribution_mode == MarketingAttributionMode.ALWAYS and self.is_site_homepage:
             raise ValidationError(
-                {"enable_marketing_attribution": "Marketing attribution can't be turned on for the site's homepage. Use a copy of the homepage."}
+                {
+                    "marketing_attribution_mode": (
+                        "The site's homepage can't be always promoted, as that would hide it from search engines. "
+                        "Use 'Enabled only with ?promoted=1' or a copy of the homepage."
+                    )
+                }
             )
 
 
@@ -263,16 +288,24 @@ class AbstractSpringfieldCMSPage(WagtailBasePage):
 
     url = property(get_url)
 
-    def _patch_request_for_springfield(self, request):
-        "Add hints that help us integrate CMS pages with core Springfield logic"
+    def get_content_locales(self) -> list[str]:
+        """Locales this page has real content in. hreflang lists these; the language picker
+        also offers their alias locales."""
+        return get_cms_page_content_locales(self)
+
+    def _patch_request_for_springfield(self, request, content_locales: list[str] | None = None):
+        """Add hints that help us integrate CMS pages with core Springfield logic.
+
+        `content_locales` replaces get_content_locales() for a response that offers other
+        languages than the page's, such as a blog listing route."""
 
         # Quick annotation to help us track the origin of the page
         request.is_cms_page = True
 
-        # Patch in a list of available locales for pages that are translations, not just aliases
-        all_locales, content_locales = compute_cms_page_locales(self)
-        request._locales_available_via_cms = all_locales
+        if content_locales is None:
+            content_locales = self.get_content_locales()
         request._content_locales_via_cms = content_locales
+        request._locales_available_via_cms = get_locales_with_aliases(content_locales)
         return request
 
     def _render_with_fluent_string_support(self, request, *args, **kwargs):

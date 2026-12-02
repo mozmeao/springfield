@@ -6,12 +6,12 @@
 
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
-const glob = require('glob');
 
 module.exports = {
     entry: {
-        test: glob.sync('tests/unit/spec/**/*.js'),
+        test: fs.globSync('tests/unit/spec/**/*.js'),
         'test-deps': [
             'media/js/base/site.js',
             'media/js/base/mozilla-utils.js',

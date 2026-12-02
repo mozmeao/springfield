@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -39,19 +39,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: "Restore the test database template"
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test_db_cache
+          key: test-db-${{ hashFiles('springfield/**/migrations/*.py', 'lib/**/migrations/*.py', 'uv.lock', 'springfield/settings/*.py', 'bin/build-test-db-template.py') }}
       - name: "Run Python tests (on Docker)"
+        # GIT_COMMIT and APT_REFRESH_WEEK become build args; see the Dockerfile. PR pushes skip tests
+        # marked `slow`; the merge queue and main still run them, so they gate every merge.
+        env:
+          GIT_COMMIT: ${{ github.sha }}
+          PYTEST_ADDOPTS: ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
         run: |
-            make clean test-image
+            export APT_REFRESH_WEEK="$(date -u +%G-%V)"
+            make clean build
+            # The container runs as webdev, so it needs write access to build the template on a miss.
+            mkdir -p test_db_cache && chmod 777 test_db_cache
+            docker compose run \
+                -v "$PWD/test_db_cache:/app/test_db_cache" \
+                -e TEST_DB_TEMPLATE=/app/test_db_cache/springfield-test.sqlite3 \
+                test-image
             CONTAINER_ID=$(docker ps -alq)
             docker cp $CONTAINER_ID:/app/python_coverage .
         timeout-minutes: 60
       - name: "Store coverage as an artifact"
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-results
           path: python_coverage
       - name: "Upload coverage to Codecov"
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           # A CodeCov token is normally NOT needed for public repos, but this workaround is suggested here:
           # https://community.codecov.com/t/upload-issues-unable-to-locate-build-via-github-actions-api/3954/18
@@ -60,15 +77,18 @@ jobs:
           fail_ci_if_error: false  # optional (default = false)
           verbose: true  # optional (default = false)
 
-  test-python-more:  # This is a preview `test-ci` to replace the previous `test-image` over time
-    name: Python tests (release build)
+  build-release-image:
+    # `test-python` above already runs the full suite against the devapp image. This job only
+    # proves the `release` Dockerfile target still builds (run-sync-all, then collectstatic under
+    # the prod env), so it stops short of running the tests a second time.
+    name: Release image builds
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}  # Only run the extra release checks on PRs and Merge Queue prep for now
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}  # Only on PRs and Merge Queue prep
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: "Run Python tests (on Docker) with extra release service build"
+      - name: "Build the release image (on Docker)"
         run: |
-            make clean test-ci
-        timeout-minutes: 60
+            make build-release-ci
+        timeout-minutes: 30

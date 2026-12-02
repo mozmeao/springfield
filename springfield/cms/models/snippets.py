@@ -35,10 +35,12 @@ from springfield.cms.blocks import (
     SpringfieldLinkBlock,
     TopLevelLinkBlock,
     get_button_types,
+    get_freeform_page_blocks,
 )
-from springfield.cms.fields import StreamField
+from springfield.cms.fields import QRCodeURLField, StreamField
 from springfield.cms.models.base import QROpenBehavior
 from springfield.cms.models.locale import SpringfieldLocale
+from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT
 from springfield.cms.rich_text import RichTextField
 from springfield.cms.templatetags.cms_tags import remove_tags
 
@@ -173,7 +175,7 @@ class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         use_json_field=True,
         max_num=2,
     )
-    qr_code = models.CharField(blank=True)
+    qr_code = QRCodeURLField(blank=True)
 
     panels = [
         FieldPanel("kit_theme"),
@@ -205,6 +207,63 @@ class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         return "cms/snippets/banner-snippet-preview.html"
 
 
+SYNCED_BLOCK_TYPES = ("comparison_table", "cards_list", "section")
+
+
+class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, models.Model):
+    """A single block that editors maintain in one place and show on many pages."""
+
+    name = models.CharField(max_length=255)
+    content = StreamField(
+        [(block_name, block) for block_name, block in get_freeform_page_blocks(allow_uitour=True) if block_name in SYNCED_BLOCK_TYPES],
+        use_json_field=True,
+        min_num=1,
+        max_num=1,
+    )
+
+    panels = [
+        FieldPanel("name"),
+        FieldPanel("content"),
+    ]
+
+    class Meta(BaseDraftTranslatableSnippetMixin.Meta):
+        verbose_name = "Synced block"
+        verbose_name_plural = "Synced blocks"
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        # The model StreamField does not enforce min_num/max_num outside the admin form.
+        if len(self.content) != 1:
+            raise ValidationError({"content": "A synced block holds exactly one block."})
+
+    @property
+    def block_type(self):
+        return self.content[0].block.label if self.content else ""
+
+    def get_localized(self):
+        """The live translation for the active locale, else for its fallback locale, else the live
+        default-locale version; None when none of them is live."""
+        active_language_code = self.active_locale.language_code
+        candidates = [
+            active_language_code,
+            getattr(settings, "FALLBACK_LOCALES", {}).get(active_language_code),
+            SpringfieldLocale.get_default().language_code,
+        ]
+        live_translations = {
+            snippet.locale.language_code: snippet
+            for snippet in SyncedBlockSnippet.objects.live()
+            .filter(translation_key=self.translation_key, locale__language_code__in=candidates)
+            .select_related("locale")
+        }
+        return next((live_translations[code] for code in candidates if code in live_translations), None)
+
+    def get_preview_template(self, request, mode_name):
+        return "cms/snippets/synced-block-preview.html"
+
+
 class Tag(BaseDraftTranslatableSnippetMixin, models.Model):
     """A tag for categorizing articles."""
 
@@ -232,7 +291,7 @@ class QRCodeSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         features=HEADING_TEXT_FEATURES,
         blank=True,
     )
-    qr_code = models.CharField(blank=True)
+    qr_code = QRCodeURLField(blank=True)
     closable = models.BooleanField(default=False, help_text="Whether the QR code can be closed by the user.")
 
     content = RichTextField(
@@ -356,7 +415,7 @@ class QRCodeFloatingSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippet
         features=EXPANDED_TEXT_FEATURES,
         blank=True,
     )
-    url = models.CharField(blank=True, help_text="A QR code will be generated from this URL. Not used if an image is uploaded.")
+    url = QRCodeURLField(blank=True, help_text=f"{QR_CODE_URL_HELP_TEXT} Not used if an image is uploaded.")
     image = models.ForeignKey(
         "cms.SpringfieldImage",
         null=True,

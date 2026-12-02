@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import logging
+import threading
 from contextlib import suppress
 from importlib import reload
 from unittest import mock
@@ -13,6 +14,8 @@ from django.http import HttpRequest, HttpResponse
 from django.test import Client, RequestFactory, TestCase as DjangoTestCase
 from django.test.utils import override_settings
 from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import trans_real
 
 import csp.constants
 import pytest
@@ -30,8 +33,11 @@ from springfield.base.middleware import (
     SpringfieldLangCodeFixupMiddleware,
     SpringfieldLocaleMiddleware,
     SyntheticServerErrorMiddleware,
+    normalized_get_language,
+    simplified_check_for_language,
 )
 from springfield.base.tests import TestCase
+from springfield.settings import _build_report_only_csp, _only_existing_directives, _override_csp
 
 
 @override_settings(
@@ -307,6 +313,101 @@ def test_SpringfieldLocaleMiddleware_skips_super_call_if_path_is_for_root_and_ha
     assert not mock_django_localemiddleware_process_response.called
 
 
+def run_overlapping_in_threads(context_manager_factory, inside_both=None):
+    """Run two threads through `context_manager_factory()` so that their
+    blocks overlap and exit out of order: A enters, B enters, A exits, B exits.
+
+    This is what two Granian blocking threads do when their requests pass
+    through SpringfieldLocaleMiddleware at the same time.
+
+    `inside_both`, if given, runs in a third thread while both blocks are open,
+    and its return value is returned.
+    """
+    a_entered = threading.Event()
+    b_entered = threading.Event()
+    a_exited = threading.Event()
+    inside_both_done = threading.Event()
+    inside_both_result = {}
+
+    def run_first_request():
+        with context_manager_factory():
+            a_entered.set()
+            b_entered.wait(timeout=5)
+            inside_both_done.wait(timeout=5)
+        a_exited.set()
+
+    def run_second_request():
+        a_entered.wait(timeout=5)
+        with context_manager_factory():
+            b_entered.set()
+            a_exited.wait(timeout=5)
+
+    def observe_while_both_are_open():
+        b_entered.wait(timeout=5)
+        if inside_both:
+            inside_both_result["value"] = inside_both()
+        inside_both_done.set()
+
+    threads = [threading.Thread(target=target) for target in (run_first_request, run_second_request, observe_while_both_are_open)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+
+    return inside_both_result.get("value")
+
+
+@pytest.mark.parametrize(
+    "context_manager_factory",
+    [normalized_get_language, simplified_check_for_language],
+)
+def test_locale_patches_survive_overlapping_requests_in_threads(context_manager_factory):
+    # Overlapping requests must leave Django's functions exactly as they were.
+    # A wrapper left behind on each overlap nests inside the next one, and
+    # enough of them make every call raise RecursionError.
+    get_language_before = translation.get_language
+    check_for_language_before = trans_real.check_for_language
+
+    run_overlapping_in_threads(context_manager_factory)
+
+    assert translation.get_language is get_language_before
+    assert trans_real.check_for_language is check_for_language_before
+
+
+def test_normalized_get_language_only_applies_inside_its_own_thread():
+    def get_language_in_this_thread():
+        translation.activate("en-us")
+        try:
+            return translation.get_language()
+        finally:
+            translation.deactivate()
+
+    seen_elsewhere = run_overlapping_in_threads(
+        normalized_get_language,
+        inside_both=get_language_in_this_thread,
+    )
+
+    assert seen_elsewhere == "en-us"
+    with normalized_get_language():
+        assert get_language_in_this_thread() == "en-US"
+
+
+def test_simplified_check_for_language_only_applies_inside_its_own_thread(settings):
+    # Django has no translations for a made-up code, so stock Django says no,
+    # but we declare it as one of our languages.
+    settings.LANGUAGES = [*settings.LANGUAGES, ("zz-test", "Test language")]
+
+    seen_elsewhere = run_overlapping_in_threads(
+        simplified_check_for_language,
+        inside_both=lambda: trans_real.check_for_language("zz-test"),
+    )
+
+    assert seen_elsewhere is False
+    with simplified_check_for_language():
+        assert trans_real.check_for_language("zz-test") is True
+
+
 @pytest.fixture
 def csp_middleware():
     return CSPMiddlewareByPathPrefix(lambda req: HttpResponse())
@@ -403,7 +504,6 @@ def test_csp_report_percentage_can_be_float():
 
 @mock.patch.dict("os.environ", {"CSP_REPORT_URI": "/_the_csp_dude"}, clear=True)
 def test_csp_report_uri():
-    # Test if report-uri is set it is added to CSP config.
     from springfield import settings
 
     # Force settings to reload pulling in the mocked environ
@@ -411,22 +511,43 @@ def test_csp_report_uri():
 
     assert settings.csp_report_uri == "/_the_csp_dude"
     assert settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]["report-uri"] == "/_the_csp_dude"
-    assert settings.csp_ro_report_uri is None
+    assert settings.CMS_ADMIN_CSP["DIRECTIVES"]["report-uri"] == "/_the_csp_dude"
+    assert settings.CMS_ADMIN_IMAGES_CSP["DIRECTIVES"]["report-uri"] == "/_the_csp_dude"
     assert settings.CONTENT_SECURITY_POLICY_REPORT_ONLY is None
+    assert settings.CMS_ADMIN_CSP_RO is None
+    assert settings.CMS_ADMIN_IMAGES_CSP_RO is None
 
 
-@mock.patch.dict("os.environ", {"CSP_REPORT_URI": "/_the_csp_dude", "CSP_RO_REPORT_URI": "/_csp_ro"}, clear=True)
-def test_csp_ro_report_uri():
-    # Test if report-only report-uri is set it is added to CSP config.
-    from springfield import settings
+def test_csp_ro_overrides_only_apply_to_tested_directives():
+    report_only_policy = _build_report_only_csp({"style-src": {"'self'"}}, "/_csp", 1.0)
+    overrides = {"default-src": {"blob:"}, "img-src": {"blob:"}, "style-src": {"'unsafe-inline'"}}
 
-    # Force settings to reload pulling in the mocked environ
-    reload(settings)
+    result = _override_csp(report_only_policy, append=_only_existing_directives(report_only_policy, overrides))
 
-    assert settings.csp_report_uri == "/_the_csp_dude"
-    assert settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]["report-uri"] == "/_the_csp_dude"
-    assert settings.csp_ro_report_uri == "/_csp_ro"
-    assert settings.CONTENT_SECURITY_POLICY_REPORT_ONLY["DIRECTIVES"]["report-uri"] == "/_csp_ro"
+    assert result["DIRECTIVES"] == {"default-src": None, "style-src": {"'self'", "'unsafe-inline'"}, "report-uri": "/_csp"}
+
+
+def test_build_report_only_csp_without_trial_directives():
+    assert _build_report_only_csp({}, "/_csp", 1.0) is None
+    assert _build_report_only_csp({"style-src": {csp.constants.SELF}}, None, 1.0) is None
+
+
+def test_build_report_only_csp_keeps_default_src_trial():
+    report_only_policy = _build_report_only_csp({"default-src": {"example.com"}}, "/_csp", 1.0)
+
+    assert report_only_policy["DIRECTIVES"]["default-src"] == {"example.com"}
+
+
+@override_settings(
+    CONTENT_SECURITY_POLICY={"REPORT_PERCENTAGE": 100, "DIRECTIVES": {"default-src": ["default.com"]}},
+    CONTENT_SECURITY_POLICY_REPORT_ONLY=_build_report_only_csp({"style-src": {csp.constants.SELF}}, "/_csp", 100),
+)
+def test_report_only_header_contains_only_trial_directives(csp_middleware):
+    request = RequestFactory().get("/u/thedude/")
+
+    response = csp_middleware.process_response(request, HttpResponse())
+
+    assert response.headers[csp.constants.HEADER_REPORT_ONLY] == "style-src 'self'; report-uri /_csp"
 
 
 class TestCacheMiddleware(TestCase):
