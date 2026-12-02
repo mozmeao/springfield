@@ -121,9 +121,8 @@ def get_navigation_variants() -> list[dict]:
                         ),
                         nav_link(
                             label="Blog",
-                            custom_url="https://blog.mozilla.org/en/category/firefox/",
+                            custom_url="/blog/",
                             icon="reader-view-fill",
-                            new_window=True,
                             block_id="2026nav0-0000-0000-0000-000000000302",
                         ),
                         nav_link(
