@@ -13,13 +13,14 @@ NEAR_TOLERANCE = 0.1
 
 
 def get_exact_ratio_tag(width: int, height: int) -> str | None:
-    """Return the ratio tag whose proportions the pixel size matches, allowing for rounding."""
+    """Return the ratio tag whose proportions the pixel size matches, allowing for rounding.
+    Tiny images can be within rounding of several ratios, so the closest one wins."""
     if width <= 0 or height <= 0:
         return None
-    for ratio_width, ratio_height in RATIOS:
-        if abs(height - width * ratio_height / ratio_width) <= 1:
-            return f"{ratio_width}:{ratio_height}"
-    return None
+    pixel_error, tag = min(
+        (abs(height - width * ratio_height / ratio_width), f"{ratio_width}:{ratio_height}") for ratio_width, ratio_height in RATIOS
+    )
+    return tag if pixel_error <= 1 else None
 
 
 def get_near_ratio_tag(width: int, height: int) -> str | None:
