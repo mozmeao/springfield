@@ -737,7 +737,7 @@ class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
             "For visitors whose system or language isn't listed below. "
             "Choose 'straight away' when this build is only for attribution. "
             "Phones go straight to the app store. Visitors already using Firefox always see a message. "
-            "A change can take up to 10 minutes to reach visitors."
+            "Visitors see a change within about 20 minutes."
         ),
     )
     windows64_url = models.URLField(

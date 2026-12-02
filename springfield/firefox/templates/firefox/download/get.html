@@ -20,7 +20,7 @@
 
 {% block page_og_desc %}{{ ftl('firefox-desktop-download-og-desc') }}{% endblock %}
 
-{# Adds the partner and its fallback mode to every download event, and makes the partner the default campaign. #}
+{# The partner and its fallback mode, for the page script and download events; the partner is also the default campaign. #}
 {% block html_attrs %}data-download-partner="{{ partner.slug }}" data-download-partner-mode="{{ partner.fallback_mode }}" data-stub-attribution-campaign="{{ partner.slug }}"{% endblock %}
 
 {% block canonical_urls %}<meta name="robots" content="noindex,follow">{% endblock %}

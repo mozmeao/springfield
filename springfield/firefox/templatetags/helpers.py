@@ -154,10 +154,12 @@ def download_firefox(
 
     if show_ios:
         version = firefox_ios.latest_version(channel)
-        ios_link = firefox_ios.get_download_url()
         if default_campaign:
+            ios_link = firefox_ios.get_download_url(locale=locale)
             campaign = ctx["request"].GET.get("utm_campaign") or default_campaign
             ios_link += f"?mz_pr=firefox_mobile&pt=373246&ct={quote(campaign, safe='')}&mt=8"
+        else:
+            ios_link = firefox_ios.get_download_url()
         builds.append({"os": "ios", "os_pretty": "iOS", "download_link": ios_link})
 
     # Get the native name for current locale

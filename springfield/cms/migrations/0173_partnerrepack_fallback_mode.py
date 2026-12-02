@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
                     "For visitors whose system or language isn't listed below. "
                     "Choose 'straight away' when this build is only for attribution. "
                     "Phones go straight to the app store. Visitors already using Firefox always see a message. "
-                    "A change can take up to 10 minutes to reach visitors."
+                    "Visitors see a change within about 20 minutes."
                 ),
                 max_length=20,
                 verbose_name="When there's no build for the visitor",
