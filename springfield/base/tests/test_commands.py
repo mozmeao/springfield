@@ -98,13 +98,13 @@ class TestUpdateProductDetailsFiles(TestCase):
 
     def test_rejects_esr_115_without_builds_for_its_version(self):
         # The version feed can move to a new ESR 115 before the build index does.
-        builds = {f"locale-{n}": {"115.45.0esr": {}} for n in range(30)}
+        builds = {f"locale-{locale_index}": {"115.45.0esr": {}} for locale_index in range(30)}
         with self._storage_with({"FIREFOX_ESR115": "115.46.0esr"}, builds):
             with self.assertRaises(ValueError):
                 self.command.count_builds("FIREFOX_ESR115")
 
     def test_accepts_esr_115_with_builds_for_its_version(self):
-        builds = {f"locale-{n}": {"115.46.0esr": {}} for n in range(30)}
+        builds = {f"locale-{locale_index}": {"115.46.0esr": {}} for locale_index in range(30)}
         with self._storage_with({"FIREFOX_ESR115": "115.46.0esr"}, builds):
             self.command.count_builds("FIREFOX_ESR115")
 
