@@ -8,7 +8,7 @@ import json
 from django.apps import apps
 
 import pytest
-from wagtail.models import Locale, Site
+from wagtail.models import Locale, Revision, Site
 
 from springfield.blog.models.pages import BlogArticlePage
 from springfield.blog.models.snippets import BlogTopic
@@ -85,6 +85,19 @@ def test_backfill_renames_the_comparison_header_alt_key():
     header = backfill_stream_alt_text(stream_data, descriptions_by_image_id={})[0]["value"]["header_row"][0]["value"]
     assert header["image_alt"] == "Firefox logo"
     assert "alt" not in header
+
+
+def test_backfill_leaves_a_blank_comparison_header_alt_blank():
+    """The label below the image already names it, so a blank alt there is deliberate."""
+    stream_data = [
+        {
+            "type": "image_header",
+            "id": "aaa",
+            "value": {"image": IMAGE_ID, "image_alt": "", "label": "Firefox"},
+        }
+    ]
+    header = backfill_stream_alt_text(stream_data, descriptions_by_image_id={IMAGE_ID: "A purple fox"})[0]["value"]
+    assert header["image_alt"] == ""
 
 
 def test_backfill_fills_a_nested_image_block():
@@ -182,13 +195,41 @@ def test_backfill_fills_source_locale_objects_and_their_revisions(monkeypatch, p
     assert french_page.featured_image_alt == ""
 
     header = list(english_page.content.raw_data)[0]["value"]["header_row"][0]["value"]
-    assert header["image_alt"] == "A purple fox"
+    assert header["image_alt"] == ""
     assert "alt" not in header
 
     assert revision.content["featured_image_alt"] == "A purple fox"
     revised_header = json.loads(revision.content["content"])[0]["value"]["header_row"][0]["value"]
-    assert revised_header["image_alt"] == "A purple fox"
+    assert revised_header["image_alt"] == ""
     assert "alt" not in revised_header
+
+
+@pytest.mark.django_db
+def test_backfill_skips_saving_a_revision_with_nothing_to_fill(monkeypatch, placeholder_images):
+    """Saving re-encodes the stored stream JSON, so an untouched indented string shows the revision was not saved."""
+    monkeypatch.setattr(backfill_migration, "is_skipped_environment", lambda: False)
+
+    image = placeholder_images[0]
+    SpringfieldImage.objects.filter(pk=image.pk).update(description="A purple fox")
+    renamed_comparison_table = comparison_table_with_image_header(image.pk)
+    header = renamed_comparison_table[0]["value"]["header_row"][0]["value"]
+    header["image_alt"] = header.pop("alt")
+    root_page = Site.objects.get(is_default_site=True).root_page
+    page = ArticleDetailPageFactory(
+        parent=root_page,
+        slug="filled-article",
+        featured_image=image,
+        featured_image_alt="An editor wrote this",
+        content=renamed_comparison_table,
+    )
+    revision = page.save_revision(clean=False)
+    indented_stream_json = json.dumps(json.loads(revision.content["content"]), indent=2)
+    Revision.objects.filter(pk=revision.pk).update(content={**revision.content, "content": indented_stream_json})
+
+    backfill_migration.backfill_alt_text(apps, "cms")
+
+    revision.refresh_from_db()
+    assert revision.content["content"] == indented_stream_json
 
 
 @pytest.mark.django_db

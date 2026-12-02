@@ -27,9 +27,11 @@ from springfield.base.config_manager import config
 # Each entry pairs an image field with the sibling keys found only in the blocks
 # that give that image an alt text field of its own. Images in other blocks --
 # badge artwork, the dark mode and mobile variants of an image -- have nowhere
-# to put alt text, so they are left untouched.
+# to put alt text, so they are left untouched. The comparison image header is
+# left out on purpose: its label already names the image, so a blank alt there
+# is the editor's choice, and its template renders it without a fallback.
 ALT_TEXT_BLOCK_SIBLINGS = {
-    "image": ("settings", "list_items", "anchor_id", "link_label", "label"),
+    "image": ("settings", "list_items", "anchor_id", "link_label"),
     "mobile_image": ("qr_code_data",),
 }
 
@@ -107,39 +109,54 @@ def backfill_alt_text(apps, app_label):
 
         source_objects = model.objects.filter(locale=source_locale)
         for obj in source_objects.iterator():
-            changed_field_names = list(alt_fields.values())
+            changed_field_names = []
             for image_field_name, alt_field_name in alt_fields.items():
                 image_id = getattr(obj, f"{image_field_name}_id")
-                if image_id and not getattr(obj, alt_field_name):
-                    setattr(obj, alt_field_name, descriptions_by_image_id.get(image_id, ""))
+                description = descriptions_by_image_id.get(image_id, "")
+                if image_id and not getattr(obj, alt_field_name) and description:
+                    setattr(obj, alt_field_name, description)
+                    changed_field_names.append(alt_field_name)
 
             for stream_field_name in stream_field_names:
                 # An empty stream holds no image, and writing it back would turn a NULL column into [].
                 stream_value = getattr(obj, stream_field_name)
                 if stream_value:
+                    original_json = json.dumps(list(stream_value.raw_data))
                     # RawDataView writes straight through to the stream's stored data.
                     backfill_stream_alt_text(stream_value.raw_data, descriptions_by_image_id)
-                    changed_field_names.append(stream_field_name)
+                    if json.dumps(list(stream_value.raw_data)) != original_json:
+                        changed_field_names.append(stream_field_name)
 
-            obj.save(update_fields=changed_field_names)
+            if changed_field_names:
+                obj.save(update_fields=changed_field_names)
 
         content_type = ContentType.objects.get_for_model(model)
         # object_id is a CharField, and a queryset on the right of __in reaches the database uncoerced.
         source_object_ids = [str(pk) for pk in source_objects.values_list("pk", flat=True)]
         revisions = Revision.objects.filter(content_type=content_type, object_id__in=source_object_ids)
         for revision in revisions.iterator():
+            is_changed = False
             for image_field_name, alt_field_name in alt_fields.items():
                 image_id = revision.content.get(image_field_name)
-                if image_id and not revision.content.get(alt_field_name):
-                    revision.content[alt_field_name] = descriptions_by_image_id.get(image_id, "")
+                description = descriptions_by_image_id.get(image_id, "")
+                if image_id and not revision.content.get(alt_field_name) and description:
+                    revision.content[alt_field_name] = description
+                    is_changed = True
 
-            # A revision holds each StreamField value as a JSON string, not as parsed data.
+            # A revision holds each StreamField value as a JSON string, not as parsed data. Re-encoding
+            # can reformat an untouched string, so the parsed data is what decides whether it changed.
             for stream_field_name in stream_field_names:
                 stream_json = revision.content.get(stream_field_name)
                 if stream_json:
-                    revision.content[stream_field_name] = json.dumps(backfill_stream_alt_text(json.loads(stream_json), descriptions_by_image_id))
+                    stream_data = json.loads(stream_json)
+                    original_json = json.dumps(stream_data)
+                    backfilled_json = json.dumps(backfill_stream_alt_text(stream_data, descriptions_by_image_id))
+                    if backfilled_json != original_json:
+                        revision.content[stream_field_name] = backfilled_json
+                        is_changed = True
 
-            revision.save(update_fields=["content"])
+            if is_changed:
+                revision.save(update_fields=["content"])
 
 
 def backfill_navigation_logo_alt(apps):
