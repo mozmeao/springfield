@@ -379,6 +379,32 @@ def test_contact_page_clean_rejects_a_form_id_on_other_endpoints(
     assert exc_info.value.message_dict == {"basket_form_id": [f"Only {BASKET_INTAKE_PATH} uses a form id."]}
 
 
+def test_contact_page_basket_field_map_lists_every_submitted_field_by_label(minimal_site: Site) -> None:
+    form_fields = get_form_field_variants_with_fieldsets()
+    page = ContactPage(title="Field map", slug="field-map", form_fields=form_fields)
+
+    field_map = json.loads(page.get_basket_field_map_json())
+
+    plain_text_fields = [field["value"] for field in form_fields if field["type"] not in ("fieldset", "checkbox_field")]
+    assert list(field_map) == [field["value"]["internal_identifier"] for field in form_fields if field["type"] != "fieldset"]
+    assert all(field_map[field["internal_identifier"]] == field["label"] for field in plain_text_fields)
+    assert field_map["opt_in"] == "By checking this box, you agree to the terms and conditions."
+
+
+def test_contact_page_basket_field_map_keeps_non_ascii_labels_readable(minimal_site: Site) -> None:
+    label = 'Größe "Firma"'
+    page = ContactPage(
+        title="Feldzuordnung",
+        slug="feldzuordnung",
+        form_fields=[{"type": "text_field", "value": {"internal_identifier": "company", "label": label, "required": False}}],
+    )
+
+    field_map_json = page.get_basket_field_map_json()
+
+    assert "Größe" in field_map_json
+    assert json.loads(field_map_json) == {"company": label}
+
+
 def test_contact_page_slug_validated_when_publishing(
     minimal_site: Site,
     settings,

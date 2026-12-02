@@ -2217,6 +2217,26 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
         """Returns form_fields items that become form fields. FieldsetAndLegendBlock is excluded."""
         return [child for child in self.form_fields if isinstance(child.block, BaseField)]
 
+    @staticmethod
+    def get_field_label_text(field) -> str:
+        """Return a form field's label as plain text; checkbox labels are rich text."""
+
+        from springfield.cms.templatetags.cms_tags import remove_tags  # Circular import
+
+        label = field.value["label"]
+        if isinstance(label, RichText):
+            return remove_tags(richtext(label))
+        return label
+
+    def get_basket_field_map_json(self) -> str:
+        """Return the field map editors paste into the basket form route's destination.
+
+        Keys are the submitted field identifiers; each value is the field's label, as a
+        suggested destination column name.
+        """
+        field_map = {field.value["internal_identifier"]: self.get_field_label_text(field) for field in self.form_field_blocks}
+        return json.dumps(field_map, indent=2, ensure_ascii=False)
+
     @property
     def form_field_groups(self):
         """
@@ -2353,17 +2373,13 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
     def send_form_email(self, request) -> bool:
         """Collect form data and send it as an email."""
 
-        from springfield.cms.templatetags.cms_tags import remove_tags  # Circular import
-
         success = None
         try:
             values = self._collect_field_values(request.form)
-            field_data = []
-            for field in self.form_field_blocks:
-                label = field.value["label"]
-                if isinstance(label, RichText):
-                    label = remove_tags(richtext(label))
-                field_data.append({"label": label, "value": values.get(field.value["internal_identifier"], "")})
+            field_data = [
+                {"label": self.get_field_label_text(field), "value": values.get(field.value["internal_identifier"], "")}
+                for field in self.form_field_blocks
+            ]
 
             msg = render_to_string("cms/emails/contact-form.txt", {"fields": field_data})
             subject = f"Contact form submission: {self.title}"
