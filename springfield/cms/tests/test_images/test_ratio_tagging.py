@@ -3,8 +3,10 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
@@ -131,6 +133,17 @@ def test_chooser_upload_pauses_on_the_crop_warning(admin_client):
     assert fragment.select_one(".help-warning").get_text(strip=True) == "This image is close to 16:9 (1920×1050) but not exact. Check the cropping."
     assert fragment.select_one("a.use-new-image")["href"] == reverse("wagtailimages_chooser:chosen", args=[image.pk])
     assert fragment.select_one("a.edit-image")["href"] == reverse("wagtailimages:edit", args=[image.pk])
+
+
+def test_wagtail_chooser_script_still_handles_the_reused_duplicate_found_step():
+    # The crop warning borrows this step and its use-new-image link; fail loudly if a Wagtail
+    # upgrade renames either.
+    script_path = finders.find("wagtailimages/js/image-chooser-modal.js")
+    assert script_path, "Wagtail moved its image chooser script"
+    script = Path(script_path).read_text(encoding="utf-8")
+
+    assert "duplicate_found" in script
+    assert ".use-new-image" in script
 
 
 def test_chooser_upload_with_select_format_continues_to_the_format_step(admin_client):
