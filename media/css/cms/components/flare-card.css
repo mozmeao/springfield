@@ -198,7 +198,12 @@ Basic Card
     margin-block-end: 0;
 }
 
-.fl-card .fl-card-content > p:has(+ p, + ul, + ol) {
+.fl-card
+    .fl-card-content
+    > p:has(
+        + :is(p:not(:empty), ul, ol),
+        + p:empty + :is(p:not(:empty), ul, ol)
+    ) {
     margin-block-end: 0;
 }
 
