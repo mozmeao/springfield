@@ -13,11 +13,11 @@
     }
 
     .fl-landing-get .fl-section-container {
-        margin-block-end: var(--token-layout-sm);
+        margin-block-end: var(--layout__sm);
     }
 
     .fl-landing-get .fl-icon-wrap {
-        border-radius: var(--token-spacing-sm);
+        border-radius: var(--spacing__sm);
     }
 
     .fl-landing-get .fl-hero {
@@ -33,11 +33,11 @@
         align-items: center;
         display: flex;
         flex-direction: column;
-        font-size: var(--fl-theme-font-size-body-xs);
+        font-size: var(--font-size__body-xs);
     }
 
     .fl-landing-get .c-intro-download > label {
-        margin-block-end: 40px;
+        margin-block-end: var(--spacing__3xl);
     }
 
     .fl-landing-get .c-intro-download > label input[type='checkbox'] {
@@ -55,12 +55,12 @@
     }
 
     .fl-landing-get .c-intro-download .mzp-c-button-download-privacy-link {
-        font-size: var(--fl-theme-font-size-body-xs);
+        font-size: var(--font-size__body-xs);
     }
 
     /* Firefox Got You Covered section */
     .fl-landing-get .fl-firefox-has-got-you {
-        padding-block-start: var(--token-layout-lg);
+        padding-block-start: var(--layout__lg);
     }
 
     .fl-landing-get .fl-firefox-has-got-you .ga-product-download img {
@@ -83,7 +83,7 @@
 
     /* Do it All section */
     .fl-landing-get .fl-do-it-all {
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     .fl-landing-get .fl-do-it-all .fl-icon-text-list {
@@ -130,7 +130,7 @@
 
     /* Make Firefox your own section */
     .fl-landing-get .fl-make-firefox-your-own {
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     .fl-landing-get .fl-make-firefox-your-own .fl-icon-text-list {
@@ -143,7 +143,7 @@
     }
 
     .fl-landing-get .fl-make-firefox-your-own .fl-icon-wrap {
-        background-color: var(--token-color-medium-purple);
+        background-color: var(--color__medium-purple);
     }
 
     .fl-landing-get .fl-make-firefox-your-own h3 {
@@ -183,7 +183,7 @@
 
     /* Favorite browser section */
     .fl-landing-get .fl-favorite-browser {
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     /* Support banner */
@@ -216,7 +216,7 @@
         }
 
         .fl-landing-get .fl-heading-size-2 {
-            font-size: var(--fl-theme-font-size-heading-lg);
+            font-size: var(--font-size__heading-lg);
         }
 
         .fl-landing-get .fl-firefox-has-got-you h3.fl-heading {
@@ -237,7 +237,7 @@
 
     @media (--viewport-lg-up) {
         .fl-landing-get .fl-section-container {
-            margin-block-end: var(--token-layout-lg);
+            margin-block-end: var(--layout__lg);
         }
     }
 }

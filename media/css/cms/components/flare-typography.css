@@ -5,16 +5,16 @@
 */
 
 .fl-rich-text a {
-    color: var(--fl-theme-color-link);
+    color: var(--color__link);
     text-decoration: underline;
 }
 
 .fl-rich-text code {
-    background: var(--token-color-soft-purple);
-    color: var(--token-color-light-purple);
+    background: var(--color__soft-purple);
+    color: var(--color__light-purple);
     font-family: monospace;
     font-size: 0.9em;
-    padding: var(--token-spacing-2xs) var(--token-spacing-xs);
+    padding: var(--spacing__2xs) var(--spacing__xs);
 }
 
 /* TODO: standardize these with Figma naming. This doesn't currently
@@ -31,22 +31,22 @@
 .fl-heading-xl,
 .fl-heading-md {
     font-variation-settings:
-        'wght' var(--token-font-weight-semibold),
-        'wdth' var(--token-font-condensed-width);
+        'wght' var(--font-weight__semibold),
+        'wdth' var(--font-width__condensed);
     line-height: 0.9;
 }
 
 .fl-rich-text pre {
-    background: var(--token-color-soft-purple);
-    border-radius: var(--token-border-radius-md);
-    color: var(--token-color-light-purple);
-    margin: var(--token-spacing-lg) 0;
+    background: var(--color__soft-purple);
+    border-radius: var(--border-radius__md);
+    color: var(--color__light-purple);
+    margin: var(--spacing__lg) 0;
     overflow-x: auto;
-    padding: var(--token-spacing-xl);
+    padding: var(--spacing__xl);
 }
 
 .fl-rich-text pre:focus-visible {
-    outline: 2px solid var(--button-color-focus-outline);
+    outline: 2px solid var(--button__focus-outline-color);
     outline-offset: 2px;
 }
 
@@ -59,43 +59,43 @@
 
 .fl-rich-text ul,
 .fl-rich-text ol {
-    margin: var(--token-spacing-lg) 0;
-    padding-inline-start: var(--token-spacing-xl);
+    margin: var(--spacing__lg) 0;
+    padding-inline-start: var(--spacing__xl);
 }
 
 .fl-rich-text li {
-    margin-block-end: var(--token-spacing-sm);
+    margin-block-end: var(--spacing__sm);
 }
 
 .fl-rich-text cite {
-    color: var(--token-color-link-purple);
-    font-size: var(--fl-theme-font-size-body-sm);
+    color: var(--color__link-purple);
+    font-size: var(--font-size__body-sm);
 }
 
 .fl-rich-text hr {
     border: 0;
-    border-block-start: 1px solid var(--token-color-soft-purple);
-    margin: var(--token-spacing-xl) 0;
+    border-block-start: 1px solid var(--color__soft-purple);
+    margin: var(--spacing__xl) 0;
 }
 
 .fl-rich-text img {
     block-size: auto;
     display: block;
-    margin: var(--token-spacing-lg) 0;
+    margin: var(--spacing__lg) 0;
     max-inline-size: 100%;
 }
 
 /* Heading size classes */
 .fl-heading-3xl {
-    font-size: var(--fl-theme-font-size-heading-3xl);
+    font-size: var(--font-size__heading-3xl);
 }
 
 .fl-heading-2xl {
-    font-size: var(--fl-theme-font-size-heading-2xl);
+    font-size: var(--font-size__heading-2xl);
 }
 
 .fl-heading-xl {
-    font-size: var(--fl-theme-font-size-heading-xl);
+    font-size: var(--font-size__heading-xl);
 }
 
 .fl-heading-size-1-small {
@@ -107,24 +107,24 @@
 }
 
 .fl-heading-lg {
-    font-size: var(--fl-theme-font-size-heading-lg);
+    font-size: var(--font-size__heading-lg);
 }
 
 .fl-heading-md {
-    font-size: var(--fl-theme-font-size-heading-md);
+    font-size: var(--font-size__heading-md);
 }
 
 .fl-heading-sm {
-    font-size: var(--fl-theme-font-size-heading-sm);
+    font-size: var(--font-size__heading-sm);
     font-variation-settings: unset;
 }
 
 .fl-heading-xs {
-    font-size: var(--fl-theme-font-size-heading-xs);
+    font-size: var(--font-size__heading-xs);
 }
 
 .fl-heading-2xs {
-    font-size: var(--fl-theme-font-size-heading-2xs);
+    font-size: var(--font-size__heading-2xs);
 }
 
 /* On phones an H1 given a section or banner size keeps the H1 size, so it
@@ -133,48 +133,48 @@
     h1.fl-heading-size-2,
     h1.fl-heading-lg,
     h1.fl-heading-md {
-        font-size: var(--fl-theme-font-size-heading-xl);
+        font-size: var(--font-size__heading-xl);
     }
 }
 
 /* Body size classes */
 .fl-body-lg {
-    font-size: var(--fl-theme-font-size-body-lg);
+    font-size: var(--font-size__body-lg);
 }
 
 .fl-body-md {
-    font-size: var(--fl-theme-font-size-body-md);
+    font-size: var(--font-size__body-md);
 }
 
 .fl-body-sm {
-    font-size: var(--fl-theme-font-size-body-sm);
+    font-size: var(--font-size__body-sm);
 }
 
 .fl-body-xs {
-    font-size: var(--fl-theme-font-size-body-xs);
+    font-size: var(--font-size__body-xs);
 }
 
 .fl-body-2xs {
-    font-size: var(--fl-theme-font-size-body-2xs);
+    font-size: var(--font-size__body-2xs);
 }
 
 /* Label classes */
 .fl-label {
-    font-family: var(--fl-theme-font-family-body);
-    font-weight: var(--token-font-weight-medium);
+    font-family: var(--font-family__body);
+    font-weight: var(--font-weight__medium);
     line-height: 1.2;
 }
 
 .fl-label-md {
-    font-size: var(--fl-theme-font-size-subheading-md);
+    font-size: var(--label__md);
 }
 
 .fl-label-sm {
-    font-size: var(--fl-theme-font-size-subheading-sm);
+    font-size: var(--label__sm);
 }
 
 .fl-label-xs {
-    font-size: var(--fl-theme-font-size-subheading-xs);
+    font-size: var(--label__xs);
 }
 
 /* Label all caps class */
@@ -200,7 +200,7 @@
 .fl-heading a:visited,
 .fl-heading a:hover,
 .fl-heading a:active {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     text-decoration: none;
 }
 
@@ -224,17 +224,17 @@ span.fl-fx-logo {
 }
 
 .fl-fx-logo.is-standalone {
-    block-size: var(--token-layout-sm);
+    block-size: var(--layout__sm);
     display: block;
-    inline-size: var(--token-layout-sm);
-    margin: 0 auto var(--token-spacing-lg);
+    inline-size: var(--layout__sm);
+    margin: 0 auto var(--spacing__lg);
 }
 
 @media (--viewport-sm-up) {
     .fl-heading-condensed-on-sm-up {
         font-variation-settings:
-            'wght' var(--token-font-weight-semibold),
-            'wdth' var(--token-font-condensed-width);
+            'wght' var(--font-weight__semibold),
+            'wdth' var(--font-width__condensed);
         line-height: 0.9;
     }
 }

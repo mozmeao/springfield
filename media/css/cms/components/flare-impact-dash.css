@@ -5,38 +5,38 @@
  */
 
 .fl-impact-dash-summary-heading {
-    font-family: var(--token-font-family-mozilla-headline);
-    font-size: var(--fl-theme-font-size-heading-sm);
-    font-weight: var(--token-font-weight-semibold);
+    font-family: var(--font-family__mozilla-headline);
+    font-size: var(--font-size__heading-sm);
+    font-weight: var(--font-weight__semibold);
     margin: 0 auto;
     text-align: center;
 }
 
 .fl-impact-dash-summary-content {
-    color: var(--token-color-soft-purple-5);
-    font-size: var(--token-font-size-sm);
-    margin: var(--token-spacing-md) auto 0;
+    color: var(--color__soft-purple-5);
+    font-size: var(--font-size__sm);
+    margin: var(--spacing__md) auto 0;
     text-align: center;
 }
 
 .fl-impact-dash-summary-heading + .fl-impact-dash-summary-content {
-    margin-block-start: var(--token-spacing-xs);
+    margin-block-start: var(--spacing__xs);
 }
 
 .fl-impact-dash {
-    --dash-stack-gap: var(--token-spacing-2xl);
+    --dash-stack-gap: var(--spacing__2xl);
     --dash-edge-bleed: var(--tabs-inline-padding, 0px);
     display: grid;
     gap: var(--dash-stack-gap);
     grid-template-columns: 1fr;
     list-style: none;
-    margin: var(--token-layout-xs) auto 0;
+    margin: var(--layout__xs) auto 0;
     padding: 0;
 }
 
 .fl-impact-dash-summary-heading + .fl-impact-dash,
 .fl-impact-dash-summary-content + .fl-impact-dash {
-    margin-block: var(--token-spacing-xl);
+    margin-block: var(--spacing__xl);
 }
 
 @media (--viewport-sm-up) {
@@ -61,11 +61,11 @@
     }
 
     .fl-impact-dash-summary-heading + .fl-impact-dash-summary-content {
-        margin-block-start: var(--token-spacing-xl);
+        margin-block-start: var(--spacing__xl);
     }
 
     .fl-impact-dash-summary-content + .fl-impact-dash {
-        margin-block-start: var(--token-layout-md);
+        margin-block-start: var(--layout__md);
     }
 }
 
@@ -73,7 +73,7 @@
 .fl-badge {
     --badge-locked-border-size: 1px;
     --badge-border-size: var(--badge-locked-border-size);
-    --badge-connector-fill: var(--token-color-light-purple);
+    --badge-connector-fill: var(--color__light-purple);
     --badge-connector-size: var(--badge-border-size);
     --badge-gradient-end: #5327ff;
     --badge-gradient-start: #e752ff;
@@ -82,7 +82,7 @@
     --badge-media-size: 40px;
     --badge-row-inline-size: 130px;
     display: flex;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     justify-content: flex-start;
     margin-block-end: 0;
     padding-inline-start: calc((100% - var(--badge-row-inline-size)) / 2);
@@ -104,7 +104,7 @@
 .fl-badge.is-achieved .fl-badge-media {
     background-clip: padding-box, border-box;
     background-image:
-        linear-gradient(#47177b, var(--token-color-dark-purple)),
+        linear-gradient(#47177b, var(--color__dark-purple)),
         linear-gradient(
             to bottom,
             var(--badge-gradient-start),
@@ -138,10 +138,7 @@
             var(--badge-gradient-end),
             var(--badge-gradient-start)
         ),
-        linear-gradient(
-            var(--token-color-light-purple),
-            var(--token-color-light-purple)
-        );
+        linear-gradient(var(--color__light-purple), var(--color__light-purple));
     background-position:
         center calc(50% - var(--badge-connector-size) / 2),
         center top,
@@ -157,13 +154,13 @@
         + .fl-badge:not(.is-achieved)
     )::after {
     --badge-connector-size: var(--badge-locked-border-size);
-    background: var(--token-color-light-purple);
+    background: var(--color__light-purple);
 }
 
 .fl-badge-media {
     align-items: center;
     block-size: var(--badge-media-size);
-    border: var(--badge-border-size) solid var(--token-color-light-purple);
+    border: var(--badge-border-size) solid var(--color__light-purple);
     border-radius: 50%;
     display: flex;
     inline-size: var(--badge-media-size);
@@ -190,21 +187,21 @@
 
 .fl-badge-value {
     display: flex;
-    gap: var(--token-spacing-2xs);
+    gap: var(--spacing__2xs);
     margin: 0;
 }
 
 .fl-badge-number,
 .fl-badge-label {
-    color: var(--token-color-soft-purple-5);
-    font-size: var(--token-font-size-sm);
+    color: var(--color__soft-purple-5);
+    font-size: var(--font-size__sm);
 }
 
 .fl-badge-name {
-    font-family: var(--token-font-family-mozilla-headline);
-    font-size: var(--token-font-size-sm);
-    font-weight: var(--token-font-weight-semibold);
-    margin: var(--token-spacing-xs) 0 0;
+    font-family: var(--font-family__mozilla-headline);
+    font-size: var(--font-size__sm);
+    font-weight: var(--font-weight__semibold);
+    margin: var(--spacing__xs) 0 0;
 }
 
 @media (--viewport-sm-up) {
@@ -252,8 +249,8 @@
                 var(--badge-gradient-end)
             ),
             linear-gradient(
-                var(--token-color-light-purple),
-                var(--token-color-light-purple)
+                var(--color__light-purple),
+                var(--color__light-purple)
             );
         background-position:
             calc(50% - var(--badge-connector-size) / 2) center,

@@ -5,11 +5,11 @@
 @layer page {
     .fl-smart-window-explainer-hero {
         background: var(--smart-window-background-gradient);
-        border-end-end-radius: var(--fl-theme-main-border-radius);
-        border-end-start-radius: var(--fl-theme-main-border-radius);
+        border-end-end-radius: var(--border-radius__main);
+        border-end-start-radius: var(--border-radius__main);
         contain: paint;
         inline-size: 100%;
-        padding-block-end: var(--fl-section-v-padding);
+        padding-block-end: var(--section__v-padding);
         position: relative;
         z-index: 1;
     }
@@ -21,7 +21,7 @@
         content: '';
         display: inline-flex;
         inline-size: 211px;
-        margin-block-end: var(--token-spacing-xl);
+        margin-block-end: var(--spacing__xl);
     }
 
     .fl-smart-window-explainer-page .fl-intro {
@@ -32,7 +32,7 @@
         align-items: center;
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-md);
+        gap: var(--spacing__md);
     }
 
     .fl-smart-window-instructions-container p {
@@ -63,15 +63,15 @@
         align-items: center;
         display: flex;
         flex-direction: column;
-        gap: var(--token-layout-2xs);
+        gap: var(--layout__2xs);
     }
 
     .fl-smart-window-intro {
         align-items: center;
         display: flex;
         flex-direction: column;
-        gap: var(--token-layout-sm);
-        padding: var(--token-layout-lg) var(--fl-section-h-padding) 0;
+        gap: var(--layout__sm);
+        padding: var(--layout__lg) var(--section__h-padding) 0;
         text-align: center;
     }
 
@@ -79,8 +79,8 @@
         align-items: center;
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-xl);
-        max-inline-size: var(--token-width-desktop-content-lg);
+        gap: var(--spacing__xl);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     .fl-smart-window-intro .fl-heading {
@@ -95,19 +95,19 @@
 
     .fl-smart-window-intro-featured-image {
         max-inline-size: 100%;
-        padding-block-start: var(--token-spacing-md);
-        padding-inline: var(--fl-section-h-padding);
+        padding-block-start: var(--spacing__md);
+        padding-inline: var(--section__h-padding);
         position: relative;
         z-index: 1;
     }
 
     .fl-smart-window-intro-featured-image::before {
-        background: var(--token-gradient-smart-window-instructions);
+        background: var(--gradient__smart-window-instructions);
         block-size: 100%;
         content: '';
         filter: blur(30px);
-        inset-block-start: calc(var(--token-spacing-md) + 10px);
-        inset-inline: calc(var(--fl-section-h-padding) + 10px);
+        inset-block-start: calc(var(--spacing__md) + 10px);
+        inset-inline: calc(var(--section__h-padding) + 10px);
         position: absolute;
         z-index: 0;
     }
@@ -118,9 +118,9 @@
 
     .fl-smart-window-intro-featured-image img,
     .fl-smart-window-intro-featured-image .fl-video {
-        border-start-end-radius: var(--token-border-radius-xs);
-        border-start-start-radius: var(--token-border-radius-xs);
-        inline-size: var(--token-width-desktop-content-lg);
+        border-start-end-radius: var(--border-radius__xs);
+        border-start-start-radius: var(--border-radius__xs);
+        inline-size: var(--width__desktop-content-lg);
         margin-block-end: -4px;
         margin-inline: auto;
         max-inline-size: 100%;
@@ -130,14 +130,14 @@
 
     .fl-smart-window-page .fl-video-play-icon,
     .fl-smart-window-explainer-page .fl-video-play-icon {
-        background: var(--smart-window-play-icon-background);
+        background: var(--smart-window__play-icon-background);
         block-size: 28px;
-        border-radius: var(--token-border-radius-2xs);
+        border-radius: var(--border-radius__2xs);
         display: none;
         inline-size: 28px;
         transition:
-            background-color var(--token-transition-fast),
-            border-color var(--token-transition-fast);
+            background-color var(--transition__fast),
+            border-color var(--transition__fast);
     }
 
     @media (hover: hover) {
@@ -154,13 +154,13 @@
 
         .fl-smart-window-page .fl-video-play-icon:hover,
         .fl-smart-window-explainer-page .fl-video-play-icon:hover {
-            background: var(--smart-window-play-icon-background-hover);
+            background: var(--smart-window__play-icon-background-hover);
         }
     }
 
     .fl-smart-window-page .fl-video-play-icon:active,
     .fl-smart-window-explainer-page .fl-video-play-icon:active {
-        background: var(--smart-window-play-icon-background-active);
+        background: var(--smart-window__play-icon-background-active);
     }
 
     .fl-smart-window-page
@@ -198,25 +198,25 @@
 
     .fl-smart-window-page .fl-video-play-icon path,
     .fl-smart-window-explainer-page .fl-video-play-icon path {
-        fill: var(--smart-window-play-icon-fill-color);
-        transition: fill var(--token-transition-fast);
+        fill: var(--smart-window__play-icon-fill-color);
+        transition: fill var(--transition__fast);
     }
 
     @media (hover: hover) {
         .fl-smart-window-page .fl-video-play-icon:hover path,
         .fl-smart-window-explainer-page .fl-video-play-icon:hover path {
-            fill: var(--smart-window-play-icon-fill-color-hover);
+            fill: var(--smart-window__play-icon-fill-color-hover);
         }
     }
 
     .fl-smart-window-page .fl-video-play-icon:active path,
     .fl-smart-window-explainer-page .fl-video-play-icon:active path {
-        fill: var(--smart-window-play-icon-fill-color-active);
+        fill: var(--smart-window__play-icon-fill-color-active);
     }
 
     @media (--viewport-md-up) {
         .fl-smart-window-instructions-container {
-            gap: var(--token-spacing-xl);
+            gap: var(--spacing__xl);
         }
 
         .fl-smart-window-instructions-container .fl-button,
@@ -225,7 +225,7 @@
         }
 
         .fl-smart-window-intro .fl-heading-group {
-            gap: var(--token-layout-xs);
+            gap: var(--layout__xs);
         }
 
         .fl-smart-window-explainer-page .fl-header .fl-nav {
@@ -236,15 +236,15 @@
             flex-direction: row;
             gap: 0;
             inline-size: 480px;
-            margin-block-end: var(--token-spacing-2xl);
+            margin-block-end: var(--spacing__2xl);
             max-inline-size: 100%;
             position: relative;
         }
 
         .fl-newsletterform.fl-smart-window-form .fl-newsletterform-input {
-            border-radius: var(--token-border-radius-xl);
+            border-radius: var(--border-radius__xl);
             margin-block-end: 0;
-            padding-inline: var(--token-spacing-lg) 200px;
+            padding-inline: var(--spacing__lg) 200px;
         }
 
         .fl-newsletterform.fl-smart-window-form .fl-button {
@@ -258,7 +258,7 @@
 
         .fl-newsletterform.fl-smart-window-form .fl-newsletterform-details {
             inset-block-start: 100%;
-            padding-block-start: var(--token-spacing-lg);
+            padding-block-start: var(--spacing__lg);
             position: absolute;
         }
 
@@ -266,31 +266,31 @@
                 .fl-newsletterform-error:not(.hidden)
             )
             .fl-newsletterform-details {
-            inset-block-start: calc(100% + 16px);
+            inset-block-start: calc(100% + var(--spacing__lg));
         }
 
         .fl-newsletterform.fl-smart-window-form
             .fl-newsletterform-checkbox-label {
             align-items: center;
-            gap: var(--token-spacing-sm);
+            gap: var(--spacing__sm);
         }
 
         .fl-newsletterform.fl-smart-window-form
             .fl-newsletterform-checkbox-text
             p {
-            font-size: var(--fl-theme-font-size-body-2xs);
-            margin: var(--token-spacing-xs) 0 0 0;
+            font-size: var(--font-size__body-2xs);
+            margin: var(--spacing__xs) 0 0 0;
         }
 
         .fl-newsletterform.fl-smart-window-form .fl-newsletterform-error {
-            background: var(--fl-theme-background);
+            background: var(--theme__background);
             inset-block-start: 100%;
             position: absolute;
         }
 
         .fl-newsletterform.fl-smart-window-form .fl-newsletterform-error-list {
-            font-size: 12px;
-            padding-block: 4px;
+            font-size: var(--font-size__xs);
+            padding-block: var(--spacing__xs);
             padding-inline-start: 0;
             text-align: start;
         }

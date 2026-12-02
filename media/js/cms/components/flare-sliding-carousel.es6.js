@@ -160,7 +160,7 @@ class SlidingCarousel {
             this.controlsSwiper.slideToLoop(this.currentIndex);
         }
 
-        // Clean up exiting slide after fade completes (matches --token-transition-slow)
+        // Clean up exiting slide after fade completes (matches --transition__slow)
         setTimeout(() => {
             this.slides[prevIndex].classList.remove('is-exiting');
         }, 300);

@@ -7,23 +7,22 @@
 /* This component only appears on large browser sizes. */
 
 .fl-qr-code-floating-snippet {
-    background: white;
+    background: var(--color__white);
     block-size: 19.188rem;
-    border-radius: var(--token-border-radius-sm);
-    box-shadow: 0 0 24px 2px rgba(214, 197, 246, 0.4); /* TODO: theme as part of CSS vars */
+    border-radius: var(--border-radius__sm);
     box-shadow: var(--notification-box-shadow);
-    color: var(--token-color-black-4);
+    color: var(--color__black-4);
     display: flex;
     flex-direction: column;
     inline-size: 22.5rem;
-    inset: auto var(--token-spacing-lg) var(--token-spacing-lg) auto;
+    inset: auto var(--spacing__lg) var(--spacing__lg) auto;
     overflow: hidden;
     position: fixed;
     transition:
-        block-size 300ms ease,
-        inline-size 300ms ease,
-        opacity 300ms ease,
-        transform 300ms ease;
+        block-size var(--transition__slow),
+        inline-size var(--transition__slow),
+        opacity var(--transition__slow),
+        transform var(--transition__slow);
     transition-behavior: allow-discrete;
     visibility: hidden;
     z-index: 5;
@@ -58,17 +57,17 @@
 }
 
 .fl-qr-code-floating-snippet-text {
-    padding: var(--token-spacing-2xl);
+    padding: var(--spacing__2xl);
 }
 
 .fl-qr-code-floating-snippet-container {
     align-items: center;
     display: grid;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     grid-template-columns: 1fr 1fr;
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
-    padding-inline: var(--token-spacing-lg);
+    max-inline-size: var(--width__desktop-wide-banner);
+    padding-inline: var(--spacing__lg);
 }
 
 .fl-qr-code-floating-snippet-kit {
@@ -99,10 +98,10 @@
     align-items: center;
     border-block-end: 1px solid #e4d7fc;
     display: flex;
-    gap: 24px;
+    gap: var(--spacing__xl);
     justify-content: center;
     justify-content: space-evenly;
-    padding: 12px 16px;
+    padding: var(--spacing__md) var(--spacing__lg);
 }
 
 .fl-qr-code-floating-snippet:not(.is-open) .fl-qr-code-floating-header {
@@ -133,9 +132,9 @@
 .fl-qr-code-prompt {
     align-items: center;
     display: flex;
-    font-family: var(--token-font-family-mozilla-headline);
-    font-size: 16px;
-    gap: 8px;
+    font-family: var(--font-family__mozilla-headline);
+    font-size: var(--font-size__md);
+    gap: var(--spacing__sm);
     justify-content: space-evenly;
 }
 
@@ -209,23 +208,23 @@
 }
 
 .fl-qr-code-dialog {
-    --fl-theme-color-link: var(--token-color-black-4);
-    --fl-theme-color-link-hover: var(--token-color-black-4);
-    background: var(--token-color-white);
-    border-radius: var(--token-border-radius-sm);
-    color: var(--token-color-black-4);
+    --color__link: var(--color__black-4);
+    --color__link-hover: var(--color__black-4);
+    background: var(--color__white);
+    border-radius: var(--border-radius__sm);
+    color: var(--color__black-4);
     margin: auto;
     max-inline-size: 22.5rem;
     padding: 0;
 }
 
 .fl-qr-code-dialog .fl-qr-code-floating-button {
-    inset-block-start: var(--token-spacing-md);
-    inset-inline-end: var(--token-spacing-xs);
+    inset-block-start: var(--spacing__md);
+    inset-inline-end: var(--spacing__xs);
 }
 
 .fl-qr-code-dialog .fl-qr-code-floating-content {
-    padding-block: var(--token-spacing-lg);
+    padding-block: var(--spacing__lg);
 }
 
 .fl-qr-code-dialog .fl-qr-code-image svg,

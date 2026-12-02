@@ -9,19 +9,24 @@ Button - Flare Design System Buttons
 ===================================================================== */
 
 :root {
-    /* default purple/primary button styles */
-    --button-bg-color: var(--token-color-light-purple);
-    --button-border-color: transparent;
-    --button-text-color: var(--token-color-white);
+    --button-bg-color: var(--button__primary__bg-color);
+    --button-border-color: var(--button__primary__border-color);
+    --button-text-color: var(--button__primary__text-color);
     --button-text-color-hover: var(--button-text-color);
-    --button-bg-color-hover: var(--token-color-link-purple);
-    --button-bg-color-active: var(--token-color-purple);
-    --button-bg-color-disabled: var(--token-color-soft-purple-2);
+    --button-bg-color-hover: var(--button__primary__bg-color-hover);
+    --button-bg-color-active: var(--button__primary__bg-color-active);
+    --button-font-size: var(--font-size__body-sm);
+    --button-icon-size: var(--spacing__lg);
+}
+
+/* The disabled colors change per mode, so each theme container resolves them again. */
+:root,
+.fl-split-page-upper,
+.fl-force-light-theme,
+.fl-force-dark-theme {
+    --button-bg-color-disabled: var(--button__primary__bg-color-disabled);
     --button-border-color-disabled: var(--button-bg-color-disabled);
-    --button-text-color-disabled: var(--token-color-link-purple);
-    --button-color-focus-outline: var(--token-color-light-purple);
-    --button-font-size: var(--fl-theme-font-size-body-sm);
-    --button-icon-size: var(--token-spacing-lg);
+    --button-text-color-disabled: var(--button__primary__text-color-disabled);
 }
 
 /* Base button styles */
@@ -30,25 +35,25 @@ Button - Flare Design System Buttons
     background-color: var(--button-bg-color);
     background-image: var(--button-bg-image, none);
     border: 2px solid var(--button-border-color);
-    border-radius: var(--token-border-radius-xl);
+    border-radius: var(--border-radius__xl);
     color: var(--button-text-color);
     cursor: pointer;
     display: inline-flex;
-    font-family: var(--fl-theme-font-family-body);
+    font-family: var(--font-family__body);
     font-size: var(--button-font-size);
-    font-weight: 600;
-    gap: var(--token-spacing-md);
+    font-weight: var(--font-weight__semibold);
+    gap: var(--spacing__md);
     justify-content: center;
     line-height: 1;
     min-inline-size: fit-content;
-    padding: var(--token-spacing-md) var(--token-spacing-xl);
+    padding: var(--spacing__md) var(--spacing__xl);
     text-align: center;
     text-decoration: none;
     transition:
-        background-color var(--token-transition-fast),
-        color var(--token-transition-fast),
-        border-color var(--token-transition-fast),
-        background-position var(--token-transition-fast);
+        background-color var(--transition__fast),
+        color var(--transition__fast),
+        border-color var(--transition__fast),
+        background-position var(--transition__fast);
 }
 
 /* Disabled state */
@@ -73,7 +78,7 @@ Button - Flare Design System Buttons
 }
 
 .fl-button:focus-visible {
-    outline: 2px solid var(--button-color-focus-outline);
+    outline: 2px solid var(--button__focus-outline-color);
     outline-offset: 2px;
 }
 
@@ -82,42 +87,75 @@ Modifier names were an artifact of the previous system.
 I propose we move to "Filled (Primary)", "Outline (Secondary)", and
 "Outline (Neutral)" */
 .fl-button.button-secondary {
-    --button-bg-color: transparent;
-    --button-border-color: var(--token-color-light-purple);
-    --button-text-color: var(--fl-theme-color-text);
-    --button-bg-color-hover: var(--token-color-light-purple);
-    --button-text-color-hover: var(--token-color-white);
-    --button-bg-color-active: var(--token-color-link-purple);
-    --button-bg-color-disabled: transparent;
-    --button-border-color-disabled: var(--token-color-soft-purple);
-    --button-text-color-disabled: var(--fl-theme-color-text);
+    --button-bg-color: var(--button__secondary__bg-color);
+    --button-border-color: var(--button__secondary__border-color);
+    --button-text-color: var(--color__text);
+    --button-bg-color-hover: var(--button__secondary__bg-color-hover);
+    --button-text-color-hover: var(--button__secondary__text-color-hover);
+    --button-bg-color-active: var(--button__secondary__bg-color-active);
+    --button-bg-color-disabled: var(--button__secondary__bg-color-disabled);
+    --button-border-color-disabled: var(
+        --button__secondary__border-color-disabled
+    );
+    --button-text-color-disabled: var(--button__secondary__text-color-disabled);
 }
 
 .fl-button.button-ghost {
-    --button-bg-color: transparent;
-    --button-text-color: var(--token-color-black-4);
+    --button-bg-color: var(--button__ghost__bg-color);
+    --button-text-color: var(--button__ghost__text-color);
     --button-border-color: var(--button-text-color);
     --button-bg-color-hover: var(--button-text-color);
-    --button-text-color-hover: var(--token-color-white);
-    --button-bg-color-active: var(--token-color-black-2);
-    --button-bg-color-disabled: var(--token-color-grey-3);
-    --button-border-color-disabled: var(--button-bg-color-disabled);
-    --button-text-color-disabled: var(--token-color-white);
+    --button-text-color-hover: var(--button__ghost__text-color-hover);
+    --button-bg-color-active: var(--button__ghost__bg-color-active);
+    --button-bg-color-disabled: var(--button__ghost__bg-color-disabled);
+    --button-border-color-disabled: var(--button__ghost__border-color-disabled);
+    --button-text-color-disabled: var(--button__ghost__text-color-disabled);
     border-width: 1px;
 }
 
+/* Gold only shows its gradient over dark backgrounds; over light ones its
+   tokens fall back to the primary colors. */
+.fl-button.button-gold {
+    --button-bg-color: var(--button__gold__bg-color);
+    --button-border-color: var(--button__gold__border-color);
+    --button-text-color: var(--button__gold__text-color);
+    --button-bg-color-hover: var(--button__gold__bg-color-hover);
+    --button-text-color-hover: var(--button__gold__text-color-hover);
+    --button-bg-color-active: var(--button__gold__bg-color-active);
+    --button-bg-color-disabled: var(--button__gold__bg-color-disabled);
+    --button-border-color-disabled: var(--button__gold__border-color-disabled);
+    --button-text-color-disabled: var(--button__gold__text-color-disabled);
+    --button-bg-image: var(--button-gold-bg-image);
+    background-position: top -2px left;
+    background-size: calc(100% + 24px) calc(100% + 24px);
+}
+
+.fl-button.button-gold:hover,
+.fl-button.button-gold:focus-visible {
+    background-position: top -10px left;
+}
+
+.fl-button.button-gold:active {
+    background-position: top -18px left;
+}
+
+.fl-button.button-gold:disabled,
+.fl-button.button-gold[disabled] {
+    background-image: none;
+}
+
 .fl-button.button-link {
-    --button-bg-color: transparent;
-    --button-text-color: var(--fl-theme-color-link);
-    --button-border-color: transparent;
-    --button-bg-color-hover: transparent;
-    --button-text-color-hover: var(--fl-theme-color-link-hover);
-    --button-bg-color-active: transparent;
-    --button-bg-color-disabled: transparent;
-    --button-border-color-disabled: transparent;
-    --button-text-color-disabled: var(--fl-theme-color-link);
-    font-weight: var(--token-font-weight-regular);
-    padding-block: var(--token-spacing-xs);
+    --button-bg-color: var(--button__link__bg-color);
+    --button-text-color: var(--color__link);
+    --button-border-color: var(--button__link__border-color);
+    --button-bg-color-hover: var(--button__link__bg-color-hover);
+    --button-text-color-hover: var(--color__link-hover);
+    --button-bg-color-active: var(--button__link__bg-color-active);
+    --button-bg-color-disabled: var(--button__link__bg-color-disabled);
+    --button-border-color-disabled: var(--button__link__border-color-disabled);
+    --button-text-color-disabled: var(--color__link);
+    font-weight: var(--font-weight__regular);
+    padding-block: var(--spacing__xs);
     padding-inline: 0;
     text-decoration: underline;
 }
@@ -132,190 +170,30 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
     text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --button-bg-color-disabled: var(--token-color-purple);
-        --button-border-color-disabled: var(--button-bg-color-disabled);
-        --button-text-color-disabled: var(--token-color-soft-purple-4);
-    }
-
-    /* Respect the force light theme and reset colors to the original :root values  */
-    .fl-force-light-theme {
-        --button-bg-color-disabled: var(--token-color-soft-purple-2);
-        --button-border-color-disabled: var(--button-bg-color-disabled);
-        --button-text-color-disabled: var(--token-color-link-purple);
-    }
-
-    .fl-button.button-secondary {
-        --button-border-color-disabled: var(--token-color-light-purple);
-        --button-text-color-disabled: var(--token-color-soft-purple-5);
-    }
-
-    .fl-force-light-theme .fl-button.button-secondary {
-        --button-border-color-disabled: var(--token-color-soft-purple);
-        --button-text-color-disabled: var(--fl-theme-color-text);
-    }
-
-    .fl-button.button-ghost {
-        --button-text-color: var(--token-color-white);
-        --button-text-color-hover: var(--token-color-dark-purple);
-        --button-bg-color-active: var(--token-color-grey-2);
-        --button-bg-color-disabled: transparent;
-        --button-border-color-disabled: var(--token-color-light-purple);
-        --button-text-color-disabled: var(--token-color-soft-purple-5);
-    }
-
-    .fl-force-light-theme .fl-button.button-ghost {
-        --button-text-color: var(--token-color-black-4);
-        --button-text-color-hover: var(--token-color-white);
-        --button-bg-color-active: var(--token-color-black-2);
-        --button-bg-color-disabled: var(--token-color-grey-3);
-        --button-border-color-disabled: var(--button-bg-color-disabled);
-        --button-text-color-disabled: var(--token-color-white);
-    }
-
-    /* Gold only applies over dark backgrounds. When used over white,
-    it falls back to the primary variation. */
-    .fl-button.button-gold {
-        --button-bg-color: transparent;
-        --button-text-color: var(--token-color-black-4);
-        --button-border-color: transparent;
-        --button-bg-color-hover: var(--button-bg-color);
-        --button-text-color-hover: var(--token-color-black-4);
-        --button-bg-color-active: var(--button-bg-color);
-        --button-bg-color-disabled: transparent;
-        --button-border-color-disabled: var(--token-color-soft-purple);
-        --button-text-color-disabled: var(--fl-theme-color-text);
-        --button-bg-image: var(--token-gradient-gold-button);
-        background-position: top -2px left;
-        background-size: calc(100% + 24px) calc(100% + 24px);
-    }
-
-    /* hover and active states are variations on the same gold gradient, so we can just shift the background position */
-    .fl-button.button-gold:hover,
-    .fl-button.button-gold:focus-visible {
-        background-position: top -10px left;
-    }
-
-    .fl-button.button-gold:active {
-        background-position: top -18px left;
-    }
-
-    .fl-button.button-gold:disabled,
-    .fl-button.button-gold[disabled] {
-        background-image: none;
-    }
-}
-
-/* copy of the dark query above for theme classes. */
-
-/* copy of dark mode :root */
-.fl-split-page-upper,
-.fl-force-dark-theme {
-    --button-bg-color-disabled: var(--token-color-purple);
-    --button-border-color-disabled: var(--button-bg-color-disabled);
-    --button-text-color-disabled: var(--token-color-soft-purple-4);
-}
-
-/* Respect the force light theme and reset colors to the original :root values  */
-.fl-split-page-upper .fl-force-light-theme {
-    --button-bg-color-disabled: var(--token-color-soft-purple-2);
-    --button-border-color-disabled: var(--button-bg-color-disabled);
-    --button-text-color-disabled: var(--token-color-link-purple);
-}
-
-.fl-split-page-upper .fl-button.button-secondary,
-.fl-force-dark-theme .fl-button.button-secondary {
-    --button-border-color-disabled: var(--token-color-light-purple);
-    --button-text-color-disabled: var(--token-color-soft-purple-5);
-}
-
-.fl-split-page-upper .fl-force-light-theme .fl-button.button-secondary {
-    --button-border-color-disabled: var(--token-color-soft-purple);
-    --button-text-color-disabled: var(--fl-theme-color-text);
-}
-
-.fl-split-page-upper .fl-button.button-ghost,
-.fl-force-dark-theme .fl-button.button-ghost {
-    --button-text-color: var(--token-color-white);
-    --button-text-color-hover: var(--token-color-dark-purple);
-    --button-bg-color-active: var(--token-color-grey-2);
-    --button-bg-color-disabled: transparent;
-    --button-border-color-disabled: var(--token-color-light-purple);
-    --button-text-color-disabled: var(--token-color-soft-purple-5);
-}
-
-.fl-split-page-upper .fl-force-light-theme .fl-button.button-ghost {
-    --button-text-color: var(--token-color-black-4);
-    --button-text-color-hover: var(--token-color-white);
-    --button-bg-color-active: var(--token-color-black-2);
-    --button-bg-color-disabled: var(--token-color-grey-3);
-    --button-border-color-disabled: var(--button-bg-color-disabled);
-    --button-text-color-disabled: var(--token-color-white);
-}
-
-/* Gold only applies over dark backgrounds. When used over white,
-   it falls back to the primary variation. */
-.fl-split-page-upper .fl-button.button-gold,
-.fl-force-dark-theme .fl-button.button-gold {
-    --button-bg-color: transparent;
-    --button-text-color: var(--token-color-black-4);
-    --button-border-color: transparent;
-    --button-bg-color-hover: var(--button-bg-color);
-    --button-text-color-hover: var(--token-color-black-4);
-    --button-bg-color-active: var(--button-bg-color);
-    --button-bg-color-disabled: transparent;
-    --button-border-color-disabled: var(--token-color-soft-purple);
-    --button-text-color-disabled: var(--fl-theme-color-text);
-    --button-bg-image: var(--token-gradient-gold-button);
-    background-position: top -2px left;
-    background-size: calc(100% + 24px) calc(100% + 24px);
-}
-
-/* hover and active states are variations on the same gold gradient, so we can just shift the background position */
-.fl-split-page-upper .fl-button.button-gold:hover,
-.fl-force-dark-theme .fl-button.button-gold:hover,
-.fl-split-page-upper .fl-button.button-gold:focus-visible,
-.fl-force-dark-theme .fl-button.button-gold:focus-visible {
-    background-position: top -10px left;
-}
-
-.fl-split-page-upper .fl-button.button-gold:active,
-.fl-force-dark-theme .fl-button.button-gold:active {
-    background-position: top -18px left;
-}
-
-.fl-split-page-upper .fl-button.button-gold:disabled,
-.fl-force-dark-theme .fl-button.button-gold:disabled,
-.fl-split-page-upper .fl-button.button-gold[disabled],
-.fl-force-dark-theme .fl-button.button-gold[disabled] {
-    background-image: none;
-}
-
 /* Button sizes */
 .fl-button-small {
-    padding: var(--token-spacing-sm) var(--token-spacing-xl);
+    padding: var(--spacing__sm) var(--spacing__xl);
 }
 
 .fl-button-medium {
-    padding: var(--token-spacing-md) var(--token-spacing-xl);
+    padding: var(--spacing__md) var(--spacing__xl);
 }
 
 .fl-button-large {
-    --button-font-size: var(--fl-theme-font-size-body-md);
+    --button-font-size: var(--font-size__body-md);
     --button-icon-size: 20px;
-    padding: var(--token-spacing-lg) var(--token-spacing-xl);
+    padding: var(--spacing__lg) var(--spacing__xl);
 }
 
 .fl-button-square {
-    border-radius: var(--token-border-radius-2xs);
+    border-radius: var(--border-radius__2xs);
 }
 
 /* A round button that shows only its icon; the label is visually hidden. */
 .fl-button.fl-button-icon-only {
     aspect-ratio: 1;
     border-radius: 50%;
-    padding: var(--token-spacing-md);
+    padding: var(--spacing__md);
 }
 
 /* Button icons */
@@ -328,11 +206,11 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
     align-items: start;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
 }
 
 .fl-buttons.extra-padding {
-    padding-block: var(--token-spacing-lg);
+    padding-block: var(--spacing__lg);
 }
 
 .fl-buttons.is-horizontal {
@@ -352,7 +230,7 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
 
 .fl-buttons.is-stacked {
     flex-direction: column;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
 }
 
 .fl-buttons.is-stacked.is-center {
@@ -421,11 +299,11 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
 }
 
 .fl-buttons.fl-buttons-spacing-small {
-    margin-block: var(--token-layout-2xs);
+    margin-block: var(--layout__2xs);
 }
 
 .fl-buttons.fl-buttons-spacing-large {
-    margin-block: var(--token-layout-sm);
+    margin-block: var(--layout__sm);
 }
 
 .fl-main
@@ -433,12 +311,12 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
         .fl-buttons-spacing-large,
         .fl-buttons-spacing-small
     ):last-of-type {
-    margin-block-end: var(--token-layout-sm);
+    margin-block-end: var(--layout__sm);
 }
 
 .fl-tiny-icon-button {
     background: transparent;
-    color: var(--fl-theme-color-link);
+    color: var(--color__link);
     margin: 0;
     padding: 0;
 }
@@ -446,7 +324,7 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
 .fl-tiny-icon-button:hover,
 .fl-tiny-icon-button:active,
 .fl-tiny-icon-button:focus {
-    color: var(--fl-theme-color-link-hover);
+    color: var(--color__link-hover);
 }
 
 /* UI Tour buttons are hidden by default and revealed via JS
@@ -489,21 +367,21 @@ Button row
 ===================================================================== */
 
 .fl-button-row-help-text {
-    margin-block: var(--token-spacing-md);
+    margin-block: var(--spacing__md);
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content);
+    max-inline-size: var(--width__desktop-content);
     text-align: center;
 }
 
 .fl-button-row-help-text ul {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     inline-size: 100%;
     justify-content: center;
     list-style-position: inside;
     margin-inline-start: 0;
-    padding-inline: var(--token-spacing-lg);
+    padding-inline: var(--spacing__lg);
 }
 
 .fl-button-row-help-text li {

@@ -6,12 +6,12 @@
 
 .fl-section {
     margin: 0;
-    padding: var(--fl-section-v-padding) var(--fl-section-h-padding);
+    padding: var(--section__v-padding) var(--section__h-padding);
     z-index: 1;
 }
 
 .fl-main > .conditional-passthrough:first-child .fl-section:first-child {
-    padding-block-start: calc(var(--fl-section-v-padding) * 2);
+    padding-block-start: calc(var(--section__v-padding) * 2);
 }
 
 .fl-section.zero-v-pad {
@@ -22,7 +22,7 @@
     container-type: inline-size;
     display: flex;
     flex-direction: column;
-    gap: var(--fl-section-v-padding);
+    gap: var(--section__v-padding);
     margin: 0 auto;
     max-inline-size: 1440px;
     padding: 0;
@@ -40,25 +40,25 @@
 }
 
 .fl-section-container.is-narrow {
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
 }
 
 .fl-section-container.is-content-narrow {
-    max-inline-size: var(--token-width-desktop-content);
+    max-inline-size: var(--width__desktop-content);
 }
 
 .fl-section-container.is-medium-width {
-    max-inline-size: var(--token-width-desktop-wide-banner);
+    max-inline-size: var(--width__desktop-wide-banner);
 }
 
 .fl-heading,
 .fl-subheading,
 .fl-heading-group {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
 }
 
 .fl-heading-group {
-    margin-block-end: var(--fl-section-heading-margin-bottom);
+    margin-block-end: var(--section__heading-margin-bottom);
 }
 
 /* todo: I'm specifying this for the freeform page, but this how it should be everywhere. */
@@ -76,7 +76,7 @@
 
 .fl-featured-image-section-heading .fl-heading-group {
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content);
+    max-inline-size: var(--width__desktop-content);
 }
 
 .fl-featured-image-section-heading .fl-heading-group:last-child {
@@ -101,5 +101,5 @@
 .fl-freeform-page
     .fl-split-page-upper
     > .fl-section.fl-mobile-store-qr-section:first-child {
-    padding-block-start: var(--token-layout-lg);
+    padding-block-start: var(--layout__lg);
 }

@@ -49,31 +49,22 @@ Typography, spacing, and sizing should all have theme variables for this use.
 
 ```css
 :root {
-    /* small is 24px at all screen sizes */
-    --fl-theme-border-radius-sm: 24px;
-    /* large will size up at each breakpoint */
-    --fl-theme-border-radius-lg: 48px;
+    /* --border-radius__sm is a token: 24px at all screen sizes */
+    /* --border-radius__main sizes up at the md breakpoint */
+    --border-radius__main: var(--layout__xs);
 }
 
-@media (min-width: 600px) {
+@media (--viewport-md-up) {
     :root {
-        /* large will size up at each breakpoint */
-        --fl-theme-border-radius-lg: 80px;
-    }
-}
-
-@media (min-width: 1200px) {
-    :root {
-        /* large will size up at each breakpoint */
-        --fl-theme-border-radius-lg: 128px;
+        --border-radius__main: var(--layout__lg);
     }
 }
 
 .fl-c-card {
-    border-radius: var(--fl-theme-border-radius-sm);
+    border-radius: var(--border-radius__sm);
 }
 
 .fl-c-bubble {
-    border-radius: var(--fl-theme-border-radius-lg);
+    border-radius: var(--border-radius__main);
 }
 ```

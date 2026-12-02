@@ -6,17 +6,17 @@
 
 .fl-banner-kit {
     --kit-img: none; /* These are added with a utility class below. */
-    --kit-banner-padding-bottom: calc(var(--fl-section-v-padding) * 2);
+    --kit-banner-padding-bottom: calc(var(--section__v-padding) * 2);
     --kit-img-size: min(90%, 400px) auto;
-    --kit-banner-padding-right: var(--token-layout-3xs);
+    --kit-banner-padding-right: var(--layout__3xs);
     --kit-img-position: bottom center;
-    --banner-bg-gradient: var(--token-gradient-purple);
+    --banner-bg-gradient: var(--gradient__purple);
     background-image: var(--banner-bg-gradient);
     background-position: center;
     background-size: cover;
     border: none;
-    color: var(--token-color-white);
-    padding-block: var(--token-layout-md) var(--kit-banner-padding-bottom);
+    color: var(--color__white);
+    padding-block: var(--layout__md) var(--kit-banner-padding-bottom);
     padding-inline: 0;
     position: relative;
 }
@@ -29,7 +29,7 @@
     block-size: 100%;
     inline-size: 100%;
     inset: 0 auto 0 50%;
-    max-inline-size: var(--token-width-desktop-layout);
+    max-inline-size: var(--width__desktop-layout);
     position: absolute;
     transform: translate(-50%);
     z-index: 0;
@@ -40,10 +40,10 @@
 }
 
 .fl-banner-kit .fl-banner-content {
-    gap: var(--token-spacing-3xl);
+    gap: var(--spacing__3xl);
     inline-size: 100%;
     min-inline-size: 0;
-    padding-inline: var(--token-layout-3xs) var(--kit-banner-padding-right);
+    padding-inline: var(--layout__3xs) var(--kit-banner-padding-right);
     position: relative;
     z-index: 1;
 }
@@ -81,7 +81,7 @@
 
 .fl-banner-kit .fl-tags {
     justify-content: center;
-    margin-block-end: var(--token-spacing-lg);
+    margin-block-end: var(--spacing__lg);
 }
 
 .fl-banner-kit-large .fl-heading,
@@ -100,7 +100,7 @@
 }
 
 .fl-banner-kit .fl-superheading {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
 }
 
 .fl-banner-kit-large,
@@ -143,7 +143,7 @@
     inset-inline-end: var(--kit-animation-right);
     inset: 0 auto 0 50%;
     justify-content: center;
-    max-inline-size: var(--token-width-desktop-layout);
+    max-inline-size: var(--width__desktop-layout);
     position: absolute;
     transform: translate(-50%);
     z-index: 0;
@@ -155,7 +155,7 @@
 
 .fl-banner-animation .fl-video-play-icon {
     inline-size: 40px;
-    inset-block-end: var(--token-layout-3xs);
+    inset-block-end: var(--layout__3xs);
     inset-inline-end: 2px;
     position: absolute;
 }
@@ -163,9 +163,9 @@
 .fl-banner-kit-diving-in {
     --kit-img: url('/media/img/firefox/flare/kit-dive.svg');
     --kit-banner-padding-bottom: 400px;
-    --kit-img-position: right calc(50vw - 70px) bottom var(--token-layout-3xs);
+    --kit-img-position: right calc(50vw - 70px) bottom var(--layout__3xs);
     --kit-img-size: 350px auto;
-    padding-block-start: calc(var(--fl-section-v-padding) * 2);
+    padding-block-start: calc(var(--section__v-padding) * 2);
 }
 
 .fl-banner-kit-diving-in .fl-heading,
@@ -183,9 +183,7 @@
     --kit-img: url('/media/img/firefox/flare/kit-qr.png');
     --kit-img-position: bottom center;
     --kit-img-size: 100% auto;
-    --kit-banner-padding-bottom: calc(
-        100% * 447 / 596 + var(--token-layout-md)
-    );
+    --kit-banner-padding-bottom: calc(100% * 447 / 596 + var(--layout__md));
     position: relative;
 }
 
@@ -215,12 +213,12 @@
 @media (--viewport-sm-up) {
     .fl-banner-kit {
         --kit-img-size: min(90%, 400px) max(20%, 120px);
-        --kit-banner-padding-right: var(--token-layout-md);
+        --kit-banner-padding-right: var(--layout__md);
     }
 
     .fl-banner-kit .fl-banner-content {
-        max-inline-size: var(--token-width-desktop-layout);
-        padding-inline-start: var(--token-layout-md);
+        max-inline-size: var(--width__desktop-layout);
+        padding-inline-start: var(--layout__md);
     }
 
     .fl-banner-kit .fl-banner-content,
@@ -287,8 +285,8 @@
     }
 
     .fl-banner-animation .fl-video-play-icon {
-        inset-block-end: var(--token-layout-xs);
-        inset-inline-end: var(--token-layout-xs);
+        inset-block-end: var(--layout__xs);
+        inset-inline-end: var(--layout__xs);
     }
 
     .fl-banner-kit-face {
@@ -315,8 +313,7 @@
     }
 
     .fl-banner-kit-diving-in {
-        --kit-img-position: right calc(50vw - 85px) bottom
-            var(--token-layout-xs);
+        --kit-img-position: right calc(50vw - 85px) bottom var(--layout__xs);
         --kit-img-size: 450px auto;
         --kit-banner-padding-bottom: 440px;
     }
@@ -324,9 +321,7 @@
     .fl-banner-kit-with-qr {
         --kit-img-position: bottom center;
         --kit-img-size: 60% auto;
-        --kit-banner-padding-bottom: calc(
-            60% * 447 / 596 + var(--token-layout-md)
-        );
+        --kit-banner-padding-bottom: calc(60% * 447 / 596 + var(--layout__md));
     }
 
     .fl-banner-kit-with-qr .fl-banner-content {
@@ -348,12 +343,12 @@
 
 @media (--viewport-md-up) {
     .fl-banner-kit {
-        --kit-banner-padding-right: var(--token-layout-lg);
-        --kit-banner-padding-bottom: var(--token-layout-md);
+        --kit-banner-padding-right: var(--layout__lg);
+        --kit-banner-padding-bottom: var(--layout__md);
     }
 
     .fl-banner-kit .fl-banner-content {
-        padding-inline-start: var(--token-layout-lg);
+        padding-inline-start: var(--layout__lg);
     }
 
     .fl-banner-kit-face .fl-banner-content {
@@ -383,7 +378,7 @@
     }
 
     .fl-banner-kit-small {
-        --kit-banner-padding-bottom: var(--token-layout-md);
+        --kit-banner-padding-bottom: var(--layout__md);
         --kit-img-size: 30% auto;
         --kit-img-position: bottom right 8%;
     }
@@ -395,9 +390,8 @@
     .fl-banner-kit-diving-in {
         --kit-banner-padding-bottom: 480px;
         --kit-img-size: 550px auto;
-        --kit-img-position: right calc(50vw - 102px) bottom
-            var(--token-layout-md);
-        --kit-banner-padding-right: var(--token-layout-lg);
+        --kit-img-position: right calc(50vw - 102px) bottom var(--layout__md);
+        --kit-banner-padding-right: var(--layout__lg);
     }
 
     .fl-banner-kit-diving-in .fl-banner-content {
@@ -413,9 +407,9 @@
         --kit-img-size: 550px auto;
         --kit-img-position: bottom center;
         --kit-banner-padding-bottom: calc(
-            550px * 447 / 596 + var(--token-layout-md)
+            550px * 447 / 596 + var(--layout__md)
         );
-        --kit-banner-padding-right: var(--token-layout-lg);
+        --kit-banner-padding-right: var(--layout__lg);
     }
 
     .fl-banner-kit-with-qr .fl-banner-content {
@@ -448,18 +442,18 @@
 
     .fl-banner-kit-diving-in {
         --kit-img-size: 686px auto;
-        --kit-img-position: left calc(50% - 240px) bottom var(--token-layout-md);
+        --kit-img-position: left calc(50% - 240px) bottom var(--layout__md);
         --kit-banner-padding-bottom: 510px;
-        --kit-banner-padding-right: var(--token-layout-lg);
+        --kit-banner-padding-right: var(--layout__lg);
     }
 
     .fl-banner-kit-with-qr {
         --kit-img-size: 686px auto;
         --kit-img-position: bottom center;
         --kit-banner-padding-bottom: calc(
-            686px * 447 / 596 + var(--token-layout-md)
+            686px * 447 / 596 + var(--layout__md)
         );
-        --kit-banner-padding-right: var(--token-layout-lg);
+        --kit-banner-padding-right: var(--layout__lg);
     }
 
     .fl-banner-kit-with-qr .fl-banner-kit-qr {

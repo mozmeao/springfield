@@ -34,7 +34,7 @@
 }
 
 .pl-wrapper {
-    background: var(--fl-theme-background);
+    background: var(--theme__background);
 }
 
 @media (min-width: 1024px) {

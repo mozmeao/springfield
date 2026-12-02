@@ -6,8 +6,8 @@
 
 .fl-intro {
     inline-size: 100%;
-    padding-block: var(--fl-section-v-padding);
-    padding-inline: var(--fl-section-h-padding);
+    padding-block: var(--section__v-padding);
+    padding-inline: var(--section__h-padding);
     position: relative;
     text-align: center;
 }
@@ -18,11 +18,11 @@
 :where(.conditional-display:first-child) > .fl-intro:first-child,
 :where(.conditional-display:first-child:has(.fl-intro) + .conditional-display)
     > .fl-intro:first-child {
-    padding-block: var(--token-layout-md);
+    padding-block: var(--layout__md);
 }
 
 .fl-intro.is-slim {
-    padding-block: var(--token-layout-sm);
+    padding-block: var(--layout__sm);
 }
 
 .fl-intro > * {
@@ -41,8 +41,8 @@
 }
 
 .fl-intro .fl-superheading {
-    color: var(--fl-theme-color-link);
-    font-size: var(--fl-theme-font-size-subheading-xs);
+    color: var(--color__link);
+    font-size: var(--label__xs);
 
     @container style(--lang-supports-uppercase: true) {
         text-transform: uppercase;
@@ -61,10 +61,10 @@
 .fl-intro.fl-intro-media-left,
 .fl-intro.fl-intro-media-right {
     display: grid;
-    gap: var(--token-layout-md);
+    gap: var(--layout__md);
     grid-template-columns: 1fr;
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
+    max-inline-size: var(--width__desktop-wide-banner);
 }
 
 .fl-intro.fl-intro-media-left .fl-intro-content,
@@ -78,7 +78,7 @@
 .fl-intro.fl-intro-vertical {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
 }
 
 .fl-intro-vertical .fl-buttons {
@@ -103,34 +103,34 @@
     inline-size: 100%;
     justify-content: center;
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
 }
 
 .fl-intro-content .fl-buttons {
     align-items: center;
     justify-content: center;
-    margin-block: var(--token-spacing-2xl) var(--token-spacing-lg);
+    margin-block: var(--spacing__2xl) var(--spacing__lg);
 }
 
 .fl-intro-content .text {
-    padding: var(--token-layout-3xs) 0 var(--token-layout-sm);
+    padding: var(--layout__3xs) 0 var(--layout__sm);
 }
 
 .fl-intro .fl-body {
-    max-inline-size: var(--token-width-desktop-content-sm);
-    padding-block-start: var(--token-spacing-lg);
+    max-inline-size: var(--width__desktop-content-sm);
+    padding-block-start: var(--spacing__lg);
 }
 
 .fl-intro .fl-heading-group {
-    margin-block-end: var(--token-layout-3xs);
+    margin-block-end: var(--layout__3xs);
 }
 
 .fl-intro .fl-subheading {
-    font-size: var(--fl-theme-font-size-body-sm);
+    font-size: var(--font-size__body-sm);
 }
 
 .fl-intro-actions {
-    margin-block: var(--token-spacing-2xl);
+    margin-block: var(--spacing__2xl);
 }
 
 .fl-intro.fl-intro-media-left .fl-intro-media {
@@ -141,7 +141,7 @@
 .fl-intro.fl-intro-media-left .fl-intro-media img,
 .fl-intro.fl-intro-media-right .fl-intro-media video,
 .fl-intro.fl-intro-media-left .fl-intro-media video {
-    border-radius: var(--token-border-radius-md);
+    border-radius: var(--border-radius__md);
     inline-size: 100%;
 }
 
@@ -152,13 +152,13 @@
 /* The enclosing section already provides the side gutter. */
 .fl-home-intro .fl-intro,
 .fl-home-intro .fl-intro:first-child {
-    padding-block-end: var(--token-layout-sm);
+    padding-block-end: var(--layout__sm);
     padding-inline: 0;
 }
 
 /* Slim keeps the intro component's own even padding. */
 .fl-home-intro .fl-intro:not(.is-slim) {
-    padding-block-start: var(--token-layout-xs);
+    padding-block-start: var(--layout__xs);
 }
 
 .fl-home-intro .fl-intro-content {
@@ -167,14 +167,14 @@
 
 /* This is only for the 'features theme' page, for now. */
 .has-sitting-kit .fl-intro .fl-subheading {
-    margin: var(--token-layout-md-half) auto;
+    margin: var(--layout__md-half) auto;
     text-wrap: balance;
 }
 
 /* The second row of buttons sits the same distance below whatever ends the
    first row: its buttons, privacy notice or checkbox. */
 .fl-home-intro .fl-intro-content .fl-home-intro-buttons-below {
-    margin-block-start: var(--token-layout-xs);
+    margin-block-start: var(--layout__xs);
 }
 
 .fl-home-intro::before {
@@ -195,8 +195,8 @@
    bottom edge and the gradient glow is clipped there instead of spilling into the
    blocks below. */
 .fl-section.has-home-intro-media {
-    border-end-end-radius: var(--fl-theme-main-border-radius);
-    border-end-start-radius: var(--fl-theme-main-border-radius);
+    border-end-end-radius: var(--border-radius__main);
+    border-end-start-radius: var(--border-radius__main);
     contain: paint;
     padding-block-end: 0;
     position: relative;
@@ -226,7 +226,7 @@
    follows it in the section still paints on top of the image. */
 .fl-home-intro-media {
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
     position: relative;
 }
 
@@ -240,17 +240,17 @@
     align-items: center;
     background: linear-gradient(
         180deg,
-        var(--token-color-light-purple-40) 0%,
-        var(--token-color-light-purple-20) 100%
+        var(--color__light-purple-40) 0%,
+        var(--color__light-purple-20) 100%
     );
-    border-radius: var(--token-border-radius-xl);
-    color: var(--fl-theme-color-link);
+    border-radius: var(--border-radius__xl);
+    color: var(--color__link);
     display: inline-flex;
-    font-size: var(--fl-theme-font-size-body-2xs);
-    font-weight: var(--token-font-weight-medium);
+    font-size: var(--font-size__body-2xs);
+    font-weight: var(--font-weight__medium);
     line-height: 1;
-    margin: 0 auto var(--token-spacing-xl);
-    padding: var(--token-spacing-sm) var(--token-spacing-md);
+    margin: 0 auto var(--spacing__xl);
+    padding: var(--spacing__sm) var(--spacing__md);
     position: relative;
 
     @container style(--lang-supports-uppercase: true) {
@@ -261,13 +261,13 @@
 .superheading-is-pill .fl-superheading:has(a:hover) {
     background: linear-gradient(
         180deg,
-        var(--token-color-light-purple-60) 0%,
-        var(--token-color-light-purple-40) 100%
+        var(--color__light-purple-60) 0%,
+        var(--color__light-purple-40) 100%
     );
 }
 
 .superheading-is-pill .fl-superheading a {
-    color: var(--token-color-white);
+    color: var(--color__white);
     text-decoration: none;
 }
 
@@ -283,7 +283,7 @@
     content: '';
     display: inline-block;
     inline-size: 1em;
-    margin-inline-start: var(--token-spacing-xs);
+    margin-inline-start: var(--spacing__xs);
     mask: url('/media/img/firefox/flare/icons/desktop-16/arrows-and-chevrons/forward-16.svg')
         no-repeat center / 1em 1em;
     mask-size: contain;
@@ -292,12 +292,12 @@
 
 .superheading-is-pill .fl-superheading i,
 .superheading-is-pill .fl-superheading em {
-    background: var(--token-gradient-gold);
-    border-radius: var(--token-border-radius-2xs);
-    color: var(--token-color-black-4);
+    background: var(--gradient__gold);
+    border-radius: var(--border-radius__2xs);
+    color: var(--color__black-4);
     font-style: normal;
-    margin-inline-end: var(--token-spacing-sm);
-    padding: var(--token-spacing-2xs) var(--token-spacing-xs);
+    margin-inline-end: var(--spacing__sm);
+    padding: var(--spacing__2xs) var(--spacing__xs);
 
     @container style(--lang-supports-uppercase: true) {
         text-transform: uppercase;
@@ -309,11 +309,11 @@
 }
 
 .fl-home-intro .fl-heading {
-    margin-block: var(--token-layout-2xs);
+    margin-block: var(--layout__2xs);
 }
 
 .fl-home-intro .fl-subheading {
-    margin: var(--token-layout-md-half) auto;
+    margin: var(--layout__md-half) auto;
     max-inline-size: 48ch;
     text-wrap: balance;
 }
@@ -326,12 +326,12 @@
     }
 
     .fl-home-intro .fl-heading {
-        margin-block-end: var(--token-spacing-lg);
+        margin-block-end: var(--spacing__lg);
     }
 
     .fl-home-intro .fl-subheading,
     .has-sitting-kit .fl-intro .fl-subheading {
-        margin-block-start: var(--token-spacing-lg);
+        margin-block-start: var(--spacing__lg);
     }
 }
 
@@ -352,16 +352,16 @@
                 + .conditional-display
         )
         > .fl-intro:first-child {
-        padding-block: var(--token-layout-lg);
+        padding-block: var(--layout__lg);
     }
 
     .fl-intro.is-slim {
-        padding-block: var(--token-layout-sm);
+        padding-block: var(--layout__sm);
     }
 
     .fl-channel-page .fl-intro:first-child,
     .has-sitting-kit .fl-intro {
-        padding-block: var(--token-layout-xs);
+        padding-block: var(--layout__xs);
     }
 
     .fl-home-intro {
@@ -371,7 +371,7 @@
     }
 
     .fl-home-intro .fl-intro:not(.is-slim) {
-        padding-block-start: var(--token-layout-sm);
+        padding-block-start: var(--layout__sm);
     }
 
     .has-home-intro-media .fl-home-intro {
@@ -381,7 +381,7 @@
     }
 
     .has-home-intro-media .fl-home-intro-media {
-        margin-block-start: var(--token-spacing-2xl);
+        margin-block-start: var(--spacing__2xl);
     }
 }
 
@@ -409,7 +409,7 @@
     }
 
     .fl-home-intro .fl-intro:not(.is-slim) {
-        padding-block-start: var(--token-layout-lg);
+        padding-block-start: var(--layout__lg);
     }
 
     .has-home-intro-media .fl-home-intro {
@@ -419,6 +419,6 @@
     }
 
     .fl-home-intro .fl-subheading {
-        margin: var(--token-layout-xs) auto;
+        margin: var(--layout__xs) auto;
     }
 }

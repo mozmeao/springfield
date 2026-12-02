@@ -5,9 +5,9 @@
 */
 
 .fl-numbered-list {
-    background: var(--theme-numbered-list-background);
-    border: 1px solid var(--theme-numbered-list-border-color);
-    border-radius: var(--token-border-radius-sm);
+    background: var(--numbered-list__background);
+    border: 1px solid var(--numbered-list__border-color);
+    border-radius: var(--border-radius__sm);
     counter-reset: numbered-list;
     display: flex;
     flex-direction: column;
@@ -23,7 +23,7 @@
     gap: 0;
     grid-template-columns: 44px 1fr;
     grid-template-rows: auto auto;
-    padding: var(--token-spacing-lg);
+    padding: var(--spacing__lg);
 }
 
 .fl-numbered-list-item,
@@ -32,22 +32,22 @@
 }
 
 .fl-numbered-list-item + .fl-numbered-list-item {
-    border-block-start: 1px solid var(--theme-numbered-list-border-color);
+    border-block-start: 1px solid var(--numbered-list__border-color);
 }
 
 .fl-numbered-list-item::before {
-    color: var(--theme-numbered-list-counter-color);
+    color: var(--numbered-list__counter-color);
     content: counter(numbered-list, decimal-leading-zero);
     font-size: 1.125rem;
-    font-weight: var(--token-font-weight-semibold);
+    font-weight: var(--font-weight__semibold);
     grid-column: 1;
     grid-row: 1 / -1;
-    padding-inline-start: var(--token-spacing-xs);
+    padding-inline-start: var(--spacing__xs);
 }
 
 .fl-numbered-list-item-heading {
     font-size: 1.125rem; /* heading-xs bumps up to 24px on desktop. design-led deviation. */
-    font-weight: var(--token-font-weight-semibold);
+    font-weight: var(--font-weight__semibold);
     grid-column: 2;
     grid-row: 1;
 }

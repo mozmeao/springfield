@@ -19,7 +19,7 @@
     .fl-brand-icon-wrap img {
         block-size: 96px;
         inline-size: 96px;
-        margin-block-end: var(--token-spacing-xl);
+        margin-block-end: var(--spacing__xl);
     }
 
     .fl-brand-icon-wrap {
@@ -28,13 +28,13 @@
 
     .fl-channel-row {
         display: flex;
-        gap: var(--token-spacing-2xl);
+        gap: var(--spacing__2xl);
     }
 
     .fl-channel-header {
         display: grid;
-        gap: var(--token-spacing-md);
-        margin-block-end: var(--token-spacing-xl);
+        gap: var(--spacing__md);
+        margin-block-end: var(--spacing__xl);
         padding-inline: 0;
     }
 
@@ -53,22 +53,22 @@
         align-content: center;
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-lg);
+        gap: var(--spacing__lg);
         justify-self: center;
         text-align: center;
     }
 
     .fl-icon.fl-channel-warning-icon {
-        color: var(--fl-theme-illustration-icon-bg);
+        color: var(--theme__illustration-icon-bg);
         font-size: 84px;
-        margin: 0 auto var(--token-spacing-lg);
+        margin: 0 auto var(--spacing__lg);
     }
 
     @media (--viewport-md-up) {
         .fl-channel-header {
-            gap: var(--token-spacing-xl);
+            gap: var(--spacing__xl);
             grid-template-columns: 3fr 1fr;
-            padding-inline: var(--fl-section-h-padding);
+            padding-inline: var(--section__h-padding);
         }
 
         /* logo size (96px) plus gap (32px) plus padding (24) */
@@ -96,18 +96,18 @@
     .download-dumb ul {
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-xs);
+        gap: var(--spacing__xs);
         list-style: none;
     }
 
     .download-dumb ul li a {
         align-items: center;
         display: flex;
-        gap: var(--token-spacing-sm);
+        gap: var(--spacing__sm);
     }
 
     .download-dumb ul li .button {
-        font-size: 14px;
+        font-size: var(--font-size__sm);
         line-height: 1.5;
         margin-inline-start: 3px;
         padding: 6px 10px;
@@ -196,7 +196,7 @@
     /* add spacing between displayed buttons */
     .download-list {
         display: grid;
-        gap: var(--token-spacing-md);
+        gap: var(--spacing__md);
     }
 
     /* 64-bit UA detection for Firefox Beta on Windows (issue #10194) */
@@ -209,13 +209,13 @@
     }
 
     .download-list .linux {
-        margin-block-end: var(--token-spacing-md);
+        margin-block-end: var(--spacing__md);
     }
 
     /* Platform specific Firefox download macros (bedrock issue #12192) */
     .firefox-platform-button .download-link.os_linux64 {
         margin-block-end: var(
-            --token-spacing-sm
+            --spacing__sm
         ); /* allow spacing between macro Linux buttons ('download-list' buttons get spacing from grid) */
     }
 
@@ -225,7 +225,7 @@
     }
 
     .firefox-platform-button .c-linux-debian {
-        margin-block-start: var(--token-spacing-md);
+        margin-block-start: var(--spacing__md);
     }
 
     .firefox-platform-button .c-linux-debian br {
@@ -254,7 +254,7 @@
         display: block;
         font-size: 13px;
         line-height: 1.5;
-        margin-block-start: var(--token-spacing-md);
+        margin-block-start: var(--spacing__md);
     }
 
     .fx-unsupported-message .fx-unsupported-message-all-link a:link,

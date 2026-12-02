@@ -1,0 +1,12 @@
+{
+  "theme-responsive": {
+    "font-size/heading-xl": {
+      "reason": "Phones use a smaller heading scale than the Figma file while the team decides which one is right.",
+      "values": { "base": 40, "enterprise-base": 40 }
+    },
+    "font-size/heading-lg": {
+      "reason": "Phones use a smaller heading scale than the Figma file while the team decides which one is right.",
+      "values": { "base": 32, "enterprise-base": 32 }
+    }
+  }
+}

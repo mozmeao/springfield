@@ -16,19 +16,19 @@
 }
 
 .fl-smart-window-instructions {
-    border-radius: var(--token-border-radius-xs);
-    margin-block-end: var(--token-spacing-lg);
-    padding: var(--token-spacing-2xl);
+    border-radius: var(--border-radius__xs);
+    margin-block-end: var(--spacing__lg);
+    padding: var(--spacing__2xl);
     position: relative;
 }
 
 .fl-smart-window-instructions::before {
-    background: var(--token-gradient-smart-window-instructions);
+    background: var(--gradient__smart-window-instructions);
     block-size: 100%;
     border-radius: inherit;
     content: '';
     inset: 0;
-    margin-block-end: var(--token-spacing-lg);
+    margin-block-end: var(--spacing__lg);
     -webkit-mask:
         linear-gradient(#fff 0 0) content-box,
         linear-gradient(#fff 0 0);
@@ -37,7 +37,7 @@
         linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
-    padding: 2px;
+    padding: var(--spacing__2xs);
     pointer-events: none;
     position: absolute;
 }
@@ -66,7 +66,7 @@
         linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
-    padding: 2px;
+    padding: var(--spacing__2xs);
     pointer-events: none;
     position: absolute;
 }
@@ -79,28 +79,28 @@
 
 .fl-smart-window-instructions-heading {
     align-items: start;
-    color: var(--smart-window-instructions-heading-text-color);
+    color: var(--smart-window__instructions-heading-text-color);
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-md);
-    margin-block-end: var(--token-spacing-lg);
+    gap: var(--spacing__md);
+    margin-block-end: var(--spacing__lg);
 }
 
 .fl-smart-window-instructions-icon {
     inline-size: 20px;
-    margin-block-start: 2px;
+    margin-block-start: var(--spacing__2xs);
 }
 
 .fl-smart-window-instructions-heading .fl-typewriter {
     display: inline;
-    font-weight: var(--token-font-weight-bold);
+    font-weight: var(--font-weight__bold);
 }
 
 .fl-smart-window-instructions-body {
-    color: var(--smart-window-instructions-content-text-color);
+    color: var(--smart-window__instructions-content-text-color);
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
 }
 
 .fl-smart-window-instructions-heading > *,
@@ -111,7 +111,7 @@
 .fl-smart-window-thankyou-message {
     align-items: center;
     display: flex;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
 }
 
 .fl-smart-window-thankyou-message p {
@@ -124,6 +124,6 @@
     }
 
     .fl-smart-window-instructions-body {
-        padding-inline-start: var(--token-spacing-2xl);
+        padding-inline-start: var(--spacing__2xl);
     }
 }

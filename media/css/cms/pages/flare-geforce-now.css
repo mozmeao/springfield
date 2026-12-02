@@ -31,7 +31,7 @@
         line-height: 0;
 
         /* the lockup is taller than the text it replaces, so it needs more breathing room */
-        margin-block-end: var(--token-spacing-2xl);
+        margin-block-end: var(--spacing__2xl);
     }
 
     /*
@@ -52,7 +52,7 @@
     @media (forced-colors: active) {
         .flare26-geforce-now .fl-intro .fl-superheading,
         .flare26-geforce-now .fl-banner .fl-superheading {
-            font-size: var(--fl-theme-font-size-subheading-xs);
+            font-size: var(--label__xs);
             line-height: normal;
         }
 

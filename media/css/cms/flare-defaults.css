@@ -16,7 +16,7 @@ theme layer.
 /* TODO: Fix spacing values */
 
 html {
-    font-size: var(--fl-theme-font-size-body-sm);
+    font-size: var(--font-size__body-sm);
 
     /**
      * Only allow uppercase text transform for supported languages.
@@ -31,10 +31,10 @@ html {
 }
 
 body {
-    background: var(--token-color-white);
-    color: var(--token-color-black-4);
-    font-family: var(--fl-theme-font-family-body);
-    font-weight: var(--fl-theme-font-weight-body);
+    background: var(--color__white);
+    color: var(--color__black-4);
+    font-family: var(--font-family__body);
+    font-weight: var(--font-weight__body);
     inline-size: 100%;
     margin: 0;
     max-inline-size: 100%;
@@ -47,9 +47,9 @@ h3,
 h4,
 h5,
 h6 {
-    font-family: var(--fl-theme-font-family-headline);
-    font-weight: var(--fl-theme-font-weight-headline);
-    margin-block-end: var(--token-spacing-lg);
+    font-family: var(--font-family__headline);
+    font-weight: var(--font-weight__headline);
+    margin-block-end: var(--spacing__lg);
 }
 
 h1,
@@ -58,7 +58,7 @@ h1,
 }
 
 h2 {
-    font-size: var(--fl-theme-font-size-heading-md);
+    font-size: var(--font-size__heading-md);
 }
 
 h3,
@@ -75,30 +75,30 @@ h6,
 
 p {
     line-height: 1.4;
-    margin: 0 0 var(--token-spacing-lg);
+    margin: 0 0 var(--spacing__lg);
 }
 
 a:link,
 a:visited {
-    color: var(--fl-theme-color-link);
+    color: var(--color__link);
     text-decoration: underline;
-    transition: color var(--token-transition-fast);
+    transition: color var(--transition__fast);
 }
 
 a:visited {
-    color: var(--fl-theme-color-link);
+    color: var(--color__link);
 }
 
 a:hover,
 a:active,
 a:focus {
-    color: var(--fl-theme-color-link-hover);
+    color: var(--color__link-hover);
     text-decoration: none;
 }
 
 img,
 svg {
-    margin: 0 0 var(--token-spacing-lg);
+    margin: 0 0 var(--spacing__lg);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -108,8 +108,8 @@ svg {
 }
 
 hr {
-    border-block-start: 1px solid var(--token-color-soft-purple);
-    margin: var(--token-spacing-lg) 0;
+    border-block-start: 1px solid var(--color__soft-purple);
+    margin: var(--spacing__lg) 0;
 }
 
 /* Remove section border, since it was just used to provide a clean
@@ -120,20 +120,20 @@ section {
 
 ul,
 ol {
-    margin: 0 0 var(--token-spacing-lg) var(--token-spacing-lg);
+    margin: 0 0 var(--spacing__lg) var(--spacing__lg);
 }
 
 li {
-    margin: 0 0 var(--token-spacing-lg);
+    margin: 0 0 var(--spacing__lg);
 }
 
 /* Override base button styles with theme variables and relax constraints */
 button,
 [role='button'] {
-    background: var(--token-color-light-purple);
+    background: var(--color__light-purple);
     block-size: auto;
-    border-radius: var(--token-border-radius-lg);
-    color: var(--token-color-white);
+    border-radius: var(--border-radius__lg);
+    color: var(--color__white);
     inline-size: auto;
 }
 
@@ -143,19 +143,19 @@ button:visited,
 [role='button']:active,
 [role='button']:focus,
 [role='button']:visited {
-    background: var(--token-color-light-purple);
-    color: var(--token-color-white);
+    background: var(--color__light-purple);
+    color: var(--color__white);
 }
 
 button:hover,
 [role='button']:hover {
-    background: var(--token-color-link-purple);
-    color: var(--token-color-white);
+    background: var(--color__link-purple);
+    color: var(--color__white);
 }
 
 /* Details/Summary accordion */
 details {
-    border-block-end: 1px solid var(--fl-subtle-border-color);
+    border-block-end: 1px solid var(--border__subtle);
 }
 
 summary {
@@ -164,7 +164,7 @@ summary {
     display: flex;
     justify-content: space-between;
     list-style: none;
-    padding-block: var(--token-spacing-lg);
+    padding-block: var(--spacing__lg);
 }
 
 summary::-webkit-details-marker {
@@ -182,12 +182,12 @@ summary::after {
     display: inline-block;
     flex-shrink: 0;
     inline-size: 1em;
-    margin-inline-start: var(--token-spacing-lg);
+    margin-inline-start: var(--spacing__lg);
     -webkit-mask: url('/media/img/firefox/flare/icons/desktop-16/arrows-and-chevrons/chevron-down-16.svg')
         no-repeat center / 0.75em 0.75em;
     mask: url('/media/img/firefox/flare/icons/desktop-16/arrows-and-chevrons/chevron-down-16.svg')
         no-repeat center / 0.75em 0.75em;
-    transition: transform var(--token-transition-fast);
+    transition: transform var(--transition__fast);
 }
 
 details[open] > summary::after {
@@ -197,12 +197,12 @@ details[open] > summary::after {
 /* Use theme color for table borders */
 th,
 td {
-    border-color: var(--token-color-black-4);
+    border-color: var(--color__black-4);
 }
 
 code {
-    background-color: var(--fl-theme-code-background);
-    color: var(--fl-theme-color-text);
+    background-color: var(--theme__code-background);
+    color: var(--color__text);
 }
 
 /* checkbox custom styles */
@@ -210,14 +210,14 @@ input[type='checkbox'] {
     -webkit-appearance: none; /* For older WebKit/Blink browsers */
     appearance: none;
     block-size: 24px;
-    border: 1px solid var(--checkbox-border-color);
-    border-radius: 4px;
+    border: 1px solid var(--checkbox__border-color);
+    border-radius: var(--border-radius__3xs);
     inline-size: 24px;
     margin-block-end: 0;
-    padding: 4px;
+    padding: var(--spacing__xs);
     transition:
-        background-color var(--token-transition-base),
-        border-color var(--token-transition-base);
+        background-color var(--transition__base),
+        border-color var(--transition__base);
 }
 
 /* checkbox checked styles */
@@ -228,14 +228,14 @@ input[type='checkbox']:checked {
 }
 
 input[type='checkbox']:not(:disabled):checked {
-    background-color: var(--checkbox-checked-bg-color);
+    background-color: var(--checkbox__checked-bg-color);
     background-image: url('/media/img/firefox/flare/icons/desktop-16/checkmarks/checkmark-white.svg');
-    border-color: var(--checkbox-checked-border-color);
+    border-color: var(--checkbox__checked-border-color);
 }
 
 /* checkbox disabled styles */
 input[type='checkbox']:disabled {
-    border-color: var(--checkbox-disabled-border-color);
+    border-color: var(--checkbox__disabled-border-color);
 }
 
 input[type='checkbox']:disabled:checked {
@@ -245,13 +245,13 @@ input[type='checkbox']:disabled:checked {
 /* checkbox hovering styles */
 @media (hover: hover) {
     input[type='checkbox']:not(:disabled):hover {
-        background-color: var(--checkbox-hover-bg-color);
-        border-color: var(--checkbox-hover-border-color);
+        background-color: var(--checkbox__hover-bg-color);
+        border-color: var(--checkbox__hover-border-color);
         cursor: pointer;
     }
 
     input[type='checkbox']:not(:disabled):hover:checked {
-        background-color: var(--checkbox-checked-hover-bg-color);
+        background-color: var(--checkbox__checked-hover-bg-color);
         background-image: url('/media/img/firefox/flare/icons/desktop-16/checkmarks/checkmark-white.svg');
         cursor: pointer;
     }

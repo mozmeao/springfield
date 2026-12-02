@@ -7,8 +7,7 @@ Pure CSS only (no preprocessors). Import into [`flare.css`](/springfield/media/c
 **Conventions**:
 
 - Prefix classes with `fl-{component-name}-`
-- Reference design tokens from [`flare-theme.css`](/springfield/media/css/cms/flare-theme.css)
-- Use `calc(var(--token) * 1px)` for unitless values
+- Use the Figma design tokens (names with `__`, see [Naming Conventions](../css/css_conventions.html#tokens-vs-variables)) instead of literal colors, sizes and shadows
 
 **Example** (`flare-banner.css`):
 
@@ -16,8 +15,8 @@ Pure CSS only (no preprocessors). Import into [`flare.css`](/springfield/media/c
 .fl-banner {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--token-scale-16) * 1px);
-  background: var(--fl-theme-surface-page);
+  gap: var(--spacing__lg);
+  background: var(--theme__background);
 }
 
 @media (min-width: 768px) {

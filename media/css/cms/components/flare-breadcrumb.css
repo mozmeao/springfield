@@ -5,7 +5,7 @@
 */
 
 .fl-breadcrumb {
-    padding-block: var(--token-spacing-lg);
+    padding-block: var(--spacing__lg);
 }
 
 .fl-breadcrumb.is-hidden {
@@ -14,7 +14,7 @@
 
 .fl-breadcrumb-list {
     display: flex;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -25,10 +25,10 @@
 }
 
 .fl-breadcrumb-item a {
-    color: var(--fl-theme-color-link);
+    color: var(--color__link);
 }
 
 .fl-breadcrumb-item + .fl-breadcrumb-item::before {
     content: '\2192';
-    margin-inline-end: var(--token-spacing-xs);
+    margin-inline-end: var(--spacing__xs);
 }

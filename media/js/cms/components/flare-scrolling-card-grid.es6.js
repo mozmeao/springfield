@@ -21,7 +21,7 @@ function initScrollingCardGrid(swiperWrapperEl) {
         slidesPerView: 'auto',
         loop: true,
         speed: 8000,
-        spaceBetween: 16, // --token-spacing-lg
+        spaceBetween: 16, // --spacing__lg
         autoplay: {
             delay: 0,
             disableOnInteraction: false,

@@ -6,26 +6,26 @@
 
 .fl-resources {
     display: grid;
-    gap: var(--token-spacing-3xl);
+    gap: var(--spacing__3xl);
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     inline-size: 100%;
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
+    max-inline-size: var(--width__desktop-wide-banner);
 }
 
 .fl-resources-list {
     list-style: none;
-    margin-block: var(--token-spacing-md) var(--token-spacing-3xl);
+    margin-block: var(--spacing__md) var(--spacing__3xl);
     margin-inline: 0;
     padding: 0;
 }
 
 .fl-resources-list-item {
-    margin-block-end: var(--token-spacing-sm);
+    margin-block-end: var(--spacing__sm);
 }
 
 .fl-resources-link {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     text-decoration: none;
 }
 
@@ -36,12 +36,12 @@
 
 /* The column title is the first heading; subheadings follow inside the column */
 .fl-resources-column > .fl-heading:first-child {
-    border-block-end: 1px solid var(--fl-subtle-border-color);
-    font-size: var(--fl-theme-font-size-heading-xs);
+    border-block-end: 1px solid var(--border__subtle);
+    font-size: var(--font-size__heading-xs);
 }
 
 .fl-resources-column > .fl-heading:not(:first-child) {
     font-size: var(
-        --token-font-size-lg
+        --font-size__lg
     ); /* system deviation to force 18px size at all sizes */
 }

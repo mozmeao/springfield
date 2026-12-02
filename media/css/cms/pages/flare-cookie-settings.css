@@ -20,34 +20,34 @@
     }
 
     .fl-page-cookie-settings .cookie-category {
-        margin-block: var(--token-layout-3xs) var(--token-layout-xs);
+        margin-block: var(--layout__3xs) var(--layout__xs);
     }
 
     .fl-page-cookie-settings .cookie-summary-title {
-        font-family: var(--token-font-family-mozilla-text);
-        font-size: var(--fl-theme-font-size-body-sm);
-        font-weight: var(--token-font-weight-semibold);
+        font-family: var(--font-family__mozilla-text);
+        font-size: var(--font-size__body-sm);
+        font-weight: var(--font-weight__semibold);
         margin: 0;
     }
 
     .fl-page-cookie-settings .cookie-control {
-        margin-block: var(--token-spacing-sm);
+        margin-block: var(--spacing__sm);
         position: relative;
     }
 
     .fl-page-cookie-settings .cookie-control-label {
         display: inline-block;
-        margin-block-start: var(--token-spacing-lg);
-        margin-inline-end: var(--token-spacing-lg);
+        margin-block-start: var(--spacing__lg);
+        margin-inline-end: var(--spacing__lg);
     }
 
     .fl-page-cookie-settings .cookie-settings-section {
         clear: both;
-        margin-block-end: var(--token-layout-xs);
+        margin-block-end: var(--layout__xs);
     }
 
     .fl-page-cookie-settings .cookie-consent-form-submit .fl-button {
-        margin-block-end: var(--token-spacing-lg);
+        margin-block-end: var(--spacing__lg);
     }
 
     .fl-page-cookie-settings .cookie-consent-form-submit-success {
@@ -57,7 +57,7 @@
     @media (--viewport-md-up) {
         .fl-page-cookie-settings .cookie-category-title {
             display: inline-block;
-            margin-inline-end: var(--token-spacing-lg);
+            margin-inline-end: var(--spacing__lg);
         }
 
         .fl-page-cookie-settings .cookie-control {
@@ -66,7 +66,7 @@
 
         .fl-page-cookie-settings .cookie-control-label {
             display: inline;
-            margin-inline: var(--token-spacing-lg) 0;
+            margin-inline: var(--spacing__lg) 0;
         }
 
         .fl-page-cookie-settings .cookie-consent-form-submit {

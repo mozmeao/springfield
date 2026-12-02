@@ -14,13 +14,13 @@
     /* Where the column labels start: header cell padding, plus the logo area
        and the gap below it. */
     --browser-comparison-table-label-offset: calc(
-        var(--token-spacing-lg) + var(--browser-comparison-table-logo-size) +
-            var(--token-spacing-sm)
+        var(--spacing__lg) + var(--browser-comparison-table-logo-size) +
+            var(--spacing__sm)
     );
     inline-size: 100%;
-    margin-block-end: var(--token-layout-xs);
+    margin-block-end: var(--layout__xs);
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
     overflow-x: auto;
     padding-block-start: var(
         --browser-comparison-table-highlighted-logo-offset
@@ -39,47 +39,47 @@
    :first-child rules below. */
 .fl-browser-comparison-table thead th,
 .fl-browser-comparison-table thead td {
-    font-weight: var(--fl-theme-font-weight-headline);
+    font-weight: var(--font-weight__headline);
     min-inline-size: 200px;
     text-transform: uppercase;
 }
 
 .fl-browser-comparison-table thead th:not(:first-child) {
     inline-size: 25%;
-    padding: var(--token-spacing-lg);
+    padding: var(--spacing__lg);
 }
 
 .fl-browser-comparison-table th,
 .fl-browser-comparison-table td {
     border: none;
-    color: var(--browser-comparison-table-text-color);
+    color: var(--browser-comparison-table__text-color);
     text-align: start;
     vertical-align: middle;
 }
 
 .fl-browser-comparison-table th:first-child,
 .fl-browser-comparison-table td:first-child {
-    color: var(--fl-theme-color-text);
-    font-family: var(--fl-theme-font-family-headline);
-    font-weight: var(--fl-theme-font-weight-headline);
+    color: var(--color__text);
+    font-family: var(--font-family__headline);
+    font-weight: var(--font-weight__headline);
 }
 
 .fl-browser-comparison-table td:not(:first-child) {
-    padding: var(--token-spacing-lg);
+    padding: var(--spacing__lg);
 }
 
 .fl-browser-comparison-table th.highlighted,
 .fl-browser-comparison-table td.highlighted {
-    background-color: var(--browser-comparison-table-highlighted-bg);
-    color: var(--browser-comparison-table-highlighted-text-color);
+    background-color: var(--browser-comparison-table__highlighted-bg);
+    color: var(--browser-comparison-table__highlighted-text-color);
 }
 
 /* The highlighted column's logo is lifted out of the flow, so pad in the space it
    would have occupied to keep this label level with the other columns' labels. */
 .fl-browser-comparison-table thead th.highlighted,
 .fl-browser-comparison-table thead td.highlighted {
-    border-start-end-radius: var(--token-spacing-lg);
-    border-start-start-radius: var(--token-spacing-lg);
+    border-start-end-radius: var(--spacing__lg);
+    border-start-start-radius: var(--spacing__lg);
     padding-block-start: var(--browser-comparison-table-label-offset);
 }
 
@@ -88,30 +88,30 @@
 }
 
 .fl-browser-comparison-table tbody tr {
-    border-block-start: 1px solid var(--browser-comparison-table-border-color);
+    border-block-start: 1px solid var(--browser-comparison-table__border-color);
 }
 
 .fl-browser-comparison-table tbody tr:last-child th.highlighted {
-    border-end-end-radius: var(--token-spacing-lg);
-    border-end-start-radius: var(--token-spacing-lg);
-    padding-block-end: var(--token-spacing-xl);
+    border-end-end-radius: var(--spacing__lg);
+    border-end-start-radius: var(--spacing__lg);
+    padding-block-end: var(--spacing__xl);
 }
 
 .fl-browser-comparison-table tbody tr:last-child td.highlighted {
-    border-end-end-radius: var(--token-spacing-lg);
-    border-end-start-radius: var(--token-spacing-lg);
+    border-end-end-radius: var(--spacing__lg);
+    border-end-start-radius: var(--spacing__lg);
 }
 
 /* Cell contents. The comparison result and image header components bring their
    own base styles; these lay them out for this table's columns. */
 
 .fl-browser-comparison-table .fl-comparison-image-header-text {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
 }
 
 .fl-browser-comparison-table .fl-comparison-image-header-text,
 .fl-browser-comparison-table .fl-comparison-result-label {
-    font-size: var(--token-font-size-xs);
+    font-size: var(--font-size__xs);
 }
 
 .fl-browser-comparison-table th .fl-comparison-image-header,
@@ -153,7 +153,7 @@
 /* Highlighted column */
 
 .fl-browser-comparison-table .highlighted .fl-comparison-image-header-text {
-    color: var(--browser-comparison-table-highlighted-text-color);
+    color: var(--browser-comparison-table__highlighted-text-color);
 }
 
 /* Only the larger logo is lifted out of the flow, so the label stays in the
@@ -179,15 +179,15 @@
 }
 
 .fl-browser-comparison-table-fine-print {
-    color: var(--browser-comparison-table-text-color);
-    font-size: var(--fl-theme-font-size-body-2xs);
-    margin-block-start: var(--token-spacing-md);
+    color: var(--browser-comparison-table__text-color);
+    font-size: var(--font-size__body-2xs);
+    margin-block-start: var(--spacing__md);
     text-align: center;
 }
 
 @media (--viewport-below-md) {
     .fl-browser-comparison-table-wrapper {
-        margin-block-end: var(--token-layout-md);
+        margin-block-end: var(--layout__md);
     }
 
     .fl-browser-comparison-table .fl-comparison-image-header-text,
@@ -211,7 +211,7 @@
         inline-size: 64px;
         min-inline-size: 0;
         overflow-wrap: break-word;
-        padding-inline: var(--token-spacing-xs);
+        padding-inline: var(--spacing__xs);
     }
 
     /* Stacked mobile behavior */
@@ -273,7 +273,7 @@
         tr:last-child
         .highlighted {
         border-radius: 0;
-        padding: var(--token-spacing-lg);
+        padding: var(--spacing__lg);
     }
 
     /* Keep the label lined up with the other columns' labels, which the

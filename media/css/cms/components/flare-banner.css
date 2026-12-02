@@ -5,12 +5,12 @@
 */
 
 .fl-banner {
-    --fl-theme-color-text: var(--fl-theme-color-banner-text);
-    --fl-banner-padding: var(--token-layout-3xs);
-    --fl-banner-border-radius: var(--token-border-radius-md);
+    --color__text: var(--color__banner-text);
+    --fl-banner-padding: var(--layout__3xs);
+    --fl-banner-border-radius: var(--border-radius__md);
     align-items: center;
     border-radius: var(--fl-banner-border-radius);
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     contain: paint;
     display: flex;
     justify-content: center;
@@ -23,11 +23,11 @@
 .fl-banner-container {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-3xl);
+    gap: var(--spacing__3xl);
     inline-size: 100%;
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-layout);
-    padding: var(--token-spacing-xl);
+    max-inline-size: var(--width__desktop-layout);
+    padding: var(--spacing__xl);
 }
 
 .fl-banner .fl-heading-group {
@@ -40,34 +40,34 @@
     display: block;
     inline-size: 100%;
     line-height: 0.9;
-    margin-block-end: var(--token-spacing-xl);
+    margin-block-end: var(--spacing__xl);
     text-wrap: balance;
 }
 
 .fl-banner .fl-subheading {
-    font-size: var(--fl-theme-font-size-body-sm);
+    font-size: var(--font-size__body-sm);
     line-height: 1.4;
-    margin-block-end: var(--token-spacing-xl);
+    margin-block-end: var(--spacing__xl);
     text-wrap: balance;
 }
 
 .fl-banner.fl-banner-outlined {
-    --fl-theme-color-banner-text: var(--fl-theme-color-text);
-    --fl-banner-border-radius: var(--token-border-radius-sm);
-    border: 1px solid var(--token-color-grey-3);
+    --color__banner-text: var(--color__text);
+    --fl-banner-border-radius: var(--border-radius__sm);
+    border: 1px solid var(--color__grey-3);
 }
 
 .fl-banner.fl-banner-default {
-    --fl-theme-color-banner-text: var(--fl-theme-color-text);
+    --color__banner-text: var(--color__text);
     border-radius: 0;
 }
 
 .fl-banner.fl-banner-bottom-cta {
-    --fl-theme-color-text: var(--token-color-white);
-    background-image: var(--token-gradient-purple);
+    --color__text: var(--color__white);
+    background-image: var(--gradient__purple);
 
-    --fl-banner-border-radius: var(--token-border-radius-xl);
-    --fl-banner-padding: var(--token-layout-lg);
+    --fl-banner-border-radius: var(--border-radius__xl);
+    --fl-banner-padding: var(--layout__lg);
 }
 
 .fl-banner.fl-banner-bottom-cta .fl-banner-content-inner {
@@ -75,8 +75,8 @@
 }
 
 .fl-banner.fl-banner-purple-radial-gradient {
-    --fl-theme-color-link: var(--token-color-white);
-    --fl-theme-color-link-hover: var(--token-color-white);
+    --color__link: var(--color__white);
+    --color__link-hover: var(--color__white);
 }
 
 .fl-banner.fl-banner-purple-radial-gradient:not(.fl-banner-kit),
@@ -86,19 +86,19 @@
 }
 
 .fl-banner.fl-banner-purple-radial-gradient:not(.fl-banner-kit) {
-    background-image: var(--token-gradient-purple);
+    background-image: var(--gradient__purple);
     background-position: center;
 }
 
 .fl-banner.fl-banner-dark-purple-gradient:not(.fl-banner-kit) {
-    background-color: var(--token-color-dark-purple);
-    background-image: var(--token-noise-gradient);
+    background-color: var(--color__dark-purple);
+    background-image: var(--noise-gradient);
     background-position: center bottom;
 }
 
 .fl-banner.fl-banner-dark-purple-gradient.fl-banner-kit {
-    background-color: var(--token-color-dark-purple);
-    background-image: var(--token-noise-gradient);
+    background-color: var(--color__dark-purple);
+    background-image: var(--noise-gradient);
 }
 
 /* When a banner is the last item on the page, affix it to the bottom */
@@ -106,23 +106,23 @@
 .fl-split-page-lower .fl-banner-container.is-last-visible,
 .fl-main > .fl-banner-container.is-last-visible {
     max-inline-size: none;
-    padding: var(--fl-section-v-padding) var(--token-spacing-lg) 0;
+    padding: var(--section__v-padding) var(--spacing__lg) 0;
 }
 
 /* This one isn't used on kit banners, and will need some adjustments if those need to be combined. */
 .fl-banner.fl-banner-dark-purple-gradient-inverted {
-    --fl-theme-color-link: var(--token-color-white);
-    background-image: var(--token-gradient-radial-purple);
+    --color__link: var(--color__white);
+    background-image: var(--gradient__radial-purple);
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
 }
 
 .fl-banner .fl-superheading {
-    color: var(--fl-theme-color-link);
-    font-size: var(--fl-theme-label-caps-sm);
+    color: var(--color__link);
+    font-size: var(--label__caps-sm);
     line-height: 1.2;
-    margin-block-end: var(--token-spacing-md);
+    margin-block-end: var(--spacing__md);
 
     @container style(--lang-supports-uppercase: true) {
         letter-spacing: 0.0175rem;
@@ -136,7 +136,7 @@
     background-repeat: no-repeat;
     background-size: cover;
     block-size: auto;
-    border-radius: var(--token-spacing-lg);
+    border-radius: var(--spacing__lg);
     display: flex;
     justify-content: center;
     overflow: hidden;
@@ -153,7 +153,7 @@
 
 .fl-banner-media img {
     block-size: auto;
-    border-radius: var(--token-spacing-sm);
+    border-radius: var(--spacing__sm);
     grid-area: 1 / 1;
     inline-size: 100%;
     object-fit: cover;
@@ -165,7 +165,7 @@
         no-repeat center;
     background-size: contain;
     block-size: 338px;
-    padding: 0 var(--token-spacing-xl);
+    padding: 0 var(--spacing__xl);
 }
 
 .fl-banner-qr {
@@ -191,8 +191,8 @@
     block-size: 300px;
     box-shadow: none;
     display: flex;
-    font-family: var(--fl-theme-font-family-body);
-    font-size: var(--fl-theme-font-size-body-sm);
+    font-family: var(--font-family__body);
+    font-size: var(--font-size__body-sm);
     inline-size: 200px;
     justify-content: flex-start;
     padding: 10px 18px 0;
@@ -204,7 +204,7 @@
     inline-size: 100%;
     justify-content: center;
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
+    max-inline-size: var(--width__desktop-wide-banner);
     min-inline-size: 0;
     text-align: center;
 }
@@ -232,25 +232,25 @@
     flex-direction: column;
     inline-size: 100%;
     justify-content: center;
-    margin-block: var(--token-spacing-xl) var(--token-spacing-lg);
+    margin-block: var(--spacing__xl) var(--spacing__lg);
     min-inline-size: 0;
 }
 
 .fl-banner-layout {
     align-items: center;
     display: grid;
-    gap: var(--token-layout-xs);
+    gap: var(--layout__xs);
     grid-template-columns: 1fr;
     inline-size: 100%;
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
+    max-inline-size: var(--width__desktop-wide-banner);
     position: relative;
     z-index: 2;
 }
 
 .fl-banner-slim .fl-banner {
-    --fl-banner-border-radius: var(--token-border-radius-xl-half);
-    padding: var(--token-layout-2xs) var(--token-layout-3xs);
+    --fl-banner-border-radius: var(--border-radius__xl-half);
+    padding: var(--layout__2xs) var(--layout__3xs);
 }
 
 /* These two together make a while border around the last banner on the page. Used on /channel/desktop */
@@ -258,7 +258,7 @@
 .fl-main:has(.fl-split-page-lower > .fl-banner-container:last-child),
 .fl-main:has(.fl-split-page-lower .fl-banner-container.is-last-visible),
 .fl-main:has(> .fl-banner-container.is-last-visible) {
-    padding-block-end: var(--token-spacing-lg);
+    padding-block-end: var(--spacing__lg);
 }
 
 @media (--viewport-xs) {
@@ -269,8 +269,8 @@
 
 @media (--viewport-sm-up) {
     .fl-banner {
-        --fl-banner-padding: var(--token-layout-2xs);
-        --fl-banner-border-radius: var(--token-border-radius-lg);
+        --fl-banner-padding: var(--layout__2xs);
+        --fl-banner-border-radius: var(--border-radius__lg);
         align-items: initial;
         justify-content: initial;
         text-align: initial;
@@ -279,20 +279,20 @@
     .fl-banner.fl-banner-purple-radial-gradient,
     .fl-banner.fl-banner-dark-purple-gradient,
     .fl-banner.fl-banner-dark-purple-gradient-inverted {
-        --fl-banner-padding: var(--token-layout-md);
+        --fl-banner-padding: var(--layout__md);
     }
 
     .fl-banner-container {
-        padding: var(--token-spacing-3xl);
+        padding: var(--spacing__3xl);
     }
 
     .fl-banner-slim .fl-banner {
-        --fl-banner-padding: var(--token-layout-3xs);
+        --fl-banner-padding: var(--layout__3xs);
     }
 
     .fl-banner-media img,
     .fl-banner-media video {
-        border-radius: var(--token-spacing-lg);
+        border-radius: var(--spacing__lg);
     }
 
     .fl-banner-media.has-qr-code img {
@@ -312,16 +312,16 @@
 
 @media (--viewport-md-up) {
     .fl-banner {
-        --fl-banner-padding: var(--token-layout-xs);
-        --fl-banner-border-radius: var(--token-border-radius-xl);
+        --fl-banner-padding: var(--layout__xs);
+        --fl-banner-border-radius: var(--border-radius__xl);
     }
 
     .fl-banner-container {
-        gap: var(--token-layout-sm);
+        gap: var(--layout__sm);
     }
 
     .fl-banner-layout:has(.fl-banner-media) {
-        gap: var(--token-layout-md);
+        gap: var(--layout__md);
         grid-template-columns: 1fr 1fr;
     }
 
@@ -366,7 +366,7 @@
     .fl-split-page-lower > .fl-banner-container.is-last-visible > .fl-banner,
     .fl-main > .fl-banner-container.is-last-visible > .fl-banner {
         --fl-banner-border-radius: calc(
-            var(--token-border-radius-xl) - var(--token-spacing-lg)
+            var(--border-radius__xl) - var(--spacing__lg)
         );
     }
 }
@@ -428,7 +428,7 @@
 
 @media (--viewport-md-up) {
     .fl-banner-phone-qr .fl-banner-layout {
-        gap: var(--token-layout-md);
+        gap: var(--layout__md);
         grid-template-columns: 1fr 1fr;
     }
 
@@ -450,8 +450,8 @@
     }
 
     .fl-split-page-lower > .fl-banner-phone-qr:last-child {
-        inline-size: calc(100% + var(--token-spacing-xl) * 2);
-        margin-block-end: calc(var(--token-spacing-3xl) * -1);
-        margin-inline: calc(var(--token-spacing-xl) * -1);
+        inline-size: calc(100% + var(--spacing__xl) * 2);
+        margin-block-end: calc(var(--spacing__3xl) * -1);
+        margin-inline: calc(var(--spacing__xl) * -1);
     }
 }

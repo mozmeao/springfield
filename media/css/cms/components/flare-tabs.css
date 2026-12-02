@@ -5,40 +5,40 @@
  */
 
 .fl-tabs {
-    --tabs-inline-padding: var(--token-layout-xs);
-    background: var(--token-color-purple);
-    border: 1px solid var(--token-color-link-purple);
-    border-radius: var(--token-border-radius-md);
+    --tabs-inline-padding: var(--layout__xs);
+    background: var(--color__purple);
+    border: 1px solid var(--color__link-purple);
+    border-radius: var(--border-radius__md);
     overflow-x: clip;
-    padding: var(--token-layout-2xs) var(--tabs-inline-padding) 0;
+    padding: var(--layout__2xs) var(--tabs-inline-padding) 0;
 
     .fl-tabs-nav[role='tablist'] {
-        background: var(--theme-tabs-nav-background);
-        border: 1px solid var(--token-color-light-purple);
-        border-radius: var(--token-border-radius-lg);
+        background: var(--tabs__nav-background);
+        border: 1px solid var(--color__light-purple);
+        border-radius: var(--border-radius__lg);
         display: flex;
-        font-family: var(--token-font-family-mozilla-headline);
-        gap: var(--token-spacing-xs);
+        font-family: var(--font-family__mozilla-headline);
+        gap: var(--spacing__xs);
         inline-size: fit-content;
         justify-content: center;
         margin: 0 auto;
-        padding: var(--token-spacing-xs);
+        padding: var(--spacing__xs);
     }
 
     .fl-tabs-panels {
-        padding: var(--token-layout-xs) 0 0;
+        padding: var(--layout__xs) 0 0;
     }
 
     button[role='tab'] {
         align-items: center;
-        background: var(--theme-tabs-nav-background);
+        background: var(--tabs__nav-background);
         border: none;
-        border-radius: var(--token-border-radius-md);
+        border-radius: var(--border-radius__md);
         display: inline-flex;
-        font-weight: var(--token-font-weight-bold);
-        gap: var(--token-spacing-sm);
+        font-weight: var(--font-weight__bold);
+        gap: var(--spacing__sm);
         justify-content: center;
-        padding: var(--token-spacing-md);
+        padding: var(--spacing__md);
     }
 
     [role='tab'],
@@ -48,8 +48,8 @@
     }
 
     [role='tab'][aria-selected='true'] {
-        background: var(--theme-tabs-tab-selected-background);
-        color: var(--theme-tabs-tab-selected-color);
+        background: var(--tabs__tab-selected-background);
+        color: var(--tabs__tab-selected-color);
     }
 
     /* The icon is optional, so it must not shrink the label when present. */
@@ -60,7 +60,7 @@
     [role='tab']:hover,
     [role='tab']:focus,
     [role='tab']:active {
-        color: var(--theme-tabs-tab-color-hover);
+        color: var(--tabs__tab-color-hover);
     }
 
     [role='tabpanel'].is-hidden {
@@ -85,7 +85,7 @@
 }
 
 .fl-tab .fl-tab-heading {
-    font-size: var(--fl-theme-font-size-heading-sm);
+    font-size: var(--font-size__heading-sm);
 }
 
 .fl-tab-panel-media {
@@ -98,7 +98,7 @@
     block-size: 120px;
     display: block;
     inline-size: auto;
-    margin: 0 auto var(--token-spacing-xl);
+    margin: 0 auto var(--spacing__xl);
     max-inline-size: 100%;
 }
 
@@ -106,6 +106,6 @@
     block-size: auto;
     display: block;
     inline-size: auto;
-    margin: 0 auto var(--token-spacing-xl);
+    margin: 0 auto var(--spacing__xl);
     max-block-size: 120px;
 }

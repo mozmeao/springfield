@@ -11,24 +11,24 @@
     }
 
     .fl-main.fl-page-developer .fl-section:last-child {
-        border-end-end-radius: var(--fl-theme-main-border-radius);
-        border-end-start-radius: var(--fl-theme-main-border-radius);
-        padding-block-end: var(--fl-theme-main-border-radius);
+        border-end-end-radius: var(--border-radius__main);
+        border-end-start-radius: var(--border-radius__main);
+        padding-block-end: var(--border-radius__main);
     }
 
     .fl-page-developer .fl-intro .fl-buttons {
-        margin-block-end: var(--token-spacing-lg);
+        margin-block-end: var(--spacing__lg);
     }
 
     .fl-page-developer .fl-developer-feedback-note {
-        font-size: var(--fl-theme-font-size-body-2xs);
+        font-size: var(--font-size__body-2xs);
     }
 
     .fl-page-developer .fl-engage-grid {
         display: grid;
-        gap: var(--token-spacing-lg);
+        gap: var(--spacing__lg);
         grid-template-columns: 1fr;
-        padding: 0 var(--token-layout-2xs);
+        padding: 0 var(--layout__2xs);
     }
 
     .fl-page-developer .fl-intro .fl-subheading {
@@ -44,7 +44,7 @@
     }
 
     .fl-page-developer .fl-card .fl-card-media-pictogram {
-        margin: 0 auto var(--token-spacing-lg) 0;
+        margin: 0 auto var(--spacing__lg) 0;
     }
 
     .fl-page-developer .fl-card .fl-card-content {

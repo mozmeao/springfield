@@ -37,7 +37,7 @@
 
     .fl-referral-hub-page .fl-showcase-media:has(.fl-media-tabs) {
         inline-size: 100%;
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     .fl-referral-hub-page .fl-media-tabs {
@@ -45,7 +45,7 @@
     }
 
     .fl-referral-hub-page .fl-tabs {
-        --tabs-inline-padding: var(--token-spacing-lg);
+        --tabs-inline-padding: var(--spacing__lg);
     }
 
     .fl-referral-hub-page .fl-tabs .fl-tab-heading {
@@ -54,7 +54,7 @@
 
     .fl-referral-hub-page .fl-referral-controls,
     .fl-referral-hub-page .fl-impact-dash-summary {
-        max-inline-size: var(--token-width-desktop-content);
+        max-inline-size: var(--width__desktop-content);
     }
 
     .fl-referral-hub-page .fl-impact-dash-summary {
@@ -62,15 +62,15 @@
     }
 
     .fl-referral-hub-page .fl-tab-note-wrapper {
-        border-block-start: 1px solid var(--token-color-medium-purple);
-        color: var(--token-color-soft-purple-5);
+        border-block-start: 1px solid var(--color__medium-purple);
+        color: var(--color__soft-purple-5);
         display: block;
         margin: auto;
-        padding: var(--token-spacing-xl) var(--token-layout-xs);
+        padding: var(--spacing__xl) var(--layout__xs);
     }
 
     .fl-referral-hub-page .fl-tab-note p {
-        font-size: var(--token-font-size-xs);
+        font-size: var(--font-size__xs);
         margin: 0 auto;
         max-inline-size: 342px;
     }
@@ -80,11 +80,11 @@
     }
 
     .fl-referral-hub-page .fl-tab-note a:hover {
-        color: var(--fl-theme-color-link);
+        color: var(--color__link);
     }
 
     .fl-referral-hub-page .fl-split-page-upper .fl-showcase {
-        padding-block-end: var(--token-layout-md);
+        padding-block-end: var(--layout__md);
         position: relative;
     }
 
@@ -100,11 +100,10 @@
     .fl-referral-hub-page .fl-split-page-upper .fl-showcase-cta a.fl-button {
         background: rgba(58, 15, 110, 0.5);
         border-color: transparent;
-        border-radius: var(--token-border-radius-lg)
-            var(--token-border-radius-lg) 0 0;
-        font-size: var(--token-font-size-xs);
-        gap: var(--token-spacing-xs);
-        padding: var(--token-spacing-md) var(--token-spacing-2xl);
+        border-radius: var(--border-radius__lg) var(--border-radius__lg) 0 0;
+        font-size: var(--font-size__xs);
+        gap: var(--spacing__xs);
+        padding: var(--spacing__md) var(--spacing__2xl);
     }
 
     .fl-referral-hub-page .fl-showcase-cta .fl-icon {
@@ -139,11 +138,11 @@
     /* Extra band  */
 
     .fl-referral-hub-page .fl-split-page-extra {
-        border-end-end-radius: var(--fl-theme-main-border-radius);
-        border-end-start-radius: var(--fl-theme-main-border-radius);
-        color: var(--fl-theme-color-text);
+        border-end-end-radius: var(--border-radius__main);
+        border-end-start-radius: var(--border-radius__main);
+        color: var(--color__text);
         margin: 0 auto;
-        padding-block: var(--fl-section-v-padding);
+        padding-block: var(--section__v-padding);
         position: relative;
     }
 
@@ -154,21 +153,21 @@
 
     .fl-referral-hub-page .fl-split-page-extra .fl-showcase {
         margin-inline: auto;
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     .fl-referral-hub-page .fl-split-page-extra .fl-showcase .fl-video,
     .fl-referral-hub-page .fl-split-page-extra .fl-showcase .fl-video img {
-        border-radius: var(--token-border-radius-sm);
+        border-radius: var(--border-radius__sm);
     }
 
     @media (--viewport-md-up) {
         .fl-referral-hub-page {
-            --section-border-radius: var(--token-border-radius-xl);
+            --section-border-radius: var(--border-radius__xl);
         }
 
         .fl-referral-hub-page .fl-tabs {
-            padding: var(--token-layout-2xs) 0 0;
+            padding: var(--layout__2xs) 0 0;
         }
 
         /* Stack every panel in the same grid cell so the panels container is

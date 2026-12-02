@@ -17,14 +17,14 @@
 */
 
 html {
-    scroll-padding-block-start: var(--fl-navigation-menu-height);
+    scroll-padding-block-start: var(--navigation__menu-height);
 }
 
 .fl-header {
-    background-color: var(--fl-theme-background);
-    color: var(--fl-theme-color-text);
-    font-family: var(--fl-theme-font-family-body);
-    padding: 0 var(--token-spacing-md);
+    background-color: var(--theme__background);
+    color: var(--color__text);
+    font-family: var(--font-family__body);
+    padding: 0 var(--spacing__md);
 }
 
 .fl-header.fl-header-no-menu {
@@ -62,7 +62,7 @@ html {
 
 .fl-header-buttons {
     display: flex;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
     justify-content: center;
 }
 
@@ -114,12 +114,12 @@ html {
    ================================================ */
 
 .fl-show-mobile-menu {
-    background: var(--fl-menu-hamburger-bg);
-    border-radius: var(--token-spacing-sm);
-    color: var(--fl-theme-color-text);
-    font-weight: var(--token-font-weight-semibold);
+    background: var(--menu__hamburger-bg);
+    border-radius: var(--spacing__sm);
+    color: var(--color__text);
+    font-weight: var(--font-weight__semibold);
     margin: 0;
-    padding: var(--token-spacing-sm) 10px;
+    padding: var(--spacing__sm) 10px;
     text-decoration: underline;
 }
 
@@ -131,7 +131,7 @@ html {
 }
 
 .fl-show-mobile-menu.is-open {
-    padding: var(--token-spacing-xs);
+    padding: var(--spacing__xs);
 }
 
 .fallback-text {
@@ -143,18 +143,18 @@ html {
    ================================================ */
 
 .fl-nav {
-    background: var(--fl-theme-background);
+    background: var(--theme__background);
     display: none;
 }
 
 .fl-nav a[href^='http']::after {
-    background-color: var(--fl-theme-color-text);
+    background-color: var(--color__text);
     background-repeat: no-repeat;
     background-size: contain;
-    block-size: var(--token-spacing-lg);
+    block-size: var(--spacing__lg);
     content: '';
     display: inline-block;
-    inline-size: var(--token-spacing-lg);
+    inline-size: var(--spacing__lg);
     mask-image: url('/media/img/firefox/flare/nav/append-up-right-24.svg');
     vertical-align: baseline;
 }
@@ -174,7 +174,7 @@ html {
 .fl-nav-menu {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-2xl);
+    gap: var(--spacing__2xl);
     justify-items: start;
     line-height: 1.2;
     list-style: none;
@@ -184,16 +184,16 @@ html {
 
 .fl-nav-link {
     align-items: center;
-    color: var(--fl-theme-navigation-link);
+    color: inherit;
     display: flex;
-    font-size: var(--fl-theme-font-size-body-sm);
-    gap: var(--token-spacing-sm);
+    font-size: var(--font-size__body-sm);
+    gap: var(--spacing__sm);
     text-decoration: none;
 }
 
 .fl-nav-link,
 .fl-nav-link:visited {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
 }
 
 .fl-header .fl-menu-top-level-link:hover {
@@ -202,7 +202,7 @@ html {
 
 .fl-menu-top-level-link[aria-current],
 .fl-menu-top-level-link[aria-current]:hover {
-    text-decoration-color: var(--token-color-light-purple-40);
+    text-decoration-color: var(--color__light-purple-40);
     text-decoration-line: underline;
     text-decoration-thickness: 2px;
 }
@@ -213,7 +213,7 @@ html {
 
 .fl-menu-heading {
     display: flex;
-    gap: var(--token-spacing-xs);
+    gap: var(--spacing__xs);
 }
 
 .fl-menu-title,
@@ -224,11 +224,11 @@ html {
 .fl-menu-title,
 .fl-menu-title .fl-menu-heading,
 .fl-menu-subtitle {
-    color: var(--fl-theme-color-text);
-    font-family: var(--fl-theme-font-family-body);
-    font-size: var(--fl-theme-font-size-heading-sm);
-    font-weight: var(--token-font-weight-semibold);
-    margin-block-end: var(--token-spacing-xl);
+    color: var(--color__text);
+    font-family: var(--font-family__body);
+    font-size: var(--font-size__heading-sm);
+    font-weight: var(--font-weight__semibold);
+    margin-block-end: var(--spacing__xl);
     text-decoration: none;
 }
 
@@ -244,24 +244,24 @@ html {
 }
 
 .fl-menu-subtitle {
-    font-family: var(--fl-theme-font-family-headline);
+    font-family: var(--font-family__headline);
 }
 
 .fl-nav-separator {
-    border-block-start: 1px solid var(--fl-menu-separator-color);
+    border-block-start: 1px solid var(--menu__separator-color);
     display: block;
-    inline-size: var(--token-spacing-lg);
-    margin-block: var(--token-spacing-xl);
+    inline-size: var(--spacing__lg);
+    margin-block: var(--spacing__xl);
 }
 
 .fl-menu-category {
-    border-block-start: 1px solid var(--fl-menu-separator-color);
-    padding-block-start: var(--token-spacing-2xl);
+    border-block-start: 1px solid var(--menu__separator-color);
+    padding-block-start: var(--spacing__2xl);
     position: relative;
 }
 
 .fl-menu-category .fl-icon-chevron-down {
-    margin-block-end: var(--token-spacing-xs);
+    margin-block-end: var(--spacing__xs);
     transform: scale(0.8);
     transform-origin: center;
     transition: transform 0.1s ease;
@@ -273,25 +273,25 @@ html {
 
 .fl-menu-category-link a {
     align-items: center;
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     display: flex;
-    font-weight: 600;
+    font-weight: var(--font-weight__semibold);
     inline-size: 100%;
     justify-content: space-between;
     line-height: 1.2;
     margin: 0;
-    padding: var(--token-spacing-sm);
+    padding: var(--spacing__sm);
     position: relative;
 }
 
 .fl-menu-category-link a:link,
 .fl-menu-category-link a:visited {
-    background: var(--fl-menu-category-link-bg-color);
+    background: var(--menu__category-link-bg-color);
 }
 
 .fl-menu-category-link a:hover,
 .fl-menu-category-link a:focus {
-    background: var(--fl-menu-category-link-hover-bg-color);
+    background: var(--menu__category-link-hover-bg-color);
 }
 
 .fl-menu-category-link svg {
@@ -299,12 +299,11 @@ html {
     inline-size: auto;
     inset-block-start: 0;
     inset-inline: auto 0;
-    margin: 0 0 0 var(--token-spacing-sm);
+    margin: 0 0 0 var(--spacing__sm);
     position: relative;
     transform: none;
     transition-duration: 0.3s;
     transition-property: right;
-    transition-timing-function: var(--token-transition-bezier);
 }
 
 .fl-menu-category-link:hover svg {
@@ -312,7 +311,7 @@ html {
 }
 
 .fl-menu-panel {
-    background-color: var(--fl-theme-background);
+    background-color: var(--theme__background);
     z-index: 3;
 }
 
@@ -326,11 +325,11 @@ html {
 }
 
 .fl-menu-panel-content {
-    max-inline-size: var(--token-width-desktop-layout);
+    max-inline-size: var(--width__desktop-layout);
 }
 
 .fl-menu-panel-content .fl-icon:not(.fl-nav-icon-up-right-arrow) {
-    color: var(--token-color-nav-icon-purple);
+    color: var(--color__nav-icon-purple);
 }
 
 .fl-menu-panel-content ul,
@@ -339,7 +338,7 @@ html {
 }
 
 .fl-menu-panel-content li a {
-    padding: var(--token-spacing-md) 0;
+    padding: var(--spacing__md) 0;
 }
 
 .fl-menu-panel-content li:first-child a {
@@ -371,10 +370,10 @@ html {
 .fl-menu-close-button {
     background: transparent;
     border-radius: 0;
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     display: block;
-    inset-block-start: 16px;
-    inset-inline-end: 16px;
+    inset-block-start: var(--spacing__lg);
+    inset-inline-end: var(--spacing__lg);
     opacity: 0;
     padding: 0;
     pointer-events: none;
@@ -392,25 +391,25 @@ html {
 
 @media (--viewport-below-md) {
     .fl-header {
-        padding: var(--token-spacing-md) var(--token-spacing-xl);
+        padding: var(--spacing__md) var(--spacing__xl);
     }
 
     .fl-nav-menu {
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-lg);
+        gap: var(--spacing__lg);
     }
 
     .fl-nav.is-open {
-        background: var(--fl-theme-background);
-        block-size: calc(100vh - var(--fl-navigation-menu-height));
+        background: var(--theme__background);
+        block-size: calc(100vh - var(--navigation__menu-height));
         display: block;
         inline-size: 100%;
         inset-block-start: 0;
         inset-inline-end: 0;
-        margin-block-start: var(--fl-navigation-menu-height);
+        margin-block-start: var(--navigation__menu-height);
         overflow: hidden auto;
-        padding: var(--token-spacing-xl) var(--token-spacing-lg) 100px;
+        padding: var(--spacing__xl) var(--spacing__lg) 100px;
         position: fixed;
         z-index: 1000;
     }
@@ -420,7 +419,7 @@ html {
     }
 
     .fl-menu-panel-content-column {
-        padding-block-start: var(--token-spacing-xl);
+        padding-block-start: var(--spacing__xl);
     }
 
     .fl-menu-panel-content-column:first-child {
@@ -448,7 +447,7 @@ html {
 
 @media (--viewport-md-up) {
     .fl-header {
-        --fl-navigation-menu-height: 67px;
+        --navigation__menu-height: 67px;
     }
 
     .fl-header.enable-sticky {
@@ -467,15 +466,14 @@ html {
     .fl-header.enable-sticky.is-scrolled {
         box-shadow:
             0 0 6px 1px rgba(29, 17, 51, 0.04),
-            0 0 var(--token-spacing-sm) 2px rgba(9, 32, 77, 0.12),
+            0 0 var(--spacing__sm) 2px rgba(9, 32, 77, 0.12),
             0 0 5px -3px rgba(29, 17, 51, 0.12);
     }
 
     .fl-header.enable-sticky.is-scrolled .fl-menu-panel {
         box-shadow:
             0 6px 6px 1px rgba(29, 17, 51, 0.04),
-            0 var(--token-spacing-sm) var(--token-spacing-sm) 2px
-                rgba(9, 32, 77, 0.12),
+            0 var(--spacing__sm) var(--spacing__sm) 2px rgba(9, 32, 77, 0.12),
             0 5px 5px -3px rgba(29, 17, 51, 0.12);
     }
 
@@ -506,7 +504,7 @@ html {
        viewports, nudging the nav slightly off-centre instead of overflowing
        into it, with the column-gap as guaranteed breathing room. */
     .fl-header-inner {
-        column-gap: var(--token-spacing-lg);
+        column-gap: var(--spacing__lg);
         display: grid;
         grid-template-columns: 1fr auto 1fr;
     }
@@ -516,14 +514,14 @@ html {
     }
 
     .fl-menu-category-link a {
-        margin: var(--token-spacing-sm) 0 0;
-        padding: var(--token-spacing-lg);
+        margin: var(--spacing__sm) 0 0;
+        padding: var(--spacing__lg);
     }
 
     .fl-menu-title,
     .fl-menu-title .fl-menu-heading,
     .fl-menu-subtitle {
-        font-size: var(--fl-theme-font-size-body-sm);
+        font-size: var(--font-size__body-sm);
     }
 
     .fl-nav {
@@ -540,8 +538,8 @@ html {
         border: none;
         cursor: pointer;
         margin: 0;
-        min-block-size: var(--fl-navigation-menu-height);
-        padding: var(--token-spacing-xl) 0;
+        min-block-size: var(--navigation__menu-height);
+        padding: var(--spacing__xl) 0;
     }
 
     .fl-nav-separator {
@@ -559,29 +557,29 @@ html {
     }
 
     .fl-menu-title {
-        color: var(--fl-menu-title-color);
+        color: var(--menu__title-color);
     }
 
     .fl-menu-title .fl-menu-heading {
-        font-weight: var(--token-font-weight-regular);
+        font-weight: var(--font-weight__regular);
         margin: 0;
-        padding: 0 var(--token-spacing-sm);
+        padding: 0 var(--spacing__sm);
     }
 
     .fl-menu-category.is-active .fl-menu-title {
-        color: var(--fl-theme-color-text);
+        color: var(--color__text);
     }
 
     .fl-menu-category.is-active .fl-menu-title h2 {
-        font-weight: var(--token-font-weight-semibold);
+        font-weight: var(--font-weight__semibold);
     }
 
     .fl-menu-category.is-active .fl-menu-panel {
-        border: 1px solid var(--fl-menu-panel-border-color);
-        border-radius: var(--token-spacing-lg);
-        box-shadow: 0 4px 30px 0 var(--fl-menu-panel-box-shadow-color);
+        border: 1px solid var(--menu__panel-border-color);
+        border-radius: var(--spacing__lg);
+        box-shadow: 0 4px 30px 0 var(--menu__panel-box-shadow-color);
         display: block;
-        inset-block-start: var(--fl-navigation-menu-height);
+        inset-block-start: var(--navigation__menu-height);
         inset-inline-start: 50%;
         min-inline-size: 300px;
         overflow: hidden;
@@ -595,14 +593,14 @@ html {
     }
 
     .fl-menu-panel-content {
-        background-color: var(--fl-theme-background);
+        background-color: var(--theme__background);
         display: flex;
-        padding: var(--token-spacing-3xl);
+        padding: var(--spacing__3xl);
     }
 
     .fl-menu-panel-content-column {
         inline-size: 100%;
-        margin-inline-end: var(--token-spacing-2xl);
+        margin-inline-end: var(--spacing__2xl);
         min-inline-size: max-content;
     }
 

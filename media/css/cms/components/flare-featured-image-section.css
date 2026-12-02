@@ -10,15 +10,15 @@
 }
 
 .fl-featured-image-section {
-    background-color: var(--token-color-dark-purple);
-    border-end-end-radius: var(--fl-theme-main-border-radius);
-    border-end-start-radius: var(--fl-theme-main-border-radius);
-    margin-block: 0 var(--fl-section-v-padding);
+    background-color: var(--color__dark-purple);
+    border-end-end-radius: var(--border-radius__main);
+    border-end-start-radius: var(--border-radius__main);
+    margin-block: 0 var(--section__v-padding);
     position: relative;
 }
 
 .fl-featured-image-section .fl-section {
-    padding-block-start: calc(var(--fl-section-v-padding) * 2);
+    padding-block-start: calc(var(--section__v-padding) * 2);
 }
 
 /* build scalloped top to fake the border radius of the previous element.
@@ -27,8 +27,8 @@
 */
 
 .fl-scallop-decoration {
-    background-color: var(--token-color-dark-purple);
-    margin-block-start: calc(-1 * var(--fl-section-v-padding));
+    background-color: var(--color__dark-purple);
+    margin-block-start: calc(-1 * var(--section__v-padding));
 }
 
 .fl-split-page-upper > .fl-scallop-decoration:first-child,
@@ -42,10 +42,10 @@
 }
 
 .fl-scallop-decoration-inner {
-    background-color: var(--fl-theme-background);
-    block-size: var(--fl-theme-main-border-radius);
-    border-end-end-radius: var(--fl-theme-main-border-radius);
-    border-end-start-radius: var(--fl-theme-main-border-radius);
+    background-color: var(--theme__background);
+    block-size: var(--border-radius__main);
+    border-end-end-radius: var(--border-radius__main);
+    border-end-start-radius: var(--border-radius__main);
     display: var(--display-light-mode-only);
     inline-size: 100vw;
 }
@@ -64,10 +64,9 @@
 .fl-featured-image-section-media {
     margin-inline: auto;
     max-inline-size: calc(
-        var(--token-width-desktop-content-lg) +
-            (var(--fl-section-h-padding) * 2)
+        var(--width__desktop-content-lg) + (var(--section__h-padding) * 2)
     );
-    padding-inline: var(--fl-section-h-padding);
+    padding-inline: var(--section__h-padding);
 }
 
 .fl-featured-image-section-media img,

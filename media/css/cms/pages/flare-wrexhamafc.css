@@ -24,7 +24,7 @@
         .fl-banner-container.is-last-visible
         .fl-banner-dark-purple-gradient {
         background-image:
-            var(--token-noise-gradient),
+            var(--noise-gradient),
             url('/media/img/firefox/wrexhamafc/pitch-lines-bg.png');
         background-position:
             center bottom,
@@ -44,7 +44,7 @@
     }
 
     .flare26-wrexhamafc .fl-banner-container.is-last-visible .fl-banner-layout {
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     /*
@@ -62,7 +62,7 @@
         line-height: 0;
 
         /* the lockup is taller than the text it replaces, so it needs more breathing room */
-        margin-block-end: var(--token-spacing-2xl);
+        margin-block-end: var(--spacing__2xl);
     }
 
     /*
@@ -90,7 +90,7 @@
     /* Forced colors drops background images, so fall back to the original text. */
     @media (forced-colors: active) {
         .flare26-wrexhamafc .fl-intro .fl-superheading {
-            font-size: var(--fl-theme-font-size-subheading-xs);
+            font-size: var(--label__xs);
             line-height: normal;
         }
 
@@ -106,6 +106,6 @@
       600px, where the component already uses this value.
     */
     .flare26-wrexhamafc .fl-intro:first-child {
-        padding-block-start: var(--token-layout-md);
+        padding-block-start: var(--layout__md);
     }
 }

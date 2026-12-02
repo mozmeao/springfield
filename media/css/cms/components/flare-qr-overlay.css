@@ -7,13 +7,12 @@
 /* This component only appears on large browser sizes. */
 
 .fl-qr-code-snippet {
-    background: var(--token-gradient-radial-purple);
-    border: 2px solid var(--card-border-color);
-    border-radius: var(--token-border-radius-sm);
-    box-shadow: var(--fl-theme-shadow-card);
-    color: var(--fl-theme-color-text);
+    background: var(--gradient__radial-purple);
+    border: 2px solid var(--card__border-color);
+    border-radius: var(--border-radius__sm);
+    color: var(--color__text);
     display: none;
-    inset: auto var(--token-spacing-lg) var(--token-spacing-lg);
+    inset: auto var(--spacing__lg) var(--spacing__lg);
     opacity: 0;
     position: fixed;
     transition-behavior: allow-discrete;
@@ -36,32 +35,32 @@
 }
 
 .fl-qr-code-snippet-close {
-    inset: var(--token-spacing-lg) var(--token-spacing-lg) auto auto;
-    padding: var(--token-spacing-2xs);
+    inset: var(--spacing__lg) var(--spacing__lg) auto auto;
+    padding: var(--spacing__2xs);
     position: absolute;
 }
 
 .fl-qr-code-snippet .fl-qr-code-snippet-heading {
-    font-size: var(--fl-theme-font-size-heading-sm);
+    font-size: var(--font-size__heading-sm);
 }
 
 .fl-qr-code-snippet-text {
-    padding: var(--token-spacing-2xl);
+    padding: var(--spacing__2xl);
 }
 
 .fl-button.fl-qr-code-snippet-close .fl-icon {
-    block-size: var(--token-spacing-xl);
-    inline-size: var(--token-spacing-xl);
+    block-size: var(--spacing__xl);
+    inline-size: var(--spacing__xl);
 }
 
 .fl-qr-code-snippet-container {
     align-items: center;
     display: grid;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     grid-template-columns: 1fr 1fr;
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
-    padding-inline: var(--token-spacing-lg);
+    max-inline-size: var(--width__desktop-wide-banner);
+    padding-inline: var(--spacing__lg);
 }
 
 .fl-qr-code-snippet-kit {

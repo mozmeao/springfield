@@ -1,11 +1,11 @@
 .fl-article-body {
-    background: var(--token-color-dark-purple);
+    background: var(--color__dark-purple);
 }
 
 .fl-article-index-header {
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-layout);
-    padding: var(--token-spacing-3xl) var(--token-spacing-xl) 0;
+    max-inline-size: var(--width__desktop-layout);
+    padding: var(--spacing__3xl) var(--spacing__xl) 0;
 }
 
 .fl-article-index-header .fl-heading {
@@ -13,22 +13,22 @@
 }
 
 .fl-article-page .fl-main {
-    padding-block-start: var(--token-layout-md);
+    padding-block-start: var(--layout__md);
 }
 
 .fl-article-header {
-    margin-block-end: var(--token-layout-md);
+    margin-block-end: var(--layout__md);
 }
 
 .fl-article-header img {
-    border-radius: var(--token-spacing-lg);
-    margin-block-end: var(--token-layout-xs);
+    border-radius: var(--spacing__lg);
+    margin-block-end: var(--layout__xs);
 }
 
 .fl-article-main {
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-content);
-    padding-inline: var(--token-spacing-lg);
+    max-inline-size: var(--width__desktop-content);
+    padding-inline: var(--spacing__lg);
 }
 
 .fl-article-main h2,
@@ -36,31 +36,31 @@
 .fl-article-main h4,
 .fl-article-main h5,
 .fl-article-main h6 {
-    margin-block-start: var(--token-layout-md);
+    margin-block-start: var(--layout__md);
 }
 
 /* override default font sizes for headings on article pages */
 .fl-rich-text h2 {
-    font-size: var(--fl-theme-font-size-heading-sm);
+    font-size: var(--font-size__heading-sm);
 }
 
 .fl-article-main .fl-heading {
-    margin-block-end: var(--token-spacing-3xl);
+    margin-block-end: var(--spacing__3xl);
     text-align: center;
 }
 
 .fl-article-date {
-    color: var(--fl-theme-label-color);
-    font-size: var(--fl-theme-label-xs);
+    color: var(--theme__label-color);
+    font-size: var(--label__xs);
 }
 
 .fl-article-page .fl-privacy-link a {
-    color: var(--token-color-white);
+    color: var(--color__white);
 }
 
 .article-featured-image {
     margin-inline: max(-100px, calc((100% - 100vw) / 2));
-    padding-inline: var(--token-spacing-lg);
+    padding-inline: var(--spacing__lg);
 }
 
 .article-featured-image img {
@@ -73,7 +73,7 @@
     inline-size: 100vw;
     margin-inline: calc((100% - 100vw) / 2);
     max-inline-size: 100vw;
-    padding-block: var(--token-layout-sm);
+    padding-block: var(--layout__sm);
 }
 
 .fl-article-main .fl-comparison-table-wrapper .fl-comparison-table,
@@ -81,20 +81,20 @@
     .fl-browser-comparison-table-wrapper
     .fl-browser-comparison-table {
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
 }
 
 @media (--viewport-sm-up) {
     .fl-article-page .fl-main {
-        padding-block-start: var(--token-layout-lg);
+        padding-block-start: var(--layout__lg);
     }
 
     .fl-article-header {
-        margin-block-end: var(--token-layout-lg);
+        margin-block-end: var(--layout__lg);
     }
 
     .fl-article-header img {
-        border-radius: var(--token-layout-xs);
+        border-radius: var(--layout__xs);
     }
 }
 
@@ -104,14 +104,14 @@ Stacked article list
 
 .fl-stacked-article-list {
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
 }
 
 .fl-stacked-article-list .fl-article-item {
-    border-block-start: 1px solid var(--token-color-soft-purple);
+    border-block-start: 1px solid var(--color__soft-purple);
     display: grid;
-    gap: var(--token-spacing-sm);
-    padding-block: var(--token-spacing-lg);
+    gap: var(--spacing__sm);
+    padding-block: var(--spacing__lg);
 }
 
 .fl-article-item-description p:last-child {
@@ -121,7 +121,7 @@ Stacked article list
 .fl-article-item-header {
     align-items: start;
     display: flex;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
 }
 
 .fl-article-item-header .fl-heading {
@@ -129,18 +129,18 @@ Stacked article list
 }
 
 .fl-article-item .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-sm);
+    font-size: var(--font-size__heading-sm);
 }
 
 .fl-article-item-header img {
-    inline-size: var(--token-layout-md);
+    inline-size: var(--layout__md);
     margin: 0;
 }
 
 .fl-stacked-article-list .fl-article-item-content {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-xl);
+    gap: var(--spacing__xl);
 }
 
 .fl-stacked-article-list .fl-article-item-content .fl-heading > * {
@@ -148,8 +148,8 @@ Stacked article list
 }
 
 .fl-article-item .fl-superheading {
-    color: var(--fl-theme-color-brand-text);
-    font-size: var(--fl-theme-label-xs);
+    color: var(--color__brand-text);
+    font-size: var(--label__xs);
 
     @container style(--lang-supports-uppercase: true) {
         text-transform: uppercase;
@@ -163,14 +163,14 @@ Related articles
 .fl-related-articles .fl-card-media {
     align-items: center;
     aspect-ratio: 23/14;
-    background: var(--theme-purple-card-bg-color);
+    background: var(--card__purple-bg-color);
     display: flex;
     inline-size: 100%;
     justify-content: center;
 }
 
 .fl-related-articles .fl-card {
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
 }
 
 .fl-related-articles .fl-card-media img {
@@ -181,11 +181,11 @@ Related articles
 
 .fl-related-articles-header {
     align-items: baseline;
-    border-block-end: 1px solid var(--theme-purple-card-bg-color);
+    border-block-end: 1px solid var(--card__purple-bg-color);
     display: flex;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     justify-content: space-between;
-    padding-block-end: var(--token-spacing-md);
+    padding-block-end: var(--spacing__md);
 }
 
 .fl-related-articles-header > * {
@@ -193,7 +193,7 @@ Related articles
 }
 
 .fl-related-articles-header .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-xs);
+    font-size: var(--font-size__heading-xs);
 }
 
 .fl-related-articles .fl-card-grid {
@@ -201,7 +201,7 @@ Related articles
 }
 
 .fl-related-articles-header-link {
-    font-size: var(--fl-theme-font-size-body-2xs);
+    font-size: var(--font-size__body-2xs);
 
     @container style(--lang-supports-uppercase: true) {
         text-transform: uppercase;
@@ -212,7 +212,7 @@ Related articles
     .fl-stacked-article-list .fl-article-item {
         align-items: start;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-block: var(--token-spacing-lg) var(--token-layout-xs);
+        padding-block: var(--spacing__lg) var(--layout__xs);
     }
 
     .fl-stacked-article-list .fl-article-item-content {
@@ -251,5 +251,5 @@ Related articles
 }
 
 .fl-article-main .fl-buttons {
-    margin-block: var(--token-layout-xs);
+    margin-block: var(--layout__xs);
 }

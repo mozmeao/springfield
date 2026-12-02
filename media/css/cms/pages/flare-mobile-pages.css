@@ -12,7 +12,7 @@
     }
 
     .fl-mobile-subpage .fl-section:nth-child(2n) {
-        background-color: var(--theme-purple-card-bg-color);
+        background-color: var(--card__purple-bg-color);
     }
 
     .fl-mobile-subpage,
@@ -23,7 +23,7 @@
     }
 
     .fl-mobile-subpage .fl-split-page-upper .fl-subheading {
-        font-size: var(--fl-theme-font-size-body-md);
+        font-size: var(--font-size__body-md);
     }
 
     .fl-mobile-subpage .fl-split-page-lower .fl-subheading {
@@ -41,9 +41,9 @@
 
     .fl-mobile-download-form .mzp-c-field-label {
         display: block;
-        font-size: var(--fl-theme-font-size-body-md);
-        font-weight: var(--token-font-weight-semibold);
-        margin-block-end: var(--token-spacing-sm);
+        font-size: var(--font-size__body-md);
+        font-weight: var(--font-weight__semibold);
+        margin-block-end: var(--spacing__sm);
         text-align: center;
     }
 
@@ -60,12 +60,12 @@
     }
 
     .fl-mobile-download-form .qr-code-wrapper svg path {
-        fill: var(--fl-theme-color-text);
+        fill: var(--color__text);
     }
 
     .fl-mobile-download-form .mzp-c-button-info {
-        font-size: var(--fl-theme-font-size-body-xs);
-        margin-block-start: var(--token-spacing-sm);
+        font-size: var(--font-size__body-xs);
+        margin-block-start: var(--spacing__sm);
         max-inline-size: 38ch;
         text-align: center;
     }
@@ -91,7 +91,7 @@
     .heading-logo {
         display: block;
         inline-size: 100%;
-        margin-block-end: var(--token-spacing-xl);
+        margin-block-end: var(--spacing__xl);
         margin-inline: auto;
         max-inline-size: 180px;
     }

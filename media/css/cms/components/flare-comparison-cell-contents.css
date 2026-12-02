@@ -19,16 +19,16 @@
 }
 
 .fl-comparison-result-icon {
-    margin-block-end: var(--token-spacing-xs);
+    margin-block-end: var(--spacing__xs);
 }
 
 .fl-comparison-result-icon .fl-icon {
-    block-size: var(--token-spacing-xl);
-    inline-size: var(--token-spacing-xl);
+    block-size: var(--spacing__xl);
+    inline-size: var(--spacing__xl);
 }
 
 .fl-comparison-image-header-media {
-    margin-block-end: var(--token-spacing-sm);
+    margin-block-end: var(--spacing__sm);
 }
 
 .fl-comparison-image-header-media img {

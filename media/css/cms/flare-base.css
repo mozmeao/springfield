@@ -73,7 +73,7 @@ html {
     -webkit-text-size-adjust: 100%;
     -moz-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    accent-color: var(--fl-theme-accent-color);
+    accent-color: var(--theme__accent-color);
     color: white;
     scroll-behavior: smooth;
 }

@@ -1,20 +1,20 @@
 .fl-pricing-heading {
-    border-block-end: 2px solid var(--token-color-soft-purple-4);
-    padding-block-end: var(--token-spacing-2xl);
+    border-block-end: 2px solid var(--color__soft-purple-4);
+    padding-block-end: var(--spacing__2xl);
 }
 
 .fl-pricing-heading .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-xl);
+    font-size: var(--font-size__heading-xl);
     font-variation-settings:
-        'wght' var(--token-font-weight-semibold),
-        'wdth' var(--token-font-condensed-width);
+        'wght' var(--font-weight__semibold),
+        'wdth' var(--font-width__condensed);
     line-height: 0.9;
 }
 
 .fl-pricing-heading .fl-heading-group {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     margin-block-end: 0;
 }
 

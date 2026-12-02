@@ -9,11 +9,11 @@ Sharing Links - copy, email and QR code buttons for one URL
 ===================================================================== */
 
 .fl-sharing-links {
-    --fl-theme-color-text: var(--token-color-black-4);
+    --color__text: var(--color__black-4);
     align-items: center;
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
     justify-content: center;
 }
 
@@ -33,7 +33,7 @@ Sharing Links - copy, email and QR code buttons for one URL
 }
 
 .fl-sharing-links-qr-text {
-    padding-inline: var(--token-spacing-lg);
+    padding-inline: var(--spacing__lg);
     text-align: center;
 }
 

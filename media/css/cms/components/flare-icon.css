@@ -7,15 +7,15 @@
 /* optional wrapper to place icons over a colored circle */
 .fl-icon-wrap {
     align-items: center;
-    background: var(--fl-theme-color-icon-wrap);
-    block-size: var(--token-spacing-3xl);
+    background: var(--color__icon-wrap);
+    block-size: var(--spacing__3xl);
     border-radius: 50%;
-    color: var(--fl-theme-color-icon, var(--fl-theme-color-text-inverse));
+    color: var(--color__text-inverse);
     display: flex;
     flex-shrink: 0;
-    inline-size: var(--token-spacing-3xl);
+    inline-size: var(--spacing__3xl);
     justify-content: center;
-    padding: var(--token-spacing-sm);
+    padding: var(--spacing__sm);
 }
 
 .fl-icon.is-large {
@@ -31,7 +31,7 @@
 .fl-icon-with-text {
     align-items: center;
     display: flex;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
     justify-content: center;
 }
 

@@ -14,11 +14,11 @@
 }
 
 .fl-timeline::before {
-    background-color: var(--theme-numbered-list-border-color);
+    background-color: var(--numbered-list__border-color);
     content: '';
     inline-size: 1px;
     inset-block: 0;
-    inset-block-start: 12px;
+    inset-block-start: var(--spacing__md);
     inset-inline-start: 3.5px;
     position: absolute;
 }
@@ -26,9 +26,9 @@
 .fl-timeline-item {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-2xs);
-    padding-block-end: var(--token-spacing-md);
-    padding-inline-start: var(--token-spacing-xl);
+    gap: var(--spacing__2xs);
+    padding-block-end: var(--spacing__md);
+    padding-inline-start: var(--spacing__xl);
     position: relative;
 }
 
@@ -40,27 +40,27 @@
     background-color: var(--current-card-bg-color, transparent);
     block-size: calc(100% - 4px);
     content: '';
-    inline-size: var(--token-spacing-sm);
+    inline-size: var(--spacing__sm);
     inset-block-end: 0;
-    inset-inline-start: 2px;
+    inset-inline-start: var(--spacing__2xs);
     position: absolute;
 }
 
 .fl-timeline-item::after {
-    background-color: var(--theme-numbered-list-counter-color);
-    block-size: var(--token-spacing-sm);
+    background-color: var(--numbered-list__counter-color);
+    block-size: var(--spacing__sm);
     border-radius: 50%;
     content: '';
-    inline-size: var(--token-spacing-sm);
-    inset-block-start: 4px;
+    inline-size: var(--spacing__sm);
+    inset-block-start: var(--spacing__xs);
     inset-inline-start: 0;
     position: absolute;
 }
 
 .fl-two-column-card .fl-timeline-item .fl-superheading {
-    color: var(--theme-numbered-list-counter-color);
-    font-size: var(--fl-theme-font-size-subheading-xs);
-    margin-block-end: var(--token-spacing-lg);
+    color: var(--numbered-list__counter-color);
+    font-size: var(--label__xs);
+    margin-block-end: var(--spacing__lg);
 
     @container style(--lang-supports-uppercase: true) {
         text-transform: uppercase;
@@ -72,7 +72,7 @@
 }
 
 .fl-two-column-card .fl-timeline-item .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-xs);
-    font-weight: var(--token-font-weight-semibold);
-    margin-block-end: var(--token-spacing-lg);
+    font-size: var(--font-size__heading-xs);
+    font-weight: var(--font-weight__semibold);
+    margin-block-end: var(--spacing__lg);
 }

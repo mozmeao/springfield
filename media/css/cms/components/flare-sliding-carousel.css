@@ -17,7 +17,7 @@
 
 .fl-sliding-carousel-media-panel {
     order: 1;
-    padding-inline: var(--token-spacing-lg);
+    padding-inline: var(--spacing__lg);
     position: relative;
 }
 
@@ -51,8 +51,8 @@
 }
 
 .fl-superheading.fl-sliding-carousel-superheading {
-    font-size: var(--fl-theme-font-size-body-2xs);
-    margin-block-end: var(--token-spacing-md);
+    font-size: var(--font-size__body-2xs);
+    margin-block-end: var(--spacing__md);
 
     @container style(--lang-supports-uppercase: true) {
         text-transform: uppercase;
@@ -61,7 +61,7 @@
 
 .fl-sliding-carousel-control.is-active
     .fl-superheading.fl-sliding-carousel-superheading {
-    color: var(--fl-theme-card-outline-superheading-color-active);
+    color: var(--card-outline__superheading-color-active);
 }
 
 .fl-sliding-carousel-superheading {
@@ -71,7 +71,7 @@
 /* Progress bar: vertical strip on the left edge */
 
 .fl-sliding-carousel-progress-wrapper {
-    border-radius: var(--token-border-radius-sm);
+    border-radius: var(--border-radius__sm);
     contain: paint;
     inline-size: 4px;
     inset-block: 0;
@@ -81,7 +81,7 @@
 
 .fl-sliding-carousel-progress {
     block-size: 100%;
-    border-radius: var(--token-border-radius-sm);
+    border-radius: var(--border-radius__sm);
     inline-size: 100%;
     position: relative;
 }
@@ -91,13 +91,13 @@
 }
 
 .fl-sliding-carousel-control.is-active .fl-sliding-carousel-progress {
-    background-color: var(--token-color-soft-purple);
+    background-color: var(--color__soft-purple);
 }
 
 .fl-sliding-carousel-control.is-active .fl-sliding-carousel-progress::after {
     animation: fl-sliding-carousel-progress var(--fl-slide-interval, 10000ms)
         linear forwards;
-    background-color: var(--token-color-light-purple);
+    background-color: var(--color__light-purple);
     block-size: 0%;
     border-radius: 2px;
     content: '';
@@ -125,7 +125,7 @@
 }
 
 .fl-sliding-carousel .fl-sliding-carousel-heading-text {
-    font-size: var(--fl-theme-font-size-heading-xs);
+    font-size: var(--font-size__heading-xs);
 }
 
 /* Subheading: hidden on inactive controls, expands when active */
@@ -134,13 +134,13 @@
     display: grid;
     grid-template-rows: 0fr;
     transition:
-        grid-template-rows var(--token-transition-base),
-        margin-block-start var(--token-transition-base);
+        grid-template-rows var(--transition__base),
+        margin-block-start var(--transition__base);
 }
 
 .fl-sliding-carousel-control.is-active .fl-sliding-carousel-subheading-wrapper {
     grid-template-rows: 1fr;
-    margin-block-start: var(--token-spacing-lg);
+    margin-block-start: var(--spacing__lg);
 }
 
 .fl-sliding-carousel-subheading {
@@ -193,7 +193,7 @@
 }
 
 .fl-sliding-carousel-media-panel .fl-video video {
-    border-radius: var(--token-border-radius-sm);
+    border-radius: var(--border-radius__sm);
     object-fit: cover;
 }
 
@@ -202,7 +202,7 @@
     opacity: 0;
     pointer-events: none;
     position: absolute;
-    transition: opacity var(--token-transition-slow);
+    transition: opacity var(--transition__slow);
     visibility: hidden;
 }
 
@@ -223,13 +223,13 @@
 .fl-sliding-carousel-pagination {
     align-items: center;
     display: flex;
-    gap: var(--token-spacing-xs);
+    gap: var(--spacing__xs);
     justify-content: center;
-    margin-block-start: var(--token-spacing-md);
+    margin-block-start: var(--spacing__md);
 }
 
 .fl-sliding-carousel-dot {
-    background: var(--token-color-grey-2);
+    background: var(--color__grey-2);
     block-size: 8px;
     border: none;
     border-radius: 50%;
@@ -239,7 +239,7 @@
 }
 
 .fl-sliding-carousel-dot.is-active {
-    background: var(--fl-theme-color-brand-text);
+    background: var(--color__brand-text);
     block-size: 12px;
     inline-size: 12px;
 }
@@ -249,18 +249,18 @@
 .fl-sliding-carousel-controls-swiper.swiper-initialized
     .fl-sliding-carousel-subheading-wrapper {
     grid-template-rows: 1fr;
-    margin-block-start: var(--token-spacing-lg);
+    margin-block-start: var(--spacing__lg);
     transition: none;
 }
 
 .fl-sliding-carousel-controls-swiper.swiper-initialized
     .fl-sliding-carousel-control {
-    border-radius: var(--token-border-radius-sm);
+    border-radius: var(--border-radius__sm);
     flex-shrink: 0;
-    margin-block: var(--token-spacing-xl) var(--token-spacing-2xl);
+    margin-block: var(--spacing__xl) var(--spacing__2xl);
     opacity: 0.4;
-    padding: 0 var(--token-spacing-xl);
-    transition: opacity 0.3s;
+    padding: 0 var(--spacing__xl);
+    transition: opacity var(--transition__slow);
 }
 
 .fl-sliding-carousel-controls-swiper.swiper-initialized
@@ -284,11 +284,11 @@
         block-size: 100%;
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-3xl);
+        gap: var(--spacing__3xl);
     }
 
     .fl-section:has(.fl-sliding-carousel) {
-        padding: var(--fl-section-v-padding) var(--fl-section-h-padding);
+        padding: var(--section__v-padding) var(--section__h-padding);
     }
 
     .fl-sliding-carousel-controls-swiper {
@@ -311,7 +311,7 @@
     }
 
     .fl-sliding-carousel-box {
-        padding: 0 var(--token-spacing-2xl);
+        padding: 0 var(--spacing__2xl);
         position: relative;
     }
 
@@ -338,12 +338,12 @@
     }
 
     .fl-sliding-carousel-box {
-        padding: 0 var(--token-spacing-xl);
+        padding: 0 var(--spacing__xl);
     }
 }
 
 @media (--viewport-lg-up) {
     .fl-sliding-carousel-box {
-        padding: 0 var(--token-spacing-xl);
+        padding: 0 var(--spacing__xl);
     }
 }

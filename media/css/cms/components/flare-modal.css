@@ -5,17 +5,17 @@
 */
 
 .fl-dialog {
-    background: var(--fl-theme-background);
+    background: var(--theme__background);
     border: 0 none;
-    border-radius: var(--token-border-radius-md);
-    box-shadow: 0 4px 16px rgba(21, 20, 26, 0.2);
-    color: var(--fl-theme-color-text);
+    border-radius: var(--border-radius__md);
+    box-shadow: var(--shadow__dialog);
+    color: var(--color__text);
     display: none;
     flex-direction: column;
     inline-size: 90%;
     margin: 10vmin auto 0;
-    max-inline-size: var(--token-width-desktop-content);
-    padding: var(--fl-section-v-padding);
+    max-inline-size: var(--width__desktop-content);
+    padding: var(--section__v-padding);
 }
 
 .fl-dialog[open] {
@@ -24,41 +24,41 @@
 
 .fl-dialog .fl-heading {
     font-variation-settings:
-        'wght' var(--token-font-weight-semibold),
-        'wdth' var(--token-font-condensed-width);
+        'wght' var(--font-weight__semibold),
+        'wdth' var(--font-width__condensed);
     line-height: 0.9;
 }
 
 .fl-dialog::backdrop {
-    background: var(--token-color-black-4-72);
+    background: var(--color__black-4-72);
 }
 
 .fl-dialog-close-button {
     background: none;
     border: none;
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     cursor: pointer;
-    font-size: 16px;
-    inset-block-start: var(--token-spacing-xl);
-    inset-inline-end: var(--token-spacing-xl);
+    font-size: var(--font-size__md);
+    inset-block-start: var(--spacing__xl);
+    inset-inline-end: var(--spacing__xl);
     position: absolute;
 }
 
 .fl-dialog-content-text {
-    padding-block: var(--token-spacing-lg);
+    padding-block: var(--spacing__lg);
 }
 
 /* Video modal: a 16:9 player, with the close button above it so it doesn't
    cover YouTube's own controls. */
 .fl-video-dialog {
-    background: var(--token-color-black-4);
-    color: var(--token-color-white);
-    inline-size: calc(100% - 2 * var(--token-spacing-lg));
+    background: var(--color__black-4);
+    color: var(--color__white);
+    inline-size: calc(100% - 2 * var(--spacing__lg));
     margin-block: auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
-    padding: var(--token-spacing-sm);
-    padding-block-start: var(--token-spacing-3xl);
-    translate: 0 var(--token-spacing-xl);
+    max-inline-size: var(--width__desktop-wide-banner);
+    padding: var(--spacing__sm);
+    padding-block-start: var(--spacing__3xl);
+    translate: 0 var(--spacing__xl);
 }
 
 /* Fade the backdrop in, and fade the player in while it rises. allow-discrete
@@ -89,7 +89,7 @@
     }
 
     .fl-video-dialog[open] {
-        translate: 0 var(--token-spacing-xl);
+        translate: 0 var(--spacing__xl);
     }
 }
 
@@ -109,16 +109,14 @@
 
 .fl-video-dialog .fl-dialog-close-button {
     color: inherit;
-    inset-block-start: var(--token-spacing-sm);
-    inset-inline-end: var(--token-spacing-sm);
+    inset-block-start: var(--spacing__sm);
+    inset-inline-end: var(--spacing__sm);
 }
 
 /* The player's corners follow the dialog's, inset by its padding. */
 .fl-video-dialog-frame {
     aspect-ratio: 16 / 9;
-    border-radius: calc(
-        var(--token-border-radius-md) - var(--token-spacing-sm)
-    );
+    border-radius: calc(var(--border-radius__md) - var(--spacing__sm));
     inline-size: 100%;
     overflow: hidden;
 }

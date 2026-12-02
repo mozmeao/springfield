@@ -10,19 +10,19 @@
 @layer page {
     /* Upper band - showcase */
     .fl-share-firefox-page .fl-split-page-upper .fl-showcase {
-        background: var(--token-color-purple);
-        border-radius: var(--token-border-radius-xl);
+        background: var(--color__purple);
+        border-radius: var(--border-radius__xl);
         gap: 0;
-        margin-block: var(--token-layout-xs) var(--fl-section-v-padding);
-        max-inline-size: calc(100% - var(--token-spacing-lg) * 2);
-        padding: var(--token-layout-sm) var(--token-spacing-lg);
+        margin-block: var(--layout__xs) var(--section__v-padding);
+        max-inline-size: calc(100% - var(--spacing__lg) * 2);
+        padding: var(--layout__sm) var(--spacing__lg);
     }
 
     .fl-share-firefox-page
         .fl-split-page-upper
         .fl-showcase
         .fl-showcase-heading {
-        font-size: var(--fl-theme-font-size-heading-md);
+        font-size: var(--font-size__heading-md);
     }
 
     .fl-share-firefox-page .fl-split-page-upper .fl-showcase-description {
@@ -40,13 +40,13 @@
     }
 
     .fl-share-firefox-page .fl-tabs button[role='tab'] {
-        border: 2px solid var(--token-color-light-purple);
+        border: 2px solid var(--color__light-purple);
         border-radius: 50%;
-        padding: var(--token-spacing-sm);
+        padding: var(--spacing__sm);
     }
 
     .fl-share-firefox-page .fl-tabs [role='tab'][aria-selected='true'] {
-        background: var(--token-color-link-purple);
+        background: var(--color__link-purple);
         border-color: transparent;
     }
 
@@ -57,9 +57,9 @@
 
     /* Media between the heading and the buttons in the Kit Intro */
     .fl-share-firefox-page .fl-home-intro-media-above-buttons {
-        margin-block-end: var(--token-spacing-xl);
+        margin-block-end: var(--spacing__xl);
         margin-inline: auto;
-        max-inline-size: var(--token-width-desktop-content-lg);
+        max-inline-size: var(--width__desktop-content-lg);
     }
 
     .fl-share-firefox-page .fl-home-intro-media-above-buttons img,
@@ -78,7 +78,7 @@
        The Intro spans the band, so the panel matches the band's width
        exactly, and padding keeps the content at the usual wide-banner width. */
     .fl-share-firefox-page {
-        --share-hero-padding-block: var(--token-layout-md);
+        --share-hero-padding-block: var(--layout__md);
     }
 
     .fl-share-firefox-page
@@ -86,33 +86,33 @@
             .fl-split-page-upper > .fl-intro,
             .fl-split-page-upper > .conditional-display > .fl-intro
         ) {
-        margin-block-end: var(--token-spacing-lg);
+        margin-block-end: var(--spacing__lg);
         max-inline-size: none;
         padding-block: var(--share-hero-padding-block);
         padding-inline: max(
-            var(--fl-section-h-padding),
-            calc((100% - var(--token-width-desktop-wide-banner)) / 2)
+            var(--section__h-padding),
+            calc((100% - var(--width__desktop-wide-banner)) / 2)
         );
 
         &.is-slim {
-            --share-hero-padding-block: var(--token-layout-sm);
+            --share-hero-padding-block: var(--layout__sm);
         }
 
         &::before {
             background:
                 radial-gradient(
                         50% 75% at 50% 115%,
-                        var(--token-color-link-purple) 0%,
+                        var(--color__link-purple) 0%,
                         transparent 100%
                     )
                     bottom center / min(1600px, 100%) 100% no-repeat,
                 linear-gradient(
                     180deg,
-                    var(--token-color-dark-purple) 30%,
-                    var(--token-color-purple) 100%
+                    var(--color__dark-purple) 30%,
+                    var(--color__purple) 100%
                 );
-            border-end-end-radius: var(--fl-theme-main-border-radius);
-            border-end-start-radius: var(--fl-theme-main-border-radius);
+            border-end-end-radius: var(--border-radius__main);
+            border-end-start-radius: var(--border-radius__main);
             content: '';
             inset: 0;
             position: absolute;
@@ -131,7 +131,7 @@
 
     @media (--viewport-sm-up) {
         .fl-share-firefox-page .fl-tabs .fl-tabs-nav[role='tablist'] {
-            gap: var(--token-spacing-lg);
+            gap: var(--spacing__lg);
         }
     }
 
@@ -156,11 +156,11 @@
 
     @media (--viewport-md-up) {
         .fl-share-firefox-page {
-            --section-border-radius: var(--token-border-radius-xl);
+            --section-border-radius: var(--border-radius__xl);
         }
 
         .fl-share-firefox-page .fl-split-page-upper .fl-showcase {
-            max-inline-size: calc(100% - var(--token-border-radius-md) * 2);
+            max-inline-size: calc(100% - var(--border-radius__md) * 2);
         }
 
         .fl-share-firefox-page
@@ -172,18 +172,18 @@
 
         /* tabs */
         .fl-share-firefox-page .fl-tabs .fl-tabs-nav[role='tablist'] {
-            gap: var(--token-spacing-2xs);
+            gap: var(--spacing__2xs);
         }
 
         .fl-share-firefox-page .fl-tabs button[role='tab'] {
-            border-radius: var(--token-border-radius-md);
-            padding: var(--token-spacing-sm) var(--token-spacing-xl);
+            border-radius: var(--border-radius__md);
+            padding: var(--spacing__sm) var(--spacing__xl);
         }
     }
 
     @media (--viewport-lg-up) {
         .fl-share-firefox-page {
-            --share-hero-padding-block: var(--token-layout-lg);
+            --share-hero-padding-block: var(--layout__lg);
         }
 
         .fl-share-firefox-page .fl-split-page-upper .fl-showcase {
@@ -192,7 +192,7 @@
 
         /* tabs */
         .fl-share-firefox-page .fl-tabs .fl-tabs-nav[role='tablist'] {
-            gap: var(--token-spacing-lg);
+            gap: var(--spacing__lg);
         }
     }
 }

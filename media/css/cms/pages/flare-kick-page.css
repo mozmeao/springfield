@@ -78,7 +78,7 @@
     .fl-banner-container.is-last-visible
     .fl-banner-dark-purple-gradient {
     background-image:
-        var(--token-noise-gradient),
+        var(--noise-gradient),
         url('/media/img/firefox/world-cup/soccer-field-lines-bg.png');
     background-position:
         center bottom,
@@ -95,5 +95,5 @@
 }
 
 .flare26-kick-page .fl-banner-container.is-last-visible .fl-banner-layout {
-    max-inline-size: var(--token-width-desktop-content-lg);
+    max-inline-size: var(--width__desktop-content-lg);
 }

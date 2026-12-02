@@ -11,7 +11,7 @@
 
 @layer page {
     .fl-download-all .fl-intro {
-        padding-inline: var(--token-spacing-lg);
+        padding-inline: var(--spacing__lg);
     }
 
     .fl-download-all .fl-intro .fl-subheading {
@@ -20,8 +20,8 @@
 
     .fl-c-flow-wrapper {
         margin: 0 auto;
-        max-inline-size: var(--token-width-desktop-layout);
-        padding-inline: var(--token-spacing-lg);
+        max-inline-size: var(--width__desktop-layout);
+        padding-inline: var(--spacing__lg);
     }
 
     /* override defaults */
@@ -42,44 +42,44 @@
 
         /* override default */
         li {
-            margin-block-end: var(--token-spacing-xs);
+            margin-block-end: var(--spacing__xs);
         }
     }
 
     /* Option labels and the help dialogs keep their own sizes on every scale */
     .fl-c-flow-options .fl-heading:has(> .fl-c-flow-options-heading) {
-        font-size: var(--fl-theme-font-size-heading-2xs);
+        font-size: var(--font-size__heading-2xs);
     }
 
     .fl-dialog .fl-heading {
-        font-size: var(--fl-theme-font-size-heading-sm);
+        font-size: var(--font-size__heading-sm);
     }
 
     .fl-dialog h4 {
-        font-size: var(--fl-theme-font-size-heading-xs);
+        font-size: var(--font-size__heading-xs);
     }
 
     .fl-c-flow-options-heading {
         align-items: center;
         display: flex;
-        gap: var(--token-spacing-sm);
+        gap: var(--spacing__sm);
     }
 
     .fl-c-flow-section {
         --download-all-checkmark-size: 24px;
         display: grid;
-        gap: var(--token-spacing-md);
+        gap: var(--spacing__md);
         grid-template-columns:
             [step-start] var(--download-all-checkmark-size)
             [content-start] 1fr [content-end step-end];
         grid-template-rows:
-            var(--token-spacing-lg)
+            var(--spacing__lg)
             [step-start] auto [step-end content-start] auto [content-end];
         position: relative;
     }
 
     .fl-c-flow-section::before {
-        background: var(--fl-theme-divider-color);
+        background: var(--theme__divider-color);
         content: '';
         inline-size: 1px;
         inset: 0 auto 0 11px;
@@ -101,7 +101,7 @@
     }
 
     .fl-c-flow-steps a:not(.fl-button) {
-        color: var(--fl-theme-color-text);
+        color: var(--color__text);
     }
 
     .fl-t-flow-step-title-counter::before {
@@ -112,22 +112,22 @@
         align-items: center;
         counter-increment: stepCounter;
         display: flex;
-        gap: var(--token-spacing-md);
+        gap: var(--spacing__md);
         grid-area: step;
     }
 
     .fl-c-flow-step + * {
-        border-block-end: var(--fl-theme-divider);
+        border-block-end: 1px solid var(--theme__divider-color);
         grid-area: content;
-        padding-block-end: var(--token-spacing-md);
+        padding-block-end: var(--spacing__md);
     }
 
     .fl-c-flow-step-checkbox {
-        background-color: var(--fl-theme-background);
+        background-color: var(--theme__background);
         block-size: var(--download-all-checkmark-size);
-        border: 1px solid var(--fl-theme-color-brand-text);
-        border-radius: var(--token-border-radius-2xs);
-        color: var(--fl-theme-color-text-inverse);
+        border: 1px solid var(--color__brand-text);
+        border-radius: var(--border-radius__2xs);
+        color: var(--color__text-inverse);
         display: grid;
         inline-size: var(--download-all-checkmark-size);
         place-content: center;
@@ -136,15 +136,15 @@
     }
 
     .fl-c-flow-step-checkbox:not(:empty) {
-        background-color: var(--fl-theme-color-brand-text);
+        background-color: var(--color__brand-text);
     }
 
     .fl-c-flow-selection {
         align-items: center;
         display: flex;
         flex-wrap: wrap;
-        font-size: var(--fl-theme-font-size-heading-xs);
-        gap: var(--token-spacing-md);
+        font-size: var(--font-size__heading-xs);
+        gap: var(--spacing__md);
         justify-content: space-between;
         line-height: 1;
     }
@@ -156,13 +156,13 @@
     @media (--viewport-xs) {
         /* Divider goes across entire first section */
         .fl-c-flow-steps {
-            border-block-start: var(--fl-theme-divider);
+            border-block-start: 1px solid var(--theme__divider-color);
         }
     }
 
     @media (--viewport-sm-up) {
         .fl-c-flow-section {
-            --download-all-content-spacing: var(--token-spacing-2xl);
+            --download-all-content-spacing: var(--spacing__2xl);
 
             /* 153px is one-off Figma value */
             grid-template-columns: [step-start] 153px [step-end content-start] 1fr [content-end];
@@ -185,7 +185,7 @@
         /* Divider only goes across part of 1st section */
         [aria-labelledby='all-product']
             :where(.fl-c-flow-options, .fl-c-flow-selection) {
-            border-block-start: var(--fl-theme-divider);
+            border-block-start: 1px solid var(--theme__divider-color);
         }
     }
 
@@ -204,7 +204,7 @@
     @media (--viewport-md-up) {
         .fl-c-flow-wrapper {
             display: grid;
-            gap: var(--token-spacing-lg);
+            gap: var(--spacing__lg);
             grid-template-columns: [steps-start] 1fr [steps-end links-start] auto [links-end];
         }
 
@@ -234,7 +234,7 @@
         }
 
         a {
-            margin-inline-start: calc(1.5em + var(--token-spacing-sm));
+            margin-inline-start: calc(1.5em + var(--spacing__sm));
         }
 
         .release,
@@ -269,16 +269,16 @@
     }
 
     .qr-code-wrapper {
-        background: var(--fl-theme-color-text-inverse);
-        border: 2px solid var(--token-color-grey-2);
-        border-radius: var(--token-border-radius-sm);
+        background: var(--color__text-inverse);
+        border: 2px solid var(--color__grey-2);
+        border-radius: var(--border-radius__sm);
         box-shadow:
             0 8px 12px 1px rgba(29, 17, 51, 0.04),
             0 3px 16px 2px rgba(9, 32, 77, 0.12),
             0 5px 10px -3px rgba(29, 17, 51, 0.12);
-        margin: 0 auto var(--token-spacing-xl);
+        margin: 0 auto var(--spacing__xl);
         max-inline-size: 220px;
-        padding: var(--token-spacing-lg);
+        padding: var(--spacing__lg);
 
         svg {
             block-size: auto;
@@ -286,10 +286,10 @@
         }
 
         figcaption {
-            color: var(--fl-theme-color-text);
+            color: var(--color__text);
             font-weight: bold;
             line-height: 1.125;
-            padding: 0 var(--token-spacing-lg);
+            padding: 0 var(--spacing__lg);
             text-align: center;
 
             em {
@@ -305,7 +305,7 @@
 
         li {
             display: inline-block;
-            margin: 0 var(--token-spacing-sm);
+            margin: 0 var(--spacing__sm);
         }
 
         a {

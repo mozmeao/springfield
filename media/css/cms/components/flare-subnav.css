@@ -6,11 +6,11 @@
 
 .fl-subnav {
     align-items: center;
-    background: var(--fl-subnav-bg);
+    background: var(--subnav-bg);
     display: flex;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
     justify-content: space-between;
-    padding: var(--token-spacing-md) var(--fl-section-h-padding);
+    padding: var(--spacing__md) var(--section__h-padding);
     position: relative; /* required for fl-subnav-list dropdown on mobile screen */
 }
 
@@ -20,7 +20,7 @@
 }
 
 .fl-subnav a {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     text-decoration: none;
 }
 
@@ -33,28 +33,28 @@
 }
 
 .fl-subnav-heading {
-    color: var(--fl-theme-color-text);
-    font-size: var(--fl-theme-font-size-body-sm);
+    color: var(--color__text);
+    font-size: var(--font-size__body-sm);
     font-weight: bold;
     margin-block-end: 0;
 }
 
 .fl-subnav-list {
-    background: var(--fl-theme-background);
+    background: var(--theme__background);
     display: none;
     flex-direction: column;
-    gap: var(--token-spacing-xl);
+    gap: var(--spacing__xl);
     inset-block-start: 100%;
     inset-inline: 0;
     list-style: none;
     margin: 0;
-    padding: var(--token-spacing-md) var(--token-spacing-xl);
+    padding: var(--spacing__md) var(--spacing__xl);
     position: absolute;
     z-index: 3;
 }
 
 :where(.fl-subnav-toggle[aria-expanded='true']) + .fl-subnav-list {
-    border-block-end: 2px solid var(--fl-subtle-border-color);
+    border-block-end: 2px solid var(--border__subtle);
     display: flex;
 }
 
@@ -63,13 +63,13 @@
 }
 
 .fl-subnav-toggle {
-    background: var(--fl-subnav-toggle-bg);
-    border-radius: var(--token-spacing-sm);
-    color: var(--fl-theme-color-text);
-    font-weight: var(--token-font-weight-semibold);
+    background: var(--subnav__toggle-bg);
+    border-radius: var(--spacing__sm);
+    color: var(--color__text);
+    font-weight: var(--font-weight__semibold);
     line-height: 1;
     margin: 0;
-    padding: var(--token-spacing-sm);
+    padding: var(--spacing__sm);
     text-decoration: underline;
 }
 
@@ -79,7 +79,7 @@
 
 @media (--viewport-md-up) {
     .fl-subnav {
-        padding: var(--token-spacing-xl) var(--fl-section-h-padding);
+        padding: var(--spacing__xl) var(--section__h-padding);
     }
 
     .fl-subnav-toggle {

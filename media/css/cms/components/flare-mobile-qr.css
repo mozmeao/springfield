@@ -5,11 +5,11 @@
 */
 
 .fl-split-page-upper .fl-mobile-store-qr-section:last-child {
-    margin-block-end: calc(var(--fl-section-v-padding) * -1);
+    margin-block-end: calc(var(--section__v-padding) * -1);
 }
 
 .fl-split-page-lower .fl-mobile-store-qr-section:last-child {
-    margin-block-end: calc(var(--fl-theme-main-border-radius) * -1);
+    margin-block-end: calc(var(--border-radius__main) * -1);
 }
 
 .fl-mobile-store-qr-section,
@@ -27,9 +27,9 @@
 
 .fl-mobile-store-buttons {
     display: flex;
-    gap: var(--token-layout-3xs);
+    gap: var(--layout__3xs);
     justify-content: center;
-    margin-block-start: var(--fl-section-v-padding);
+    margin-block-start: var(--section__v-padding);
 }
 
 .ios .fl-mobile-store-buttons .android-download,
@@ -39,7 +39,7 @@
 
 .fl-mobile-store-mobile-image {
     display: block;
-    margin-block: var(--fl-section-v-padding) 0;
+    margin-block: var(--section__v-padding) 0;
 }
 
 .fl-mobile-store-mobile-image img {
@@ -54,7 +54,7 @@
     background-size: contain;
     inline-size: 100%;
     justify-content: center;
-    margin: var(--token-layout-sm) auto 0;
+    margin: var(--layout__sm) auto 0;
     max-inline-size: 636px;
     position: relative;
 }

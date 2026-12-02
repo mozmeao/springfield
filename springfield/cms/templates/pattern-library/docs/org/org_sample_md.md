@@ -21,20 +21,20 @@ I'm going to use a component we don't actually have as an example. Let's call it
 ```css
 
 :root {
-    --fl-status-padding: var(--token-spacing-xs);
+    --fl-status-padding: var(--spacing__xs);
 
     @media (min-width: 600px) {
-        --fl-status-padding: var(--token-spacing-sm);
+        --fl-status-padding: var(--spacing__sm);
     }
 
     @media (min-width: 900px) {
-        --fl-status-padding: var(--token-spacing-md);
+        --fl-status-padding: var(--spacing__md);
     }
 }
 
 .fl-status {
-    background-color: var(--fl-theme-orange-bg);
-    color: var(--fl-theme-orange-text);
+    background-color: var(--notification__orange__bg);
+    color: var(--notification__orange__color);
     padding: var(--fl-status-padding);
 }
 ```

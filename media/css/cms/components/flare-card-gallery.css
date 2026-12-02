@@ -18,26 +18,26 @@ Card Gallery - Flare Design System Card Gallery Component
 
 .fl-card-gallery-grid {
     display: grid;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     grid-template-columns: 1fr;
 }
 
 .fl-card-gallery-card {
-    background-color: var(--card-bg-color);
-    border-radius: var(--gallery-card-radius);
-    color: var(--fl-theme-color-text);
+    background-color: var(--card__bg-color);
+    border-radius: var(--gallery__card-radius);
+    color: var(--color__text);
     display: grid;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
     overflow: hidden;
 }
 
 .fl-card-gallery .fl-heading-group {
-    margin-block-end: var(--token-layout-sm);
+    margin-block-end: var(--layout__sm);
 }
 
 .fl-card-gallery-superheading {
-    color: var(--fl-theme-card-superheading-color);
-    font-size: var(--fl-theme-font-size-body-2xs);
+    color: var(--card__superheading-color);
+    font-size: var(--font-size__body-2xs);
     margin: 0;
 
     @container style(--lang-supports-uppercase: true) {
@@ -46,21 +46,21 @@ Card Gallery - Flare Design System Card Gallery Component
 }
 
 .fl-card-gallery-card .fl-buttons {
-    margin-block-start: var(--token-spacing-lg);
+    margin-block-start: var(--spacing__lg);
 }
 
 .purple-card-theme {
-    --card-bg-color: var(--theme-purple-card-bg-color);
-    --card-bullet-color: var(--theme-purple-card-bullet-color);
+    --card__bg-color: var(--card__purple-bg-color);
+    --card-bullet-color: var(--card__purple-bullet-color);
 }
 
 .yellow-card-theme {
-    --card-bg-color: var(--theme-yellow-card-bg-color);
+    --card__bg-color: var(--card__yellow-bg-color);
 }
 
 .dark-purple-theme {
-    --card-bg-color: var(--theme-dark-purple-card-bg-color);
-    --card-bullet-color: var(--theme-purple-card-bullet-color);
+    --card__bg-color: var(--card__dark-purple-bg-color);
+    --card-bullet-color: var(--card__purple-bullet-color);
 }
 
 .fl-card-gallery-main-card {
@@ -74,10 +74,10 @@ Card Gallery - Flare Design System Card Gallery Component
 .fl-card-gallery-callout-card {
     align-items: center;
     background: var(--callout-background-gradient);
-    border-radius: var(--token-border-radius-xl);
+    border-radius: var(--border-radius__xl);
     justify-content: center;
     max-inline-size: var(--gallery-callout-card-max-width);
-    padding: var(--gallery-callout-card-padding);
+    padding: var(--gallery__callout-card-padding);
     position: relative;
 }
 
@@ -87,7 +87,7 @@ Card Gallery - Flare Design System Card Gallery Component
 }
 
 .fl-card-gallery-callout-card::before {
-    background: var(--token-color-dark-purple-50);
+    background: var(--color__dark-purple-50);
     content: var(--content-dark-mode-only);
     inset: 0;
     position: absolute;
@@ -95,7 +95,7 @@ Card Gallery - Flare Design System Card Gallery Component
 
 .fl-card-gallery-callout-card-content {
     display: grid;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     grid-template-columns: 1fr;
     max-inline-size: 400px;
     text-align: center;
@@ -113,45 +113,45 @@ Card Gallery - Flare Design System Card Gallery Component
 .fl-card-gallery-card-content {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-md);
-    padding: var(--gallery-card-padding);
+    gap: var(--spacing__md);
+    padding: var(--gallery__card-padding);
 }
 
 .fl-card-gallery-heading {
     align-items: start;
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
 }
 
 .fl-card-gallery-icon {
     align-items: center;
-    background-color: var(--token-color-white);
+    background-color: var(--color__white);
     block-size: 36px;
     border-radius: 50%;
     display: inline-flex;
     inline-size: 36px;
     justify-content: center;
-    padding: var(--token-spacing-sm);
+    padding: var(--spacing__sm);
 }
 
 .fl-card-gallery-icon .fl-icon {
     block-size: 18px;
-    color: var(--token-color-black-4);
+    color: var(--color__black-4);
     inline-size: 18px;
 }
 
 .fl-card-gallery-body {
-    font-size: var(--fl-theme-font-size-body-sm);
+    font-size: var(--font-size__body-sm);
 }
 
 .fl-card-gallery-card-figure {
     padding-block-end: 0;
-    padding-inline: var(--gallery-card-padding);
+    padding-inline: var(--gallery__card-padding);
 }
 
 .fl-card-gallery-secondary-card .fl-card-gallery-card-figure {
-    padding-inline: var(--gallery-card-padding);
+    padding-inline: var(--gallery__card-padding);
 }
 
 .fl-card-gallery-secondary-card .fl-card-gallery-card-figure img {
@@ -172,7 +172,7 @@ Card Gallery - Flare Design System Card Gallery Component
 }
 
 .fl-card-gallery .fl-section-cta-wrap {
-    margin-block-start: var(--token-layout-sm);
+    margin-block-start: var(--layout__sm);
 }
 
 @media (--viewport-md-up) {
@@ -211,7 +211,7 @@ Card Gallery - Flare Design System Card Gallery Component
 
     .fl-card-gallery-heading {
         flex-direction: row;
-        font-size: var(--fl-theme-font-size-heading-sm);
+        font-size: var(--font-size__heading-sm);
     }
 }
 

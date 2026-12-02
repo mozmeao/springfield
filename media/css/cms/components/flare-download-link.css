@@ -12,7 +12,7 @@
     align-items: center;
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     justify-content: center;
 }
 
@@ -59,8 +59,8 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 .fl-download-firefox-button .default-browser-label {
     align-items: center;
     display: flex;
-    font-size: var(--fl-theme-font-size-body-xs);
-    gap: var(--token-spacing-sm);
+    font-size: var(--font-size__body-xs);
+    gap: var(--spacing__sm);
     justify-content: flex-start;
 }
 
@@ -76,8 +76,8 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 .marketing-opt-out-checkbox-label {
     align-items: flex-start;
     display: flex;
-    font-size: var(--fl-theme-font-size-body-xs);
-    gap: var(--token-spacing-sm);
+    font-size: var(--font-size__body-xs);
+    gap: var(--spacing__sm);
     max-inline-size: 42em;
     text-align: start;
 }
@@ -110,7 +110,7 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 }
 
 .fl-privacy-link {
-    font-size: var(--fl-theme-font-size-body-xs);
+    font-size: var(--font-size__body-xs);
 }
 
 .fl-header .mzp-c-button-download-privacy-link,
@@ -122,7 +122,7 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 
 .fl-header .download-link {
     display: block;
-    font-weight: var(--token-font-weight-bold);
+    font-weight: var(--font-weight__bold);
     text-align: center;
 }
 
@@ -136,11 +136,11 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 }
 
 .fl-nav-mobile-download-link {
-    background: var(--fl-theme-background);
+    background: var(--theme__background);
     inline-size: 100%;
     inset-block-end: 0;
     inset-inline-start: 0;
-    padding: var(--token-spacing-lg) var(--token-spacing-xl);
+    padding: var(--spacing__lg) var(--spacing__xl);
     position: fixed;
 }
 
@@ -151,7 +151,7 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 .fl-nav-mobile-download-link .download-button {
     display: block;
     inline-size: 100%;
-    padding: var(--token-spacing-md);
+    padding: var(--spacing__md);
 }
 
 .fl-header-main-download-button a,
@@ -161,9 +161,9 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 
 @media (--viewport-below-md) {
     .fl-header .fl-header-main-download-button .download-link {
-        border-radius: var(--token-spacing-sm);
+        border-radius: var(--spacing__sm);
         font-size: 0;
-        padding: var(--token-spacing-sm);
+        padding: var(--spacing__sm);
     }
 
     .fl-header
@@ -182,6 +182,6 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
 
 @media screen and (prefers-color-scheme: dark) {
     .fl-nav-mobile-download-link {
-        border-color: var(--token-color-purple);
+        border-color: var(--color__purple);
     }
 }

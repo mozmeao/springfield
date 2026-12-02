@@ -7,20 +7,20 @@
 .fl-section.fl-enterprise-download {
     inline-size: 100%;
     margin: 0 auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
-    padding: 0 var(--token-layout-xs);
+    max-inline-size: var(--width__desktop-wide-banner);
+    padding: 0 var(--layout__xs);
 }
 
 .fl-enterprise-download > .fl-heading {
-    margin-block: var(--token-spacing-2xl);
+    margin-block: var(--spacing__2xl);
     text-align: center;
 }
 
 .fl-enterprise-download-lists {
     display: grid;
-    gap: var(--token-spacing-xl);
+    gap: var(--spacing__xl);
     grid-template-columns: 1fr;
-    margin-block-end: var(--token-spacing-2xl);
+    margin-block-end: var(--spacing__2xl);
 }
 
 @media (--viewport-md-up) {
@@ -30,21 +30,21 @@
 }
 
 .fl-enterprise-download-os-title {
-    font-family: var(--token-font-family-mozilla-text);
-    font-size: var(--token-font-size-md);
-    font-weight: var(--token-font-weight-bold);
-    margin-block-end: var(--token-spacing-xl);
+    font-family: var(--font-family__mozilla-text);
+    font-size: var(--font-size__md);
+    font-weight: var(--font-weight__bold);
+    margin-block-end: var(--spacing__xl);
 }
 
 .fl-enterprise-download-resources {
-    border-block-start: 1px solid var(--fl-subtle-border-color);
-    margin-block-end: var(--token-spacing-2xl);
-    padding-block-start: var(--token-spacing-2xl);
+    border-block-start: 1px solid var(--border__subtle);
+    margin-block-end: var(--spacing__2xl);
+    padding-block-start: var(--spacing__2xl);
 }
 
 .fl-enterprise-download-resources ul {
     list-style: none;
-    margin-block-start: var(--token-spacing-md);
+    margin-block-start: var(--spacing__md);
 }
 
 .fl-enterprise-download-resources li {
@@ -52,7 +52,7 @@
 }
 
 .fl-enterprise-download a {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     text-decoration: underline;
 }
 
@@ -65,12 +65,12 @@
 }
 
 .fl-enterprise-download-resources-title {
-    font-family: var(--token-font-family-mozilla-text);
-    font-size: var(--token-font-size-md);
-    font-weight: var(--token-font-weight-bold);
-    margin-block-end: var(--token-spacing-md);
+    font-family: var(--font-family__mozilla-text);
+    font-size: var(--font-size__md);
+    font-weight: var(--font-weight__bold);
+    margin-block-end: var(--spacing__md);
 }
 
 .fl-enterprise-download .fl-body {
-    padding-block-end: var(--token-spacing-2xl);
+    padding-block-end: var(--spacing__2xl);
 }

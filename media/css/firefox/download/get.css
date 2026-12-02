@@ -11,11 +11,11 @@
 
 @layer page {
     .c-partner-download .fl-notification-wrapper {
-        margin-block-end: var(--token-spacing-2xl);
+        margin-block-end: var(--spacing__2xl);
     }
 
     .c-partner-download .fl-download-support {
-        gap: var(--token-spacing-2xl);
+        gap: var(--spacing__2xl);
     }
 
     .c-partner-download .fl-heading {

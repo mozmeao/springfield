@@ -8,11 +8,11 @@
     align-items: center;
     display: flex;
     flex-direction: column;
-    gap: var(--token-layout-2xs);
+    gap: var(--layout__2xs);
     inline-size: 100%;
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-wide-banner);
-    padding: var(--token-layout-xs) var(--token-layout-2xs);
+    max-inline-size: var(--width__desktop-wide-banner);
+    padding: var(--layout__xs) var(--layout__2xs);
 }
 
 .fl-newsletterform-cta.is-ios {
@@ -20,17 +20,17 @@
 }
 
 .fl-newsletterform-cta.fl-force-dark-theme {
-    background-color: var(--token-color-dark-purple);
-    border-radius: var(--token-border-radius-md);
+    background-color: var(--color__dark-purple);
+    border-radius: var(--border-radius__md);
 }
 
 @media (--viewport-md-up) {
     .fl-newsletterform-cta {
         align-items: center;
         flex-direction: row;
-        gap: var(--token-layout-md);
+        gap: var(--layout__md);
         justify-content: center;
-        padding: var(--token-layout-sm);
+        padding: var(--layout__sm);
     }
 
     .fl-newsletterform-cta:has(.fl-newsletterform-illustration) {
@@ -68,17 +68,17 @@
 }
 
 .fl-newsletterform-content {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-lg);
+    gap: var(--spacing__lg);
     inline-size: 100%;
     max-inline-size: 520px;
     text-align: start;
 }
 
 .fl-newsletterform-cta .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-sm);
+    font-size: var(--font-size__heading-sm);
 }
 
 .fl-newsletterform-cta .fl-heading-group {
@@ -89,7 +89,7 @@
     align-items: center;
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
 }
 
 .fl-newsletterform.fl-newsletterform-expanded:not(.hidden) {
@@ -110,7 +110,7 @@
 .fl-newsletterform-field {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
     inline-size: 100%;
     position: relative;
 }
@@ -120,27 +120,27 @@
 }
 
 .fl-newsletterform-label {
-    font-size: var(--fl-theme-font-size-body-2xs);
-    font-weight: var(--token-font-weight-medium);
+    font-size: var(--font-size__body-2xs);
+    font-weight: var(--font-weight__medium);
 }
 
 /* todo: find protocol classes and remove. Added for /browsers/mobile/android */
 .fl-newsletterform .fl-newsletterform-input,
 .fl-newsletterform .fl-newsletterform-select,
 .fl-newsletterform .mzp-c-field-control {
-    background: var(--fl-theme-form-field-background);
+    background: var(--form-field__background);
     block-size: 44px;
-    border: 1px solid var(--fl-theme-form-field-border-color);
-    border-radius: 12px;
-    color: var(--token-color-black-4);
+    border: 1px solid var(--form-field__border-color);
+    border-radius: var(--border-radius__xs);
+    color: var(--color__black-4);
     inline-size: 100%;
     outline: none;
-    padding: 0 var(--token-spacing-lg);
+    padding: 0 var(--spacing__lg);
 }
 
 .fl-newsletterform-input:focus,
 .fl-newsletterform .mzp-c-field-control:focus {
-    border-color: var(--fl-theme-form-field-border-color-focus);
+    border-color: var(--form-field__border-color-focus);
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
 }
 
@@ -149,21 +149,21 @@
 }
 
 .fl-newsletterform .fl-button:focus-visible {
-    background-color: var(--token-color-light-purple);
-    outline: 2px solid var(--token-color-light-purple);
+    background-color: var(--color__light-purple);
+    outline: 2px solid var(--color__light-purple);
     outline-offset: 2px;
 }
 
 .fl-newsletterform .fl-button:active:not(:disabled) {
-    background-color: var(--token-color-purple);
+    background-color: var(--color__purple);
     outline: none;
 }
 
 .fl-newsletterform-consent {
-    color: var(--fl-theme-color-text);
-    font-family: var(--fl-theme-font-family-body);
-    font-size: var(--fl-theme-font-size-body-xs);
-    font-weight: var(--token-font-weight-medium);
+    color: var(--color__text);
+    font-family: var(--font-family__body);
+    font-size: var(--font-size__body-xs);
+    font-weight: var(--font-weight__medium);
     inline-size: 100%;
     letter-spacing: 0.02em;
     line-height: 1.2;
@@ -174,26 +174,26 @@
 
 .fl-newsletterform-checkbox-label {
     align-items: flex-start;
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     cursor: pointer;
     display: flex;
     flex-direction: row;
-    gap: var(--token-spacing-xs);
+    gap: var(--spacing__xs);
     inline-size: 100%;
-    margin-block-end: var(--token-spacing-md);
+    margin-block-end: var(--spacing__md);
 }
 
 .fl-newsletterform-checkbox-label input[type='checkbox'] {
     appearance: none;
     -webkit-appearance: none;
-    background: var(--fl-theme-background);
+    background: var(--theme__background);
     block-size: 19px;
-    border: 1px solid var(--token-color-light-purple);
+    border: 1px solid var(--color__light-purple);
     border-radius: 5px;
     cursor: pointer;
     flex-shrink: 0;
     inline-size: 19px;
-    inset-block-start: 2px;
+    inset-block-start: var(--spacing__2xs);
     margin: 0;
     position: relative;
     vertical-align: baseline;
@@ -213,13 +213,13 @@
 }
 
 .fl-newsletterform-checkbox-label input[type='checkbox']:checked {
-    background: var(--token-color-light-purple);
-    border-color: var(--token-color-light-purple);
+    background: var(--color__light-purple);
+    border-color: var(--color__light-purple);
 }
 
 .fl-newsletterform-checkbox-label input[type='checkbox']:checked::after {
     block-size: 9px;
-    border: 2px solid var(--token-color-white);
+    border: 2px solid var(--color__white);
     border-block-start: 0;
     border-inline-start: 0;
     content: '';
@@ -231,26 +231,26 @@
 }
 
 .fl-newsletterform-checkbox-label input[type='checkbox']:focus-visible {
-    outline: 2px solid var(--token-color-light-purple);
+    outline: 2px solid var(--color__light-purple);
     outline-offset: 2px;
 }
 
 .fl-newsletterform-checkbox-label input[type='checkbox']:hover {
-    border-color: var(--fl-theme-color-link-hover);
+    border-color: var(--color__link-hover);
 }
 
 .fl-newsletterform-error {
     align-self: start;
     inline-size: 100%;
-    padding-inline-start: var(--token-spacing-lg);
+    padding-inline-start: var(--spacing__lg);
     text-align: center;
 }
 
 .fl-newsletterform-error-list {
-    color: var(--token-color-error-text-color);
+    color: var(--color__error-text-color);
     list-style: none;
     margin: 0 auto;
-    padding: var(--token-spacing-md);
+    padding: var(--spacing__md);
 }
 
 .fl-newsletterform-error-list li {
@@ -258,19 +258,19 @@
 }
 
 .fl-newsletterform-input[aria-invalid='true'] {
-    border-color: var(--token-color-error-text-color);
-    box-shadow: 0 0 0 3px var(--token-color-error-text-color);
+    border-color: var(--color__error-text-color);
+    box-shadow: 0 0 0 3px var(--color__error-text-color);
 }
 
 .fl-newsletterform-select-arrow {
     block-size: 1rem;
     display: block;
     inline-size: 1rem;
-    inset-block-start: calc(50% - var(--token-spacing-xs));
-    inset-inline-end: var(--token-spacing-lg);
+    inset-block-start: calc(50% - var(--spacing__xs));
+    inset-inline-end: var(--spacing__lg);
     margin: 0;
     position: absolute;
-    transition: transform var(--token-transition-base);
+    transition: transform var(--transition__base);
 }
 
 /* stylelint-disable selector-pseudo-class-no-unknown */
@@ -283,37 +283,37 @@
     appearance: none;
     -webkit-appearance: none;
     -moz-appearance: none;
-    background: var(--fl-theme-form-field-background);
+    background: var(--form-field__background);
     block-size: 44px;
-    border: 1px solid var(--fl-theme-form-field-border-color);
-    border-radius: 12px;
-    color: var(--token-color-black-4);
+    border: 1px solid var(--form-field__border-color);
+    border-radius: var(--border-radius__xs);
+    color: var(--color__black-4);
     cursor: pointer;
     display: flex;
-    font-family: var(--fl-theme-font-family-body);
-    font-size: var(--fl-theme-font-size-base);
+    font-family: var(--font-family__body);
+    font-size: inherit;
     inline-size: 100%;
     justify-content: space-between;
     outline: none;
-    padding: 0 var(--token-spacing-lg);
+    padding: 0 var(--spacing__lg);
     text-align: start;
-    transition: border-color var(--token-transition-base);
+    transition: border-color var(--transition__base);
 }
 
 .fl-newsletterform-select:hover {
-    border-color: var(--fl-theme-form-field-border-color-focus);
+    border-color: var(--form-field__border-color-focus);
 }
 
 .fl-newsletterform-select:focus {
-    border-color: var(--fl-theme-form-field-border-color-focus);
+    border-color: var(--form-field__border-color-focus);
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
 }
 
 .fl-newsletterform-select option {
-    border-block-end: 1px solid var(--token-color-black-1);
+    border-block-end: 1px solid var(--color__black-1);
     cursor: pointer;
-    padding: var(--token-spacing-sm);
-    transition: background-color var(--token-transition-base);
+    padding: var(--spacing__sm);
+    transition: background-color var(--transition__base);
 }
 
 .fl-newsletterform-select option:last-child {
@@ -321,12 +321,12 @@
 }
 
 .fl-newsletterform-select option:hover {
-    background: var(--token-color-black-1);
-    color: var(--token-color-white);
+    background: var(--color__black-1);
+    color: var(--color__white);
 }
 
 .fl-newsletterform-success {
-    margin-block-start: var(--token-spacing-2xl);
+    margin-block-start: var(--spacing__2xl);
     text-align: center;
 }
 
@@ -335,20 +335,20 @@
     margin: 0 auto;
 
     path {
-        stroke: var(--fl-theme-color-text-inverse);
+        stroke: var(--color__text-inverse);
     }
 
     circle {
-        fill: var(--fl-theme-color-text);
+        fill: var(--color__text);
     }
 }
 
 .fl-newsletterform-success svg:not(:last-child) {
-    margin: 0 auto var(--token-spacing-2xl);
+    margin: 0 auto var(--spacing__2xl);
 }
 
 .newsletter-page .fl-newsletterform-cta {
-    padding-block-start: var(--token-layout-xl);
+    padding-block-start: var(--layout__xl);
 }
 
 .fl-newsletter-enterprise .fl-newsletterform-consent {

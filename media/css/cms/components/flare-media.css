@@ -67,7 +67,7 @@
 
 /* On the wrapper: its overflow: hidden would clip a ring drawn around the button. */
 .fl-video:has(.fl-video-play:focus-visible) {
-    outline: 2px solid var(--button-color-focus-outline);
+    outline: 2px solid var(--button__focus-outline-color);
     outline-offset: 2px;
 }
 
@@ -89,10 +89,10 @@
     block-size: 36px;
     filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
     inline-size: 36px;
-    inset-block-end: var(--token-layout-3xs);
-    inset-inline-end: var(--token-layout-3xs);
+    inset-block-end: var(--layout__3xs);
+    inset-inline-end: var(--layout__3xs);
     position: absolute;
-    transition: transform 0.2s ease;
+    transition: transform var(--transition__base);
     z-index: 1;
 }
 
@@ -167,11 +167,10 @@
     display: flex;
     justify-content: center;
     min-block-size: 200px;
-    padding: calc(var(--token-scale-24) * 1px);
     text-align: center;
 }
 
 .fl-video-error p {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     margin: 0;
 }

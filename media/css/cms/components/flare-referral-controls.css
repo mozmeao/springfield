@@ -9,14 +9,14 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    margin: 0 auto var(--token-layout-xs);
+    margin: 0 auto var(--layout__xs);
 }
 
 .fl-referral-options {
     align-items: center;
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
     min-inline-size: 100%;
 }
 
@@ -25,30 +25,30 @@
 }
 
 .fl-referral-controls-invite {
-    background-color: var(--token-color-medium-purple);
-    border-radius: var(--token-border-radius-xl);
-    margin: var(--token-spacing-xl) auto;
+    background-color: var(--color__medium-purple);
+    border-radius: var(--border-radius__xl);
+    margin: var(--spacing__xl) auto;
     max-inline-size: 100%;
-    padding-block: var(--token-spacing-sm);
-    padding-inline: var(--token-spacing-lg) 0;
+    padding-block: var(--spacing__sm);
+    padding-inline: var(--spacing__lg) 0;
 }
 
 .fl-referral-controls-invite p {
     margin-block-end: 0;
     mask-image: linear-gradient(
         to right,
-        black calc(100% - var(--token-spacing-lg)),
+        black calc(100% - var(--spacing__lg)),
         transparent
     );
     overflow: hidden;
-    padding-inline-end: var(--token-spacing-lg);
+    padding-inline-end: var(--spacing__lg);
     white-space: nowrap;
 }
 
 [dir='rtl'] .fl-referral-controls-invite p {
     mask-image: linear-gradient(
         to left,
-        black calc(100% - var(--token-spacing-lg)),
+        black calc(100% - var(--spacing__lg)),
         transparent
     );
 }
@@ -57,52 +57,51 @@
 .fl-referral-controls-qr-button.fl-button.button-primary {
     border-radius: 50%;
     margin: 0;
-    padding: var(--token-spacing-sm);
+    padding: var(--spacing__sm);
 }
 
 .fl-referral-controls .fl-button.fl-copy-to-clipboard-button {
     justify-content: center;
     min-inline-size: 100%;
-    padding: var(--token-spacing-sm) var(--token-spacing-xl);
+    padding: var(--spacing__sm) var(--spacing__xl);
 }
 
 .fl-referral-controls .fl-button.fl-copy-to-clipboard-button.fl-button:disabled,
 .fl-referral-controls
     .fl-button.fl-copy-to-clipboard-button.fl-button[disabled] {
-    background-color: var(--token-color-medium-purple);
+    background-color: var(--color__medium-purple);
     border-color: transparent;
-    color: var(--token-color-white);
+    color: var(--color__white);
 }
 
 .fl-referral-controls-email-and-qr {
     display: flex;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
 }
 
 .fl-referral-controls .fl-dialog {
     background-clip: padding-box, border-box;
-    background-color: var(--token-color-black);
+    background-color: var(--color__black);
     background-image:
-        linear-gradient(var(--token-color-black), var(--token-color-black)),
-        linear-gradient(to right, var(--token-color-soft-purple-5), #ff9566);
+        linear-gradient(var(--color__black), var(--color__black)),
+        linear-gradient(to right, var(--color__soft-purple-5), #ff9566);
     background-origin: border-box;
     border: 1px solid transparent;
-    border-radius: var(--token-spacing-lg);
+    border-radius: var(--spacing__lg);
     margin: 40vmin auto 0;
     max-inline-size: fit-content;
-    padding: var(--token-layout-3xs) var(--token-spacing-lg)
-        var(--token-spacing-2xl);
+    padding: var(--layout__3xs) var(--spacing__lg) var(--spacing__2xl);
     text-align: center;
 }
 
 .fl-referral-controls .fl-dialog-close-button {
-    inset-block-start: var(--token-spacing-sm);
-    inset-inline-end: var(--token-spacing-sm);
+    inset-block-start: var(--spacing__sm);
+    inset-inline-end: var(--spacing__sm);
     padding: 0;
 }
 
 .fl-referral-controls .fl-dialog-content .fl-heading {
-    margin-block-end: var(--token-spacing-sm);
+    margin-block-end: var(--spacing__sm);
 }
 
 .fl-referral-controls-qr-code {
@@ -112,19 +111,19 @@
 
 .fl-referral-controls-qr-code svg {
     block-size: auto;
-    border-radius: var(--token-spacing-lg);
+    border-radius: var(--spacing__lg);
     inline-size: 100%;
     margin-block-end: 0;
     max-inline-size: 180px;
 }
 
 .fl-referral-controls .fl-dialog .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-xs);
+    font-size: var(--font-size__heading-xs);
 }
 
 .fl-referral-controls-qr-label {
-    font-size: var(--fl-theme-label-caps-xs);
-    margin: var(--token-spacing-sm) 0 0;
+    font-size: var(--label__caps-xs);
+    margin: var(--spacing__sm) 0 0;
 }
 
 .fl-referral-controls .fl-dialog-content-text {
@@ -148,8 +147,7 @@
 
     .fl-referral-controls .fl-dialog {
         margin: 25vmin auto 0;
-        padding: var(--token-spacing-2xl) var(--token-spacing-2xl)
-            var(--token-spacing-3xl);
+        padding: var(--spacing__2xl) var(--spacing__2xl) var(--spacing__3xl);
     }
 
     .fl-referral-controls-qr-code svg {

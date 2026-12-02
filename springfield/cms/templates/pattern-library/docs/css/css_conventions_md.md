@@ -6,26 +6,42 @@
 
 ## Tokens vs variables
 
-Tokens are prefixed with `--token-` and never change.
+Design tokens come from the variables in the Firefox.com Design System Figma file. A token's CSS name is its Figma path with each `/` replaced by `__`: `color/white` is `--color__white`, `button/primary/bg-color` is `--button__primary__bg-color`. A `__` in a name always means the value comes from Figma, so searching for `__` finds every token.
 
-Variables which change are prefixed with `--fl-theme`.
+| Figma collection | CSS file | Changes with |
+|---|---|---|
+| `tokens` (plus the shadow and gradient styles) | `variables/flare-tokens.css` | nothing |
+| `theme-color` | `variables/flare-light-theme.css`, `variables/flare-dark-theme.css`; values that are the same in every mode go on `:root` in `flare-theme.css` | mode |
+| `theme-responsive` | `flare-theme.css` | viewport |
+| `theme-color` / `theme-responsive` enterprise modes, `theme-enterprise` | `themes/enterprise.css` | theme |
+
+Every token in `tokens` is defined, used or not. Theme tokens are only defined while some CSS reads them.
+
+Variables that only exist in code, and component variables such as `--button-bg-color`, use plain kebab-case without `__`.
 
 ```css
 :root {
-    /* tokens */
-    --token-color-black: #000000;
+    /* token */
+    --color__black-4: rgb(21, 20, 26);
 
-    /* variables */
-    --fl-theme-color-text-primary: var(--token-color-black);
+    /* theme token, light mode */
+    --color__text: var(--color__black-4);
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --fl-theme-color-text-primary: var(--token-color-white);
+        --color__text: var(--color__white);
     }
 }
-
 ```
+
+### Themes and modes
+
+There are two themes, Firefox Classic (the default) and Enterprise, and each has a light and a dark mode:
+
+- Light mode: `:root` and `.fl-force-light-theme`.
+- Dark mode: `:root` when the OS is in dark mode, `.fl-force-dark-theme` and `.fl-split-page-upper`.
+- Enterprise: pages with the Enterprise theme load `themes/enterprise.css`, which overrides the light-mode tokens that differ. Enterprise has no dark mode yet; its pages force light mode.
 
 ## Class Prefixes
 

@@ -9,11 +9,11 @@
 
 @layer page {
     .fl-home-body {
-        background: var(--token-color-dark-purple);
+        background: var(--color__dark-purple);
     }
 
     .fl-home-body .fl-main {
-        background: var(--fl-theme-background);
+        background: var(--theme__background);
         contain: paint;
         padding-block-end: 0;
     }
@@ -45,25 +45,25 @@
         .fl-button.button-secondary {
         --button-bg-color: color-mix(
             in sRGB,
-            var(--token-color-dark-purple) 45%,
+            var(--color__dark-purple) 45%,
             transparent
         );
         --button-border-color: transparent;
-        --button-text-color: var(--token-color-white);
-        --button-bg-color-hover: var(--token-color-dark-purple);
-        --button-text-color-hover: var(--token-color-white);
-        --button-bg-color-active: var(--token-color-dark-purple);
+        --button-text-color: var(--color__white);
+        --button-bg-color-hover: var(--color__dark-purple);
+        --button-text-color-hover: var(--color__white);
+        --button-bg-color-active: var(--color__dark-purple);
     }
 
     .fl-home-body .fl-banner-container {
-        margin-block-start: calc(-1 * var(--fl-section-v-padding));
+        margin-block-start: calc(-1 * var(--section__v-padding));
         max-inline-size: none;
-        padding: var(--token-spacing-lg);
+        padding: var(--spacing__lg);
     }
 
     @media (--viewport-md-up) {
         .fl-home-body {
-            --section-border-radius: var(--token-border-radius-xl);
+            --section-border-radius: var(--border-radius__xl);
         }
     }
 
@@ -83,12 +83,10 @@
     .fl-home-body .fl-section.has-home-intro-media {
         background: linear-gradient(
             180deg,
-            var(--token-color-dark-purple) 0,
-            var(--token-color-purple) 240px,
-            var(--token-color-purple)
-                calc(100% - var(--fl-theme-main-border-radius)),
-            var(--token-color-soft-purple)
-                calc(100% - var(--fl-theme-main-border-radius))
+            var(--color__dark-purple) 0,
+            var(--color__purple) 240px,
+            var(--color__purple) calc(100% - var(--border-radius__main)),
+            var(--color__soft-purple) calc(100% - var(--border-radius__main))
         );
     }
 
@@ -108,14 +106,14 @@
                 bottom center / min(2000px, 100%) 100% no-repeat,
             linear-gradient(
                 180deg,
-                var(--token-color-purple) 0%,
+                var(--color__purple) 0%,
                 #40147a 10%,
                 #4f2197 22%,
                 #6333c0 34%,
-                var(--token-color-light-purple) 46%,
+                var(--color__light-purple) 46%,
                 #a888ee 64%,
                 #dccef9 80%,
-                var(--token-color-soft-purple) 100%
+                var(--color__soft-purple) 100%
             );
         content: '';
         inset-block: -120px 0;
@@ -126,7 +124,7 @@
 
     .fl-home-body .has-home-intro-media .fl-home-intro-media {
         margin-block-start: 0;
-        max-inline-size: var(--token-width-desktop-wide-banner);
+        max-inline-size: var(--width__desktop-wide-banner);
     }
 
     /* A full width reserves the image's height from its width and height
@@ -142,28 +140,28 @@
        it is a step smaller so it covers less of the image. */
     .fl-home-body .has-home-intro-media .fl-scroll-to-see-more {
         background-color: rgba(97, 50, 188, 0.8);
-        font-size: var(--fl-theme-font-size-body-xs);
-        padding: var(--token-spacing-sm) var(--token-spacing-xl);
+        font-size: var(--font-size__body-xs);
+        padding: var(--spacing__sm) var(--spacing__xl);
     }
 
     /* Phones get a tighter hero, so the download button lands in the first
        screen. */
     @media (--viewport-xs) {
         .fl-home-body .fl-home-intro .fl-intro {
-            padding-block-start: var(--token-layout-3xs);
+            padding-block-start: var(--layout__3xs);
         }
 
         .fl-home-body .fl-home-intro .fl-heading {
-            margin-block: var(--token-spacing-lg);
+            margin-block: var(--spacing__lg);
         }
 
         .fl-home-body .fl-home-intro .fl-subheading {
-            margin-block: var(--token-spacing-lg) var(--token-spacing-2xl);
+            margin-block: var(--spacing__lg) var(--spacing__2xl);
         }
 
         /* Lifts the 1.5em cap that images inside links get. */
         .fl-home-body .fl-home-intro .fl-store-button img {
-            block-size: var(--token-layout-xs);
+            block-size: var(--layout__xs);
             max-block-size: none;
         }
     }
@@ -175,11 +173,11 @@
            below it. The heading's bottom margin and the subcopy's top margin
            collapse, so both are set to the same value. */
         .fl-home-body .has-home-intro-media .fl-home-intro .fl-heading {
-            margin-block: var(--token-spacing-lg) var(--token-spacing-xl);
+            margin-block: var(--spacing__lg) var(--spacing__xl);
         }
 
         .fl-home-body .has-home-intro-media .fl-home-intro .fl-subheading {
-            margin-block: var(--token-spacing-xl) var(--token-spacing-2xl);
+            margin-block: var(--spacing__xl) var(--spacing__2xl);
         }
 
         /* Below the subcopy, three margins collapse into one gap: the
@@ -194,13 +192,13 @@
             .has-home-intro-media
             .fl-home-intro
             .fl-buttons:not(.fl-home-intro-buttons-below) {
-            margin-block-start: var(--token-spacing-2xl);
+            margin-block-start: var(--spacing__2xl);
         }
 
         /* A shorter run between the buttons and the art than the intro's
            usual bottom padding. */
         .fl-home-body .has-home-intro-media .fl-home-intro .fl-intro {
-            padding-block-end: var(--token-layout-2xs);
+            padding-block-end: var(--layout__2xs);
         }
     }
 

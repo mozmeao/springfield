@@ -5,61 +5,61 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 */
 
 .fl-form {
-    --fl-form-gap: var(--token-spacing-2xl);
+    --fl-form-gap: var(--spacing__2xl);
     display: grid;
     gap: var(--fl-form-gap);
     grid-template-columns: 1fr;
     inline-size: 100%;
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content);
+    max-inline-size: var(--width__desktop-content);
 }
 
 .fl-field-wrap {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-sm);
+    gap: var(--spacing__sm);
 }
 
 .fl-field-wrap .fl-legend {
-    margin-block-end: var(--token-spacing-md);
+    margin-block-end: var(--spacing__md);
 }
 
 .fl-field-wrap .fl-field {
-    background-color: var(--theme-form-field-background);
-    border: 1px solid var(--theme-form-field-border-color);
-    border-radius: var(--token-border-radius-3xs);
-    color: var(--theme-form-color);
+    background-color: var(--form__field-background);
+    border: 1px solid var(--form__field-border-color);
+    border-radius: var(--border-radius__3xs);
+    color: var(--form__color);
     display: block;
     inline-size: 100%;
     margin: 0;
-    padding: var(--token-spacing-sm);
+    padding: var(--spacing__sm);
 }
 
 .fl-field-wrap .fl-field:focus {
-    background-color: var(--theme-form-field-background-focus);
-    border-color: var(--theme-form-field-border-color-focus);
-    outline: 2px solid var(--theme-form-focus-outline-color);
+    background-color: var(--form__field-background-focus);
+    border-color: var(--form__field-border-color-focus);
+    outline: 2px solid var(--form__focus-outline-color);
 }
 
 .fl-field-wrap select {
     appearance: none;
     background-image: url('/media/img/firefox/flare/icons/desktop-16/arrows-and-chevrons/chevron-down-small-16.svg');
-    background-position: right calc(var(--token-spacing-sm) + 5px) center;
+    background-position: right calc(var(--spacing__sm) + 5px) center;
     background-repeat: no-repeat;
     background-size: 10px auto;
-    padding-inline-end: calc(var(--token-spacing-sm) * 2 + 20px);
+    padding-inline-end: calc(var(--spacing__sm) * 2 + 20px);
 }
 
 .fl-checkbox {
     -webkit-appearance: none;
     appearance: none;
     block-size: 19px;
-    border: 1px solid var(--theme-checkbox-border-color);
+    border: 1px solid var(--form__checkbox-border-color);
     border-radius: 5px;
     cursor: pointer;
     flex-shrink: 0;
     inline-size: 19px;
-    inset-block-start: 2px;
+    inset-block-start: var(--spacing__2xs);
     margin: 0;
     position: relative;
 }
@@ -68,8 +68,8 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 .fl-checkbox-label,
 .fl-legend {
     display: block;
-    font-size: var(--fl-theme-label-sm);
-    font-weight: var(--token-font-weight-medium);
+    font-size: var(--label__sm);
+    font-weight: var(--font-weight__medium);
     inline-size: 100%;
 }
 
@@ -77,8 +77,8 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
     align-items: start;
     cursor: pointer;
     display: flex;
-    font-size: var(--fl-theme-label-md);
-    gap: var(--token-spacing-sm);
+    font-size: var(--label__md);
+    gap: var(--spacing__sm);
 }
 
 fieldset.fl-field-wrap {
@@ -86,14 +86,14 @@ fieldset.fl-field-wrap {
 }
 
 .fl-field-error {
-    --theme-form-field-background: var(--token-color-white);
-    --theme-form-field-border-color: var(--theme-form-field-border-color-error);
-    --theme-checkbox-border-color: var(--theme-form-field-border-color-error);
+    --form__field-background: var(--color__white);
+    --form__field-border-color: var(--form__field-border-color-error);
+    --form__checkbox-border-color: var(--form__field-border-color-error);
 }
 
 .fl-field-error-message {
-    color: var(--theme-form-error-message-color);
-    font-size: var(--fl-theme-label-sm);
+    color: var(--form__error-message-color);
+    font-size: var(--label__sm);
 }
 
 .fl-fieldset {
@@ -108,15 +108,15 @@ fieldset.fl-field-wrap {
 
 .fl-fieldset > .fl-legend,
 .fl-fieldset-orphan > .fl-legend {
-    font-family: var(--fl-theme-font-family-headline);
-    font-size: var(--fl-theme-font-size-heading-xs);
-    font-weight: var(--token-font-weight-semibold);
+    font-family: var(--font-family__headline);
+    font-size: var(--font-size__heading-xs);
+    font-weight: var(--font-weight__semibold);
 }
 
 .fl-fieldset > .fl-legend {
-    border-block-start: var(--fl-theme-divider);
-    margin-block: var(--token-spacing-lg) var(--token-spacing-md);
-    padding-block-end: var(--token-spacing-md);
+    border-block-start: 1px solid var(--theme__divider-color);
+    margin-block: var(--spacing__lg) var(--spacing__md);
+    padding-block-end: var(--spacing__md);
 }
 
 .fl-form
@@ -134,8 +134,8 @@ fieldset.fl-field-wrap {
 }
 
 .fl-fieldset-help {
-    margin-block-end: calc(var(--token-spacing-md) - var(--fl-form-gap));
-    padding-block-end: var(--token-spacing-md);
+    margin-block-end: calc(var(--spacing__md) - var(--fl-form-gap));
+    padding-block-end: var(--spacing__md);
 }
 
 .fl-fieldset-help > :first-child {
@@ -149,7 +149,7 @@ fieldset.fl-field-wrap {
 .fl-fieldset-orphan {
     display: flex;
     flex-direction: column;
-    gap: var(--token-spacing-md);
+    gap: var(--spacing__md);
 }
 
 .fl-fieldset-orphan > .fl-legend {
@@ -165,7 +165,7 @@ fieldset.fl-field-wrap {
 }
 
 .fl-intro + .fl-section:has(.fl-contact-form-wrapper) {
-    margin-block-start: calc(var(--token-layout-sm) * -1);
+    margin-block-start: calc(var(--layout__sm) * -1);
     padding-block-start: 0;
 }
 

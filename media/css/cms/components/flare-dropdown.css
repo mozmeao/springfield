@@ -9,19 +9,19 @@
 }
 
 .fl-dropdown-trigger {
-    background: var(--fl-theme-background);
-    border: 1px solid var(--fl-theme-form-field-border-color);
-    border-radius: var(--token-border-radius-2xs);
-    color: var(--fl-theme-color-text);
+    background: var(--theme__background);
+    border: 1px solid var(--form-field__border-color);
+    border-radius: var(--border-radius__2xs);
+    color: var(--color__text);
     cursor: pointer;
     display: block;
-    font-family: var(--token-font-family-mozilla-text);
-    font-size: var(--token-font-size-md);
-    font-weight: var(--token-font-weight-bold);
+    font-family: var(--font-family__mozilla-text);
+    font-size: var(--font-size__md);
+    font-weight: var(--font-weight__bold);
     inline-size: 100%;
     margin: 0;
-    padding-block: var(--token-spacing-sm);
-    padding-inline: var(--token-spacing-lg);
+    padding-block: var(--spacing__sm);
+    padding-inline: var(--spacing__lg);
     text-align: start;
 }
 
@@ -38,17 +38,17 @@
 
 /* Panel base: border/radius apply in both js and no-js */
 .fl-dropdown-panel {
-    background: var(--fl-theme-background);
-    border: 1px solid var(--fl-theme-form-field-border-color);
-    border-radius: var(--token-border-radius-2xs);
+    background: var(--theme__background);
+    border: 1px solid var(--form-field__border-color);
+    border-radius: var(--border-radius__2xs);
 }
 
 /* JS: panel hidden by default (prevents flicker), shown as absolute shelf when open */
 .js .fl-dropdown-panel {
-    box-shadow: 0 4px 12px var(--token-color-black-16);
+    box-shadow: var(--shadow__dropdown);
     display: none;
     inline-size: 100%;
-    inset-block-start: calc(100% + var(--token-spacing-xs));
+    inset-block-start: calc(100% + var(--spacing__xs));
     inset-inline-start: 0;
     position: absolute;
     z-index: 1;
@@ -61,7 +61,7 @@
 .fl-dropdown-panel ul {
     list-style: none;
     margin: 0;
-    padding: var(--token-spacing-xs) 0;
+    padding: var(--spacing__xs) 0;
 }
 
 .fl-dropdown-panel li {
@@ -69,14 +69,14 @@
 }
 
 .fl-dropdown-panel a {
-    color: var(--fl-theme-color-text);
+    color: var(--color__text);
     display: block;
-    padding-block: var(--token-spacing-sm);
-    padding-inline: var(--token-spacing-lg);
+    padding-block: var(--spacing__sm);
+    padding-inline: var(--spacing__lg);
     text-decoration: none;
 }
 
 .fl-dropdown-panel a:hover,
 .fl-dropdown-trigger:hover {
-    background: var(--fl-subtle-border-color);
+    background: var(--border__subtle);
 }

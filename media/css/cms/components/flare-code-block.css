@@ -7,7 +7,7 @@
 .fl-code-block {
     background: var(--code-block-bg);
     border: 1px solid var(--code-block-border);
-    border-radius: var(--token-border-radius-xs);
+    border-radius: var(--border-radius__xs);
 
     /* Long lines scroll inside the block instead of widening its column. */
     contain: inline-size;
@@ -20,19 +20,19 @@
     background: var(--code-block-header-bg);
     border-block-end: 1px solid var(--code-block-border);
     display: flex;
-    font-size: var(--token-font-size-sm);
-    gap: var(--token-spacing-sm);
-    padding-block: var(--token-spacing-xs);
-    padding-inline: var(--token-spacing-lg) var(--token-spacing-xs);
+    font-size: var(--font-size__sm);
+    gap: var(--spacing__sm);
+    padding-block: var(--spacing__xs);
+    padding-inline: var(--spacing__lg) var(--spacing__xs);
 }
 
 .fl-code-block-label {
     color: var(--code-block-muted);
-    font-weight: 600;
+    font-weight: var(--font-weight__semibold);
 }
 
 .fl-button.fl-code-block-copy {
-    --button-font-size: var(--token-font-size-sm);
+    --button-font-size: var(--font-size__sm);
     --button-icon-size: 16px;
     --button-text-color: var(--code-block-muted);
     --button-border-color: transparent;
@@ -41,10 +41,10 @@
     --button-bg-color-disabled: transparent;
     --button-border-color-disabled: transparent;
     --button-text-color-disabled: var(--code-block-text);
-    gap: var(--token-spacing-xs);
+    gap: var(--spacing__xs);
     margin-inline-start: auto;
     min-block-size: 32px;
-    padding: var(--token-spacing-2xs) var(--token-spacing-sm);
+    padding: var(--spacing__2xs) var(--spacing__sm);
 }
 
 .fl-button.fl-code-block-copy:hover {
@@ -62,7 +62,7 @@
     color: var(--code-block-text);
     margin: 0;
     overflow-x: auto;
-    padding: var(--token-spacing-lg);
+    padding: var(--spacing__lg);
     tab-size: 4;
 }
 
@@ -77,7 +77,7 @@
     font-family:
         ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas,
         'Liberation Mono', monospace;
-    font-size: var(--token-font-size-sm);
+    font-size: var(--font-size__sm);
     line-height: 1.6;
     padding: 0;
 }
@@ -85,8 +85,8 @@
 .fl-code-block-caption {
     border-block-start: 1px solid var(--code-block-border);
     color: var(--code-block-muted);
-    font-size: var(--token-font-size-sm);
-    padding: var(--token-spacing-sm) var(--token-spacing-lg);
+    font-size: var(--font-size__sm);
+    padding: var(--spacing__sm) var(--spacing__lg);
 }
 
 .fl-code-block-prompt,
@@ -107,8 +107,8 @@
 }
 
 .fl-code-block-output pre code {
-    font-family: var(--fl-theme-font-family-body);
-    font-size: var(--token-font-size-md);
+    font-family: var(--font-family__body);
+    font-size: var(--font-size__md);
     line-height: 1.5;
 }
 

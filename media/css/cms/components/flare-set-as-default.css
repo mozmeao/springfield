@@ -9,5 +9,5 @@
 }
 
 .fl-set-as-default .fl-copy-to-clipboard-button {
-    margin-block-start: var(--token-spacing-lg);
+    margin-block-start: var(--spacing__lg);
 }

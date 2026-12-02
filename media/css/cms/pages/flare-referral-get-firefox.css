@@ -10,19 +10,19 @@
 @layer page {
     /* Upper band - showcase */
     .fl-referral-get-firefox-page .fl-split-page-upper .fl-showcase {
-        background: var(--token-color-purple);
-        border-radius: var(--token-border-radius-xl);
+        background: var(--color__purple);
+        border-radius: var(--border-radius__xl);
         gap: 0;
-        margin-block: var(--token-spacing-lg) var(--fl-section-v-padding);
-        max-inline-size: calc(100% - var(--token-spacing-lg) * 2);
-        padding: var(--token-layout-sm) var(--token-spacing-lg);
+        margin-block: var(--spacing__lg) var(--section__v-padding);
+        max-inline-size: calc(100% - var(--spacing__lg) * 2);
+        padding: var(--layout__sm) var(--spacing__lg);
     }
 
     .fl-referral-get-firefox-page
         .fl-split-page-upper
         .fl-showcase
         .fl-showcase-heading {
-        font-size: var(--fl-theme-font-size-heading-md);
+        font-size: var(--font-size__heading-md);
     }
 
     .fl-referral-get-firefox-page
@@ -42,13 +42,13 @@
     }
 
     .fl-referral-get-firefox-page .fl-tabs button[role='tab'] {
-        border: 2px solid var(--token-color-light-purple);
+        border: 2px solid var(--color__light-purple);
         border-radius: 50%;
-        padding: var(--token-spacing-sm);
+        padding: var(--spacing__sm);
     }
 
     .fl-referral-get-firefox-page .fl-tabs [role='tab'][aria-selected='true'] {
-        background: var(--token-color-link-purple);
+        background: var(--color__link-purple);
         border-color: transparent;
     }
 
@@ -62,20 +62,20 @@
         align-items: center;
         display: flex;
         flex-direction: column;
-        gap: var(--token-spacing-md);
+        gap: var(--spacing__md);
         inline-size: 100%;
-        margin-block-end: var(--token-layout-sm);
+        margin-block-end: var(--layout__sm);
     }
 
     .fl-referral-get-firefox-page .referral-consent-label:not(.hidden) {
         align-items: center;
         cursor: pointer;
         display: flex;
-        gap: var(--token-spacing-sm);
+        gap: var(--spacing__sm);
     }
 
     .fl-referral-get-firefox-page .referral-consent-text {
-        font-size: var(--fl-theme-font-size-body-xs);
+        font-size: var(--font-size__body-xs);
     }
 
     /* Lower band */
@@ -91,7 +91,7 @@
 
     @media (--viewport-sm-up) {
         .fl-referral-get-firefox-page .fl-tabs .fl-tabs-nav[role='tablist'] {
-            gap: var(--token-spacing-lg);
+            gap: var(--spacing__lg);
         }
     }
 
@@ -116,11 +116,11 @@
 
     @media (--viewport-md-up) {
         .fl-referral-get-firefox-page {
-            --section-border-radius: var(--token-border-radius-xl);
+            --section-border-radius: var(--border-radius__xl);
         }
 
         .fl-referral-get-firefox-page .fl-split-page-upper .fl-showcase {
-            max-inline-size: calc(100% - var(--token-border-radius-md) * 2);
+            max-inline-size: calc(100% - var(--border-radius__md) * 2);
         }
 
         .fl-referral-get-firefox-page
@@ -132,12 +132,12 @@
 
         /* tabs */
         .fl-referral-get-firefox-page .fl-tabs .fl-tabs-nav[role='tablist'] {
-            gap: var(--token-spacing-2xs);
+            gap: var(--spacing__2xs);
         }
 
         .fl-referral-get-firefox-page .fl-tabs button[role='tab'] {
-            border-radius: var(--token-border-radius-md);
-            padding: var(--token-spacing-sm) var(--token-spacing-xl);
+            border-radius: var(--border-radius__md);
+            padding: var(--spacing__sm) var(--spacing__xl);
         }
     }
 
@@ -148,7 +148,7 @@
 
         /* tabs */
         .fl-referral-get-firefox-page .fl-tabs .fl-tabs-nav[role='tablist'] {
-            gap: var(--token-spacing-lg);
+            gap: var(--spacing__lg);
         }
     }
 }

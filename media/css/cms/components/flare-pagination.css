@@ -12,8 +12,8 @@
 
 .fl-pagination-prev .fl-button,
 .fl-pagination-next .fl-button {
-    border-radius: var(--token-border-radius-3xs);
-    padding-inline: var(--token-spacing-md);
+    border-radius: var(--border-radius__3xs);
+    padding-inline: var(--spacing__md);
 }
 
 .fl-pagination-next {

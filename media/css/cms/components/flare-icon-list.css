@@ -6,7 +6,7 @@
 
 .fl-icon-text-list {
     columns: 24ch 2;
-    gap: var(--token-spacing-xl);
+    gap: var(--spacing__xl);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -16,12 +16,12 @@
     align-items: center;
     break-inside: avoid;
     display: flex;
-    gap: var(--token-layout-3xs);
+    gap: var(--layout__3xs);
     margin-block-end: 0;
-    padding-block: var(--token-spacing-sm);
+    padding-block: var(--spacing__sm);
 }
 
 .fl-icon-text-list .fl-icon-wrap {
-    background: var(--icon-text-list-icon-bg);
-    color: var(--fl-theme-color-text);
+    background: var(--icon-text-list__icon-bg);
+    color: var(--color__text);
 }

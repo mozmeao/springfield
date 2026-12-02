@@ -11,9 +11,9 @@
 // keep them in step with media/css/cms/variables/flare-{light,dark}-theme.css. Mirrored rather
 // than imported because those files take the bundle from ~600 bytes to ~35 KB.
 :root {
-    --routing-resolver-background: #fff; // --token-color-white
-    --routing-resolver-text: #15141a; // --token-color-black-4
-    --routing-resolver-link: #6132bc; // --token-color-link-purple
+    --routing-resolver-background: #fff; // --color__white
+    --routing-resolver-text: #15141a; // --color__black-4
+    --routing-resolver-link: #6132bc; // --color__link-purple
     // Named only, never loaded: with no @font-face the brand face is used when the visitor
     // already has it and falls through to the system stack otherwise, so this costs no request.
     --routing-resolver-font: 'Mozilla Text VF', -apple-system, 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', sans-serif;
@@ -24,9 +24,9 @@
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --routing-resolver-background: #210340; // --token-color-dark-purple
-        --routing-resolver-text: #fff; // --token-color-white
-        --routing-resolver-link: #c7a8ff; // --token-color-soft-purple-4
+        --routing-resolver-background: #210340; // --color__dark-purple
+        --routing-resolver-text: #fff; // --color__white
+        --routing-resolver-link: #c7a8ff; // --color__soft-purple-4
     }
 }
 

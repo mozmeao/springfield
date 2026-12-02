@@ -24,22 +24,19 @@
 .whatsnew-nova .fl-split-page-upper:has(.fl-featured-image-section) {
     background: linear-gradient(
         180deg,
-        var(--upper-page-theme-color, var(--token-color-dark-purple))
-            calc(100% - var(--fl-theme-main-border-radius)),
-        var(--token-color-soft-purple)
-            calc(100% - var(--fl-theme-main-border-radius))
+        var(--upper-page__theme-color, var(--color__dark-purple))
+            calc(100% - var(--border-radius__main)),
+        var(--color__soft-purple) calc(100% - var(--border-radius__main))
     );
 }
 
 .whatsnew-nova .fl-split-page-upper .fl-featured-image-section {
     background: linear-gradient(
         180deg,
-        var(--token-color-dark-purple) 0,
-        var(--token-color-purple) 240px,
-        var(--token-color-purple)
-            calc(100% - var(--fl-theme-main-border-radius)),
-        var(--token-color-soft-purple)
-            calc(100% - var(--fl-theme-main-border-radius))
+        var(--color__dark-purple) 0,
+        var(--color__purple) 240px,
+        var(--color__purple) calc(100% - var(--border-radius__main)),
+        var(--color__soft-purple) calc(100% - var(--border-radius__main))
     );
 }
 
@@ -67,9 +64,9 @@
     background: none;
     border-radius: 0;
     display: block;
-    font-weight: var(--token-font-weight-regular);
+    font-weight: var(--font-weight__regular);
     line-height: normal;
-    margin-block-end: var(--token-spacing-lg);
+    margin-block-end: var(--spacing__lg);
     padding: 0;
 }
 
@@ -87,13 +84,12 @@
     .fl-featured-image-section-heading
     .fl-subheading {
     margin-inline: auto;
-    max-inline-size: var(--token-width-desktop-content-sm);
+    max-inline-size: var(--width__desktop-content-sm);
 }
 
 .whatsnew-nova .fl-split-page-upper .fl-featured-image-section-media {
     max-inline-size: calc(
-        var(--token-width-desktop-wide-banner) +
-            (var(--fl-section-h-padding) * 2)
+        var(--width__desktop-wide-banner) + (var(--section__h-padding) * 2)
     );
     position: relative;
 }
@@ -122,14 +118,14 @@
             bottom center / min(2000px, 100%) 100% no-repeat,
         linear-gradient(
             180deg,
-            var(--token-color-purple) 0%,
+            var(--color__purple) 0%,
             #40147a 10%,
             #4f2197 22%,
             #6333c0 34%,
-            var(--token-color-light-purple) 46%,
+            var(--color__light-purple) 46%,
             #a888ee 64%,
             #dccef9 80%,
-            var(--token-color-soft-purple) 100%
+            var(--color__soft-purple) 100%
         );
     content: '';
     inset-block: -120px 0;
@@ -148,8 +144,8 @@
     .fl-featured-image-section
     .fl-scroll-to-see-more {
     background-color: rgba(97, 50, 188, 0.8);
-    font-size: var(--fl-theme-font-size-body-xs);
-    padding: var(--token-spacing-sm) var(--token-spacing-xl);
+    font-size: var(--font-size__body-xs);
+    padding: var(--spacing__sm) var(--spacing__xl);
 }
 
 /* The pill stays pinned to the bottom of the screen while the hero's bottom
