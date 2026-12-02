@@ -861,6 +861,17 @@ def test_blog_all_topic_filter_filters_articles(privacy_articles, rf):
         assert superheading and topic.name in superheading.get_text()
 
 
+def test_blog_all_renders_back_link(blog_index, rf):
+    url = blog_index.full_url + blog_index.reverse_subpage("all_route")
+    response = blog_index.all_route(rf.get(url))
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    back_link = soup.find("a", class_="fl-blog-back-link")
+    assert back_link
+    assert back_link["href"] == blog_index.url
+    assert "Blog Home" in back_link.get_text()
+
+
 def test_blog_topic_tag_filter_pagination_urls_include_tag_param(paginated_tagged_topic, rf):
     index_page, topic, tag = paginated_tagged_topic
     url = index_page.full_url + index_page.reverse_subpage("topic_route", args=[topic.slug])
