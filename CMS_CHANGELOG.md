@@ -1,3 +1,7 @@
+## 2026-12-01
+
+- Smart Window pages show the "Try Smart Window" button in the UK. The "Show Smart Window button" option is now "US, Canada, France, and UK only", and pages already using it include UK visitors from when this deploys.
+
 ## 2026-11-30
 
 - Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.
