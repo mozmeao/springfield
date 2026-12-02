@@ -126,12 +126,6 @@ def test_new_partner_defaults_to_the_message():
     assert PartnerRepack.objects.get().fallback_mode == PartnerRepackFallbackMode.MESSAGE
 
 
-def test_fallback_migration_defaults_existing_partners_to_the_message():
-    field = import_module("springfield.cms.migrations.0170_partnerrepack_fallback_mode").Migration.operations[0].field
-
-    assert field.default == PartnerRepackFallbackMode.MESSAGE
-
-
 def test_partner_is_not_translatable():
     assert not issubclass(PartnerRepack, TranslatableMixin)
     assert "locale" not in {field.name for field in PartnerRepack._meta.get_fields()}

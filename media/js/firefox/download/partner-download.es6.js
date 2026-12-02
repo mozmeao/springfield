@@ -9,8 +9,6 @@ import Plausible from '../../base/plausible/plausible.es6';
 const BITNESS_WAIT_MS = 500;
 const DOWNLOAD_DELAY_MS = 1000;
 const ATTRIBUTION_WAIT_MS = 2000;
-// The campaign other mobile download buttons use when the page has none.
-const DEFAULT_MOBILE_CAMPAIGN = 'fxcomdefault';
 
 const UNAVAILABLE_REASONS = {
     device: 'device',
@@ -74,19 +72,18 @@ PartnerDownload.findLink = (container, platform, x64) => {
 
 /**
  * Find regular Firefox for an immediate partner's visitor who has no build: the desktop
- * download on Windows and macOS, or the store badge on phones.
+ * download on Windows and macOS, or the store button on phones.
  * @param {HTMLElement} container
  * @param {String} platform
- * @param {Boolean} x64
  * @returns {HTMLAnchorElement|null}
  */
-PartnerDownload.findFallbackLink = (container, platform, x64) => {
+PartnerDownload.findFallbackLink = (container, platform) => {
     const link = (section, version) =>
         container.querySelector(
             `[data-state="${section}"] .download-list [data-download-version="${version}"]`
         );
     if (platform === 'windows') {
-        return link('device', x64 ? 'win64' : 'win');
+        return link('device', 'win');
     }
     if (platform === 'osx') {
         return link('device', 'osx');
@@ -114,11 +111,11 @@ PartnerDownload.isArm = () =>
  */
 PartnerDownload.getState = (site, builds, link) => {
     const platform = site.platform;
-    if (platform === 'android' || platform === 'ios') {
-        return 'device';
-    }
     if (site.isFirefox()) {
         return 'firefox';
+    }
+    if (platform === 'android' || platform === 'ios') {
+        return 'device';
     }
     if (platform === 'linux') {
         if (builds.linux === 'available') {
@@ -276,23 +273,22 @@ PartnerDownload.startDownload = (link) => {
 };
 
 /**
- * Send a phone to the store after `delay`, unless the visitor taps a link first.
- * @param {HTMLElement} container
- * @param {HTMLAnchorElement} link - the store badge
+ * Send a phone to the store after `delay`, unless the visitor clicks anything or leaves first.
+ * @param {HTMLAnchorElement} link - the store button
  * @param {Promise} delay
  * @returns {Promise}
  */
-PartnerDownload.redirectToStore = (container, link, delay) => {
-    let tapped = false;
-    container
-        .querySelector('[data-state="store"]')
-        .addEventListener('click', (event) => {
-            if (event.target.closest('a')) {
-                tapped = true;
-            }
-        });
+PartnerDownload.redirectToStore = (link, delay) => {
+    let cancelled = false;
+    const cancel = () => {
+        cancelled = true;
+    };
+    document.addEventListener('click', cancel, true);
+    window.addEventListener('pagehide', cancel);
     return delay.then(() => {
-        if (tapped) {
+        document.removeEventListener('click', cancel, true);
+        window.removeEventListener('pagehide', cancel);
+        if (cancelled) {
             return;
         }
         try {
@@ -302,39 +298,6 @@ PartnerDownload.redirectToStore = (container, link, delay) => {
         }
         PartnerDownload.redirect(link.href);
     });
-};
-
-/**
- * Add the page's campaign to App Store links, keeping each link's country.
- * @param {HTMLElement} container
- */
-PartnerDownload.attributeAppStoreLinks = (container) => {
-    // Not in the partner-download bundle: cms/base-flare.html loads it for every page in
-    // `stub_attribution`. Without it, the links keep the campaign they were rendered with.
-    const mobileAttribution = window.Mozilla.MobileAttribution;
-    if (!mobileAttribution) {
-        return;
-    }
-    let campaign;
-    try {
-        campaign =
-            mobileAttribution.getCampaign(
-                document.documentElement,
-                window.location.search
-            ) || DEFAULT_MOBILE_CAMPAIGN;
-    } catch (error) {
-        // A malformed campaign in the URL leaves the links as rendered.
-        return;
-    }
-    const query = new URL(mobileAttribution.getStoreUrl(campaign, false))
-        .search;
-    for (const link of container.querySelectorAll(
-        'a[href^="https://apps.apple.com/"]'
-    )) {
-        const url = new URL(link.href);
-        url.search = query;
-        link.href = url.toString();
-    }
 };
 
 /**
@@ -362,56 +325,42 @@ PartnerDownload.begin = () => {
     const attributionDeadline = wait(ATTRIBUTION_WAIT_MS);
 
     return Promise.resolve()
-        .then(() => PartnerDownload.attributeAppStoreLinks(container))
         .then(() => PartnerDownload.isX64())
         .then((x64) => {
-            const link = PartnerDownload.findLink(
-                container,
-                window.site.platform,
-                x64
-            );
-            const state = PartnerDownload.getState(
+            const platform = window.site.platform;
+            let link = PartnerDownload.findLink(container, platform, x64);
+            let state = PartnerDownload.getState(
                 window.site,
                 container.dataset,
                 link
             );
-            // Phones reach 'device' before the Firefox check in getState, so check it here too:
-            // visitors already using Firefox always see the message.
+            const reason = UNAVAILABLE_REASONS[state];
+            const mode = document.documentElement.getAttribute(
+                'data-download-partner-mode'
+            );
             const fallbackLink =
-                container.dataset.mode === 'immediate' &&
+                mode === 'immediate' &&
                 (state === 'language' || state === 'device') &&
-                !window.site.isFirefox() &&
-                PartnerDownload.findFallbackLink(
-                    container,
-                    window.site.platform,
-                    x64
-                );
-
+                PartnerDownload.findFallbackLink(container, platform);
             if (fallbackLink) {
-                PartnerDownload.sendUnavailableEvent(
-                    container,
-                    UNAVAILABLE_REASONS[state]
-                );
-                if (fallbackLink.closest('[data-state="store"]')) {
-                    PartnerDownload.showState(container, 'store');
-                    return PartnerDownload.redirectToStore(
-                        container,
-                        fallbackLink,
-                        downloadDelay
-                    ).then(() => 'store');
-                }
-                PartnerDownload.showState(container, 'download');
-                return Promise.all([
-                    downloadDelay,
-                    PartnerDownload.waitForAttribution(attributionDeadline)
-                ]).then(() => {
-                    PartnerDownload.startDownload(fallbackLink);
-                    return 'download';
-                });
+                link = fallbackLink;
+                state =
+                    platform === 'android' || platform === 'ios'
+                        ? 'store'
+                        : 'download';
             }
 
             PartnerDownload.showState(container, state);
+            if (reason) {
+                PartnerDownload.sendUnavailableEvent(container, reason);
+            }
 
+            if (state === 'store') {
+                return PartnerDownload.redirectToStore(
+                    link,
+                    downloadDelay
+                ).then(() => state);
+            }
             if (state === 'download') {
                 return Promise.all([
                     downloadDelay,
@@ -420,12 +369,6 @@ PartnerDownload.begin = () => {
                     PartnerDownload.startDownload(link);
                     return state;
                 });
-            }
-            if (UNAVAILABLE_REASONS[state]) {
-                PartnerDownload.sendUnavailableEvent(
-                    container,
-                    UNAVAILABLE_REASONS[state]
-                );
             }
             return state;
         })

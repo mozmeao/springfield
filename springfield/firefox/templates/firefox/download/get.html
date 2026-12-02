@@ -20,8 +20,8 @@
 
 {% block page_og_desc %}{{ ftl('firefox-desktop-download-og-desc') }}{% endblock %}
 
-{# Adds the partner and its fallback mode to every download event sent from this page. #}
-{% block html_attrs %}data-download-partner="{{ partner.slug }}" data-download-partner-mode="{{ partner.fallback_mode }}"{% endblock %}
+{# Adds the partner and its fallback mode to every download event, and makes the partner the default campaign. #}
+{% block html_attrs %}data-download-partner="{{ partner.slug }}" data-download-partner-mode="{{ partner.fallback_mode }}" data-stub-attribution-campaign="{{ partner.slug }}"{% endblock %}
 
 {% block canonical_urls %}<meta name="robots" content="noindex,follow">{% endblock %}
 
@@ -44,7 +44,7 @@
 
 {% block main_class %}c-partner-download{% endblock %}
 
-{% block main_attrs %} data-partner="{{ partner.slug }}" data-lang="{{ partner_lang }}" data-windows="{{ options.windows.state }}" data-osx="{{ options.mac.state }}" data-linux="{{ options.linux.state }}" data-mode="{{ partner.fallback_mode }}"{% endblock %}
+{% block main_attrs %} data-partner="{{ partner.slug }}" data-lang="{{ partner_lang }}" data-windows="{{ options.windows.state }}" data-osx="{{ options.mac.state }}" data-linux="{{ options.linux.state }}"{% endblock %}
 
 {# The page script unhides the section for the visitor's state. #}
 {% block content %}
@@ -113,21 +113,21 @@
     <section class="fl-section" data-state="language" hidden>
       <div class="fl-section-container fl-download-support">
         <h1 class="fl-heading fl-heading-size-3 text-center">{{ ftl('partner-download-language-not-available', partner=partner_name) }}</h1>
-        {{ download_firefox(force_direct=true, dom_id='partner-download-language', button_class='fl-button') }}
+        {{ download_firefox(force_direct=true, dom_id='partner-download-language', button_class='fl-button', default_campaign=partner.slug) }}
       </div>
     </section>
 
     <section class="fl-section" data-state="device" hidden>
       <div class="fl-section-container fl-download-support">
         <h1 class="fl-heading fl-heading-size-3 text-center">{{ ftl('partner-download-device-not-available', partner=partner_name) }}</h1>
-        {{ download_firefox(force_direct=true, dom_id='partner-download-device', button_class='fl-button') }}
+        {{ download_firefox(force_direct=true, dom_id='partner-download-device', button_class='fl-button', default_campaign=partner.slug) }}
       </div>
     </section>
 
     <section class="fl-section" data-state="store" hidden>
       <div class="fl-section-container fl-download-support">
         <h1 class="fl-heading fl-heading-size-3 text-center">{{ ftl('partner-download-taking-you-to-store') }}</h1>
-        {{ download_firefox(force_direct=true, dom_id='partner-download-store', button_class='fl-button') }}
+        {{ download_firefox(force_direct=true, dom_id='partner-download-store', button_class='fl-button', default_campaign=partner.slug) }}
       </div>
     </section>
 

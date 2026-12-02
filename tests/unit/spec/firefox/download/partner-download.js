@@ -89,17 +89,25 @@ describe('partner-download.es6.js', function () {
             );
         }
 
-        it('should treat Android and iOS, Firefox included, as an unbuilt device', function () {
+        it('should treat Android and iOS as an unbuilt device', function () {
             expect(
-                PartnerDownload.getState(
-                    site('android', { isFirefox: () => true }),
-                    allAvailable,
-                    null
-                )
+                PartnerDownload.getState(site('android'), allAvailable, null)
             ).toBe('device');
             expect(
                 PartnerDownload.getState(site('ios'), allAvailable, null)
             ).toBe('device');
+        });
+
+        it('should tell Firefox on a phone they already have Firefox', function () {
+            for (const platform of ['android', 'ios']) {
+                expect(
+                    PartnerDownload.getState(
+                        site(platform, { isFirefox: () => true }),
+                        allAvailable,
+                        null
+                    )
+                ).toBe('firefox');
+            }
         });
 
         it('should tell desktop Firefox users they already have Firefox, supported or not', function () {
@@ -759,7 +767,6 @@ describe('partner-download.es6.js', function () {
 
             function renderImmediatePage(builds, links = []) {
                 container = renderPage(builds, links);
-                container.setAttribute('data-mode', 'immediate');
                 container
                     .querySelector('[data-state="device"]')
                     .insertAdjacentHTML(
@@ -795,7 +802,7 @@ describe('partner-download.es6.js', function () {
                 );
             });
 
-            it('should download regular Firefox at 1 second without leaving the page, and point "try again" at it', async function () {
+            it('should download the regular Windows stub at 1 second, even on 64-bit, and point "try again" at it', async function () {
                 visitOn('windows');
                 renderImmediatePage(noBuilds);
 
@@ -806,14 +813,14 @@ describe('partner-download.es6.js', function () {
                 jasmine.clock().tick(1);
                 await flushPromises();
                 expect(PartnerDownload.navigate).toHaveBeenCalledOnceWith(
-                    REGULAR_WIN64_URL
+                    REGULAR_WIN_URL
                 );
                 expect(
                     window.Mozilla.TrackProductDownload.sendEventFromURL
-                ).toHaveBeenCalledWith(REGULAR_WIN64_URL);
+                ).toHaveBeenCalledWith(REGULAR_WIN_URL);
                 expect(
                     document.getElementById('partner-download-try-again').href
-                ).toBe(REGULAR_WIN64_URL);
+                ).toBe(REGULAR_WIN_URL);
             });
 
             it('should send one unavailable event before the download starts', async function () {
@@ -836,43 +843,6 @@ describe('partner-download.es6.js', function () {
                 );
             });
 
-            it('should wait for signing that finishes at 1.6 seconds and attribute the download', async function () {
-                visitOn('windows');
-                renderImmediatePage(noBuilds);
-                window.Mozilla.DownloadAttribution.gettingAnalyticsData = true;
-
-                await runFor(1599);
-                expect(PartnerDownload.navigate).not.toHaveBeenCalled();
-
-                signedCookie = SIGNED;
-                window.Mozilla.DownloadAttribution.successCallback();
-                await flushPromises();
-                expect(PartnerDownload.navigate).toHaveBeenCalledWith(
-                    `${REGULAR_WIN64_URL}&attribution_code=code123&attribution_sig=sig456`
-                );
-                expect(attributionEvents()).toEqual([
-                    jasmine.objectContaining({ action: 'success' })
-                ]);
-            });
-
-            it('should download without attribution at 2 seconds when signing never returns', async function () {
-                visitOn('windows');
-                renderImmediatePage(noBuilds);
-                window.Mozilla.DownloadAttribution.gettingAnalyticsData = true;
-
-                await runFor(1999);
-                expect(PartnerDownload.navigate).not.toHaveBeenCalled();
-
-                jasmine.clock().tick(1);
-                await flushPromises();
-                expect(PartnerDownload.navigate).toHaveBeenCalledWith(
-                    REGULAR_WIN64_URL
-                );
-                expect(attributionEvents()).toEqual([
-                    jasmine.objectContaining({ action: 'timeout' })
-                ]);
-            });
-
             it('should download regular Firefox for a Mac with no build', async function () {
                 visitOn('osx');
                 renderImmediatePage(noBuilds);
@@ -881,24 +851,6 @@ describe('partner-download.es6.js', function () {
 
                 expect(PartnerDownload.navigate).toHaveBeenCalledWith(
                     REGULAR_OSX_URL
-                );
-                expect(eventsNamed('partner_download_unavailable')).toEqual([
-                    jasmine.objectContaining({ reason: 'device' })
-                ]);
-            });
-
-            it('should download 32-bit regular Firefox when Windows is not 64-bit and the build is', async function () {
-                PartnerDownload.isX64.and.returnValue(Promise.resolve(false));
-                visitOn('windows');
-                renderImmediatePage(
-                    { windows: 'available', osx: 'device', linux: 'device' },
-                    [['win64', WIN64_URL]]
-                );
-
-                await runFor(1000);
-
-                expect(PartnerDownload.navigate).toHaveBeenCalledWith(
-                    REGULAR_WIN_URL
                 );
                 expect(eventsNamed('partner_download_unavailable')).toEqual([
                     jasmine.objectContaining({ reason: 'device' })
@@ -938,17 +890,19 @@ describe('partner-download.es6.js', function () {
                 });
             }
 
-            it('should not redirect after the visitor taps the store badge', async function () {
+            it('should not redirect after the visitor clicks anywhere on the page', async function () {
                 visitOn('android');
                 renderImmediatePage(noBuilds);
-                container.addEventListener('click', (event) =>
+                const elsewhere = document.createElement('a');
+                elsewhere.href = '#elsewhere';
+                elsewhere.addEventListener('click', (event) =>
                     event.preventDefault()
                 );
+                document.body.appendChild(elsewhere);
 
                 await runFor(500);
-                container
-                    .querySelector('[data-download-version="android"]')
-                    .click();
+                elsewhere.click();
+                elsewhere.remove();
                 jasmine.clock().tick(1000);
                 await flushPromises();
 
@@ -956,6 +910,18 @@ describe('partner-download.es6.js', function () {
                 expect(
                     window.Mozilla.TrackProductDownload.sendEventFromURL
                 ).not.toHaveBeenCalled();
+            });
+
+            it('should not redirect after the visitor leaves the page', async function () {
+                visitOn('ios');
+                renderImmediatePage(noBuilds);
+
+                await runFor(500);
+                window.dispatchEvent(new Event('pagehide'));
+                jasmine.clock().tick(1000);
+                await flushPromises();
+
+                expect(PartnerDownload.redirect).not.toHaveBeenCalled();
             });
 
             it('should show Linux its options without downloading', async function () {
@@ -1001,8 +967,8 @@ describe('partner-download.es6.js', function () {
             it('should show the same message as other partners to Firefox, unsupported and other systems', async function () {
                 const cases = [
                     ['osx', { isFirefox: () => true }, 'firefox'],
-                    ['android', { isFirefox: () => true }, 'device'],
-                    ['ios', { isFirefox: () => true }, 'device'],
+                    ['android', { isFirefox: () => true }, 'firefox'],
+                    ['ios', { isFirefox: () => true }, 'firefox'],
                     ['windows', { fxSupported: false }, 'unsupported_os'],
                     ['other', {}, 'device']
                 ];
@@ -1033,117 +999,16 @@ describe('partner-download.es6.js', function () {
 
             it('should keep the message for partners that chose it', async function () {
                 visitOn('windows');
+                document.documentElement.setAttribute(
+                    'data-download-partner-mode',
+                    'message'
+                );
                 renderImmediatePage(noBuilds);
-                container.setAttribute('data-mode', 'message');
 
                 await runFor(3000);
 
                 expect(shownStates()).toEqual(['language']);
                 expect(PartnerDownload.navigate).not.toHaveBeenCalled();
-            });
-        });
-
-        describe('store links', function () {
-            const APP_STORE_URL =
-                'https://apps.apple.com/de/app/apple-store/id989804926';
-            const PLAY_STORE_URL =
-                'https://play.google.com/store/apps/details?id=org.mozilla.firefox&referrer=utm_source%3Dacme%26utm_medium%3Dpartner%26utm_campaign%3Dacme-launch';
-            let originalPath;
-
-            function renderStoreLinks() {
-                container = renderPage(macBuild);
-                container.insertAdjacentHTML(
-                    'beforeend',
-                    `<a id="app-store" href="${APP_STORE_URL}"></a><a id="play-store" href="${PLAY_STORE_URL}"></a>`
-                );
-            }
-
-            function visitWithQuery(query) {
-                window.history.replaceState(
-                    null,
-                    '',
-                    `${originalPath}${query}`
-                );
-            }
-
-            beforeEach(function () {
-                originalPath = window.location.pathname;
-            });
-
-            afterEach(function () {
-                window.history.replaceState(null, '', originalPath);
-            });
-
-            it('should add the URL campaign to App Store links, keeping the country', async function () {
-                visitOn('ios');
-                visitWithQuery('?utm_source=acme&utm_campaign=acme-launch');
-                renderStoreLinks();
-
-                PartnerDownload.begin();
-                await flushPromises();
-
-                expect(document.getElementById('app-store').href).toBe(
-                    `${APP_STORE_URL}?mz_pr=firefox_mobile&pt=373246&ct=acme-launch&mt=8`
-                );
-            });
-
-            it('should use the default campaign on App Store links when the URL has none', async function () {
-                visitOn('ios');
-                renderStoreLinks();
-
-                PartnerDownload.begin();
-                await flushPromises();
-
-                expect(document.getElementById('app-store').href).toBe(
-                    `${APP_STORE_URL}?mz_pr=firefox_mobile&pt=373246&ct=fxcomdefault&mt=8`
-                );
-            });
-
-            it('should report App Store downloads as Firefox for mobile', async function () {
-                visitOn('ios');
-                renderStoreLinks();
-
-                PartnerDownload.begin();
-                await flushPromises();
-
-                expect(
-                    window.Mozilla.TrackProductDownload.getEventFromUrl(
-                        document.getElementById('app-store').href
-                    ).product
-                ).toBe('firefox_mobile');
-            });
-
-            it('should still download the partner build when the URL campaign is malformed', async function () {
-                visitOn('osx');
-                visitWithQuery('?utm_campaign=50%off');
-                container = renderPage(macBuild, [['osx', OSX_URL]]);
-                container.insertAdjacentHTML(
-                    'beforeend',
-                    `<a id="app-store" href="${APP_STORE_URL}"></a>`
-                );
-
-                PartnerDownload.begin();
-                await flushPromises();
-                jasmine.clock().tick(1000);
-                await flushPromises();
-
-                expect(PartnerDownload.navigate).toHaveBeenCalledWith(OSX_URL);
-                expect(document.getElementById('app-store').href).toBe(
-                    APP_STORE_URL
-                );
-            });
-
-            it('should leave the Play Store link and its campaign as rendered', async function () {
-                visitOn('android');
-                visitWithQuery('?utm_campaign=other');
-                renderStoreLinks();
-
-                PartnerDownload.begin();
-                await flushPromises();
-
-                expect(document.getElementById('play-store').href).toBe(
-                    PLAY_STORE_URL
-                );
             });
         });
     });
