@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import json
+from collections import defaultdict
 from uuid import uuid4
 
 from django.conf import settings
@@ -26,12 +27,12 @@ from wagtail.admin.rich_text.converters.html_to_contentstate import (
     PageLinkElementHandler,
 )
 from wagtail.admin.ui.menus.pages import PageMenuItem
-from wagtail.admin.ui.tables import LiveStatusTagColumn, UpdatedAtColumn
+from wagtail.admin.ui.tables import LiveStatusTagColumn, UpdatedAtColumn, UsageCountColumn
 from wagtail.documents.rich_text import DocumentLinkHandler
 from wagtail.documents.rich_text.contentstate import DocumentLinkElementHandler
 from wagtail.fields import StreamField
 from wagtail.images.views.chooser import viewset as image_chooser_viewset
-from wagtail.models import Locale as WagtailLocale, TranslatableMixin
+from wagtail.models import Locale as WagtailLocale, Page, ReferenceIndex, TranslatableMixin
 from wagtail.rich_text import LinkHandler
 from wagtail.rich_text.pages import PageLinkHandler
 from wagtail.snippets.models import register_snippet
@@ -48,6 +49,7 @@ from springfield.cms.admin_views import (
     WorkspaceView,
     create_translation_sharing_link,
 )
+from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, resolve_synced_block
 from springfield.cms.blocks import regenerate_analytics_ids
 from springfield.cms.images.tags import ImageTagViewSet
 from springfield.cms.images.views import SpringfieldImageIndexView, SpringfieldImageUploadView, inline_edit_image
@@ -67,6 +69,7 @@ from springfield.cms.models import (
     ScrollToSeeMoreSnippet,
     SetAsDefaultSnippet,
     SmartWindowExplainerPage,
+    SyncedBlockSnippet,
     Tag,
     WhatsNewPage2026,
 )
@@ -771,6 +774,50 @@ class PencilBannerSnippetViewSet(LocaleDefaultingSnippetViewSet):
     list_display = ["title_plain", "locale", "live"]
 
 
+def get_pages_usage_for_snippets(snippets):
+    """The ids of the pages referencing each snippet, keyed by the snippet's pk as a string."""
+    pages = defaultdict(set)
+    for to_object_id, object_id in ReferenceIndex.get_references_to_in_bulk(snippets).values_list("to_object_id", "object_id"):
+        pages[to_object_id].add(object_id)
+    return pages
+
+
+def get_synced_block_translations(snippets):
+    """Every translation of the given synced blocks, the given ones included."""
+    translation_keys = {snippet.translation_key for snippet in snippets}
+    return list(SyncedBlockSnippet.objects.filter(translation_key__in=translation_keys).only("translation_key", "locale"))
+
+
+class SyncedBlockIndexView(LocaleDefaultingIndexView):
+    def get_table(self, object_list):
+        # Translated pages keep referencing the default-locale snippet, so usage is counted
+        # across all translations of a synced block and a page placing it twice counts once.
+        translations = get_synced_block_translations(object_list)
+        pages_by_snippet = get_pages_usage_for_snippets(translations)
+        default_locale_id = WagtailLocale.get_default().pk
+        pages_by_translation_key = defaultdict(set)
+        default_locale_pks = {}
+        for translation in translations:
+            pages_by_translation_key[translation.translation_key] |= pages_by_snippet[str(translation.pk)]
+            if translation.locale_id == default_locale_id:
+                default_locale_pks[translation.translation_key] = translation.pk
+        for snippet in object_list:
+            snippet.usage_count = len(pages_by_translation_key[snippet.translation_key])
+            # shortcut: links to the default-locale snippet's usage page, which misses pages that chose a
+            # translation directly; list every translation's references in a custom usage view if editors need them.
+            usage_pk = default_locale_pks.get(snippet.translation_key, snippet.pk)
+            snippet.usage_url = reverse("wagtailsnippets_cms_syncedblocksnippet:usage", args=[usage_pk])
+        return super().get_table(object_list)
+
+
+class SyncedBlockSnippetViewSet(LocaleDefaultingSnippetViewSet):
+    model = SyncedBlockSnippet
+    index_view_class = SyncedBlockIndexView
+    menu_label = "Synced blocks"
+    list_display = ["name", "block_type", "locale", LiveStatusTagColumn(), UsageCountColumn("usage_count", label="Usage")]
+    search_fields = ["name"]
+
+
 class PartnerRepackViewSet(SnippetViewSet):
     model = PartnerRepack
     menu_label = "Partner downloads"
@@ -799,6 +846,7 @@ for _viewset in (
     ScrollToSeeMoreSnippetViewSet,
     PencilBannerSnippetViewSet,
     NavigationSnippetViewSet,
+    SyncedBlockSnippetViewSet,
     PartnerRepackViewSet,
 ):
     register_snippet(_viewset)
@@ -855,27 +903,6 @@ def regenerate_analytics_ids_on_copy(request, page, new_page):
 FREEFORM_H1_PAGE_TYPES = (FreeFormPage2026, SmartWindowExplainerPage, WhatsNewPage2026)
 
 
-def block_renders_a_heading(block):
-    """True when the block carries heading text, and so occupies a level in the page's
-    heading hierarchy.
-
-    Notifications are excluded: they have a headline field, but render it as plain text
-    inside the notification body rather than as a heading element.
-    """
-    if block.block_type == "notification" or not isinstance(block.value, dict):
-        return False
-    heading = block.value.get("heading")
-    return bool((heading and heading.get("heading_text")) or block.value.get("headline"))
-
-
-def block_has_display_conditions(block):
-    if not isinstance(block.value, dict):
-        return False
-    block_settings = block.value.get("settings")
-    show_to = (block_settings and block_settings.get("show_to")) or block.value.get("show_to")
-    return bool(show_to and show_to.has_conditions)
-
-
 def leading_conditional_blocks(page):
     """The conditional heading blocks at the top of `page`, each of which renders as an h1.
 
@@ -889,11 +916,14 @@ def leading_conditional_blocks(page):
     else:
         blocks = list(page.upper_content) + list(page.content)
     for block in blocks:
-        if not block_renders_a_heading(block):
+        resolved = resolve_synced_block(block)
+        if not resolved:
             continue
-        if not block_has_display_conditions(block):
+        if not block_renders_a_heading(resolved):
+            continue
+        if not block_has_display_conditions(resolved):
             break
-        leading.append(block)
+        leading.append(resolved)
     return leading
 
 
@@ -919,6 +949,60 @@ def warn_about_leading_conditional_blocks(request, page):
         "Check that their display conditions cover every visitor exactly once — overlapping conditions show more than "
         "one h1, and gaps leave visitors with none.",
     )
+
+
+@hooks.register("before_delete_snippet")
+def protect_used_synced_blocks(request, instances):
+    """Refuse to delete a synced block that pages still reference, since they would lose the block in
+    every language, and warn before deleting a translation, since its pages fall back to another language."""
+    if not instances or not isinstance(instances[0], SyncedBlockSnippet):
+        return None
+
+    pages_by_snippet = get_pages_usage_for_snippets(instances)
+    used_snippets = [snippet for snippet in instances if pages_by_snippet[str(snippet.pk)]]
+    for snippet in used_snippets:
+        page_count = len(pages_by_snippet[str(snippet.pk)])
+        messages.error(
+            request,
+            f'"{snippet}" is used on {page_count} page{"" if page_count == 1 else "s"}. Remove it from those pages before deleting it.',
+        )
+    if used_snippets:
+        return redirect("wagtailsnippets_cms_syncedblocksnippet:list")
+
+    if request.method == "GET":
+        translations = get_synced_block_translations(instances)
+        pages_by_translation = get_pages_usage_for_snippets(translations)
+        used_translation_keys = {translation.translation_key for translation in translations if pages_by_translation[str(translation.pk)]}
+        for snippet in instances:
+            if snippet.translation_key in used_translation_keys:
+                messages.warning(
+                    request,
+                    f'Pages in {snippet.locale.get_display_name()} that show "{snippet}" will fall back to another language once it is deleted.',
+                )
+    return None
+
+
+@hooks.register("before_unpublish")
+def protect_live_synced_blocks(request, instance):
+    """Refuse to unpublish a synced block that live pages in its language show, since they would lose the block.
+
+    Translated pages reference the default-locale snippet, so the pages are found through every translation.
+    """
+    if not isinstance(instance, SyncedBlockSnippet):
+        return None
+
+    pages_by_translation = get_pages_usage_for_snippets(get_synced_block_translations([instance]))
+    page_ids = set().union(*pages_by_translation.values())
+    # shortcut: ignores pages in locales that fall back to this one; count them too if FALLBACK_LOCALES grows.
+    page_count = Page.objects.live().filter(pk__in=page_ids, locale_id=instance.locale_id).count()
+    if not page_count:
+        return None
+
+    messages.error(
+        request,
+        f'"{instance}" is used on {page_count} published page{"" if page_count == 1 else "s"}. Remove it from those pages before unpublishing it.',
+    )
+    return redirect("wagtailsnippets_cms_syncedblocksnippet:list")
 
 
 @hooks.register("register_admin_urls")
