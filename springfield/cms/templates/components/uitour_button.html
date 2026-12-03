@@ -26,8 +26,8 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
       data-treatment-tag-name="{{ treatment_tag_name|escape }}"
     {% endif %}
   >
-    {% if icon_name and icon_position == "left" %}
-      {% set extra_class = "fl-icon-left" %}
+    {% if icon_name and icon_position == "before" %}
+      {% set extra_class = "fl-icon-before" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true
@@ -35,8 +35,8 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
       />
     {% endif %}
     {{ label }}
-    {% if icon_name and icon_position == "right" %}
-      {% set extra_class = "fl-icon-right" %}
+    {% if icon_name and icon_position == "after" %}
+      {% set extra_class = "fl-icon-after" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true

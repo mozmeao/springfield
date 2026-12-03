@@ -41,7 +41,7 @@ def share_page(placeholder_images):
                             "settings": {
                                 "theme": "",
                                 "icon": "",
-                                "icon_position": "right",
+                                "icon_position": "after",
                                 "analytics_id": "",
                                 "show_default_browser_checkbox": False,
                             },

@@ -67,9 +67,13 @@ from springfield.cms.blocks import (
     IconChoiceBlock,
     IconListItemValue,
     IconListWithImageBlock,
+    IconPositionBlock,
     ImageVariantsBlock,
     ImpactDashBlock,
     MobileStoreQRCodeBlock,
+    NavLinkBlock,
+    NavWhatsNewLinkBlock,
+    NavWhatsNextLinkBlock,
     NotificationBlock,
     OverridableQRCodeURLBlock,
     QRCodeBlock,
@@ -77,6 +81,7 @@ from springfield.cms.blocks import (
     QRCodeURLBlock,
     QuoteBlock,
     RelatedArticleBlock,
+    RoadmapItemBlock,
     SectionBlock,
     SetAsDefaultButtonBlock,
     ShowcaseBlock,
@@ -84,6 +89,7 @@ from springfield.cms.blocks import (
     SpringfieldLinkBlock,
     TabBlock,
     TabsBlock,
+    TagBlock,
     TextFieldBlock,
     TopicBlock,
     TwoColumnCardBlock,
@@ -234,7 +240,7 @@ _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 _BTN_SETTINGS = {
     "theme": "",
     "icon": "",
-    "icon_position": "right",
+    "icon_position": "after",
     "analytics_id": "00000000-0000-0000-0000-000000000001",
 }
 
@@ -399,10 +405,10 @@ def assert_button_attributes(
     if icon:
         icon_span = button_element.find("span", class_="fl-icon")
         assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
-        if icon_position == "left":
-            assert "fl-icon-left" in icon_span["class"]
+        if icon_position == "before":
+            assert "fl-icon-before" in icon_span["class"]
         else:
-            assert "fl-icon-right" in icon_span["class"]
+            assert "fl-icon-after" in icon_span["class"]
     assert button_element["data-cta-uid"] == analytics_id
     if cta_position:
         assert button_element["data-cta-position"] == cta_position
@@ -456,10 +462,10 @@ def assert_download_button_attributes(
     if icon:
         icon_span = button_element.find("span", class_="fl-icon")
         assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
-        if icon_position == "left":
-            assert "fl-icon-left" in icon_span["class"]
+        if icon_position == "before":
+            assert "fl-icon-before" in icon_span["class"]
         else:
-            assert "fl-icon-right" in icon_span["class"]
+            assert "fl-icon-after" in icon_span["class"]
     assert button_element["data-cta-uid"] == analytics_id
     if cta_position:
         assert button_element["data-cta-position"] == cta_position
@@ -515,9 +521,9 @@ def assert_tag_attributes(tag_element: BeautifulSoup, tag_data: dict):
     icon_span = tag_element.find("span", class_="fl-icon")
     assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
     if icon_position == "before":
-        assert "icon-left" in icon_span["class"]
+        assert "fl-icon-before" in icon_span["class"]
     else:
-        assert "icon-right" in icon_span["class"]
+        assert "fl-icon-after" in icon_span["class"]
 
 
 def assert_section_heading_attributes(section_element: BeautifulSoup, heading_data: dict, index: int):
@@ -5063,7 +5069,7 @@ _DOWNLOAD_BUTTON_CONTEXT = {
     "cta_text": "Get Firefox",
     "block_position": "test-position",
     "icon_name": "",
-    "icon_position": "right",
+    "icon_position": "after",
     "exclude_unsupported_content": True,
     "enable_marketing_attribution": False,
     "show_default_browser_checkbox": False,
@@ -5404,6 +5410,8 @@ def test_roadmap_list_section_block(index_page, rf):
                 assert learn_more_button["href"] == add_utm_parameters(context, learn_more_url)
                 expected_learn_more_text = f"{item_value['title']} - Learn more"
                 assert learn_more_button["data-cta-text"] == expected_learn_more_text
+                learn_more_icon = learn_more_button.find("span", class_="fl-icon-forward")
+                assert learn_more_icon and "fl-icon-after" in learn_more_icon["class"]
                 learn_more_analytics_id = item_value.get("learn_more_analytics_id", "")
                 if learn_more_analytics_id:
                     assert learn_more_button["data-cta-uid"] == learn_more_analytics_id
@@ -5422,11 +5430,11 @@ def test_roadmap_list_section_block(index_page, rf):
                 if secondary_analytics_id:
                     assert secondary_button["data-cta-uid"] == secondary_analytics_id
                 secondary_icon = item_value.get("secondary_button_icon", "")
-                secondary_icon_position = item_value.get("secondary_button_icon_position", "right")
+                secondary_icon_position = item_value.get("secondary_button_icon_position", "after")
                 if secondary_icon:
-                    assert item_el.find("span", class_=f"fl-icon-{secondary_icon}")
-                    icon_wrapper = item_el.find("span", class_=f"fl-icon-{secondary_icon_position}")
-                    assert icon_wrapper, f"Expected icon position {secondary_icon_position} for item {item_number}"
+                    secondary_icon_el = secondary_button.find("span", class_=f"fl-icon-{secondary_icon}")
+                    assert secondary_icon_el, f"Expected icon {secondary_icon} on the secondary button of item {item_number}"
+                    assert f"fl-icon-{secondary_icon_position}" in secondary_icon_el["class"]
 
 
 # ---------------------------------------------------------------------------
@@ -7513,3 +7521,36 @@ def test_code_block_saved_without_a_caption_can_be_translated():
     value = block.to_python({"code": "print('hi')"})
 
     assert StreamFieldSegmentExtractor(None).handle_block(block, value)[0].string.data == ""
+
+
+@pytest.mark.parametrize(
+    "block, field_name, label, default",
+    [
+        (ButtonBlock().child_blocks["settings"], "icon_position", "Icon position", "after"),
+        (UITourButtonBlock().child_blocks["settings"], "icon_position", "Icon position", "after"),
+        (TagBlock(), "icon_position", "Icon position", "before"),
+        (RoadmapItemBlock(), "secondary_button_icon_position", "Primary Button Icon Position", "after"),
+        (NavLinkBlock(), "icon_position", "Icon position", "before"),
+        (NavWhatsNewLinkBlock(), "icon_position", "Icon position", "before"),
+        (NavWhatsNextLinkBlock(), "icon_position", "Icon position", "before"),
+    ],
+)
+def test_icon_position_fields_offer_before_and_after_text(block, field_name, label, default):
+    field = block.child_blocks[field_name]
+    assert isinstance(field, IconPositionBlock)
+    assert field.label == label
+    assert field.get_default() == default
+    assert [(value, str(text)) for value, text in field.field.choices if value] == [("before", "Before text"), ("after", "After text")]
+
+
+@pytest.mark.parametrize("icon_position", ["before", "after"])
+def test_button_renders_its_icon_before_or_after_the_label(rf, icon_position):
+    block, raw = _button_block_and_value("button", custom_label="Download")
+    raw["settings"].update(icon="forward", icon_position=icon_position)
+
+    soup = BeautifulSoup(block.render(block.to_python(raw), context=_render_context(rf.get("/"))), "html.parser")
+
+    icon = soup.find("span", class_="fl-icon-forward")
+    assert f"fl-icon-{icon_position}" in icon["class"]
+    html = soup.a.decode_contents()
+    assert (html.index("fl-icon-forward") < html.index("Download")) == (icon_position == "before")
