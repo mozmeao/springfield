@@ -107,6 +107,26 @@ def test_alias_locale_feed_lists_fallback_tags_when_the_alias_locale_record_exis
     assert categories == ["Privacy", "VPN"]
 
 
+def test_alias_locale_feed_leaves_out_a_tag_whose_alias_translation_is_a_draft(client, db):
+    """A tag translated into the alias locale but not yet published is hidden, as
+    get_localized() hides it, rather than replaced by the fallback locale's live tag."""
+    index = create_blog("en-US")
+    en_gb_locale = LocaleFactory(language_code="en-GB")
+    tag = BlogTag.objects.create(name="VPN", slug="test-unit-vpn", locale=index.locale)
+    draft_translation = tag.copy_for_translation(en_gb_locale)
+    draft_translation.live = False
+    draft_translation.save()
+    article = BlogArticlePage.objects.get()
+    article.tags.add(tag)
+    article.save()
+    alias_url = index.url.replace("/en-US/", "/en-GB/", 1)
+
+    response = client.get(alias_url + "feed/")
+
+    categories = [element.text for element in ElementTree.fromstring(response.content).iter("category")]
+    assert categories == ["Privacy"]
+
+
 @pytest.fixture
 def italian_site_without_a_blog(db):
     """An Italian homepage but no Italian blog, as on the live site."""

@@ -52,17 +52,19 @@ RESERVED_ARTICLE_SLUGS = ("all", "topics", "feed")
 
 
 def get_localized_snippets_by_slug(snippet_model, slugs):
-    """Live snippets with these slugs in the active locale, keyed by slug. A slug missing
-    there falls back to the active locale's FALLBACK_LOCALES entry, as get_localized() does,
-    so an alias locale (e.g. en-GB) shows its fallback locale's tags and topics."""
+    """Live snippets with these slugs in the active locale, keyed by slug. A slug with no
+    translation there falls back to the active locale's FALLBACK_LOCALES entry, as
+    get_localized() does, so an alias locale (e.g. en-GB) shows its fallback locale's tags
+    and topics. As in get_localized(), a draft translation in the active locale hides the
+    slug rather than falling back."""
     active_code = SpringfieldLocale.get_active().language_code
     locale_codes = [active_code, getattr(settings, "FALLBACK_LOCALES", {}).get(active_code)]
-    snippets = snippet_model.objects.filter(slug__in=slugs, locale__language_code__in=[code for code in locale_codes if code]).live()
+    snippets = snippet_model.objects.filter(slug__in=slugs, locale__language_code__in=[code for code in locale_codes if code])
     snippets_by_slug = {}
     for snippet in snippets.select_related("locale"):
         if snippet.slug not in snippets_by_slug or snippet.locale.language_code == active_code:
             snippets_by_slug[snippet.slug] = snippet
-    return snippets_by_slug
+    return {slug: snippet for slug, snippet in snippets_by_slug.items() if snippet.live}
 
 
 def cache_localized_tags(articles, hidden_translation_keys=()):
