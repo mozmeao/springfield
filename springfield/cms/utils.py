@@ -60,7 +60,8 @@ def route_fallback_page_for_locale(request, locale_code, url_path):
     page tree (e.g. 'es-MX') the way Wagtail routes any request, so a RoutablePage's
     routes (e.g. the blog's feed/ and topics/) are found as well as plain pages.
     url_path is the bare path without locale prefix.
-    Returns Wagtail's RouteResult (page, args, kwargs) or None.
+    Returns Wagtail's RouteResult (page, args, kwargs) or None. Its page is the specific
+    instance (e.g. a BlogIndexPage, not a bare Page), so its serve() can be called directly.
     """
     fallback_locale_code = getattr(settings, "FALLBACK_LOCALES", {}).get(locale_code)
     if not fallback_locale_code:
@@ -83,6 +84,8 @@ def route_fallback_page_for_locale(request, locale_code, url_path):
 
     path_components = [component for component in url_path.split("/") if component]
     try:
+        # Page.route() calls .specific on each child it descends into, but returns `self`
+        # for an empty path, so the root must be specific too for a homepage request.
         return locale_root.specific.route(request, path_components)
     except Http404:
         return None
