@@ -380,7 +380,7 @@ def test_contact_page_clean_rejects_a_form_id_on_other_endpoints(
     assert exc_info.value.message_dict == {"basket_form_id": [f"Only {BASKET_INTAKE_PATH} uses a form id."]}
 
 
-def test_contact_page_basket_field_map_lists_every_submitted_field_by_label(minimal_site: Site) -> None:
+def test_contact_page_basket_field_map_lists_every_submitted_field_by_label() -> None:
     form_fields = get_form_field_variants_with_fieldsets()
     page = ContactPage(title="Field map", slug="field-map", form_fields=form_fields)
 
@@ -392,7 +392,7 @@ def test_contact_page_basket_field_map_lists_every_submitted_field_by_label(mini
     assert field_map["opt_in"] == "By checking this box, you agree to the terms and conditions."
 
 
-def test_contact_page_basket_field_map_keeps_non_ascii_labels_readable(minimal_site: Site) -> None:
+def test_contact_page_basket_field_map_keeps_non_ascii_labels_readable() -> None:
     label = 'Größe "Firma"'
     page = ContactPage(
         title="Feldzuordnung",

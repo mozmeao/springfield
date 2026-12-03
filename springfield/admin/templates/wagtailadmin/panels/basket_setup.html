@@ -1,5 +1,9 @@
-{# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. #}
 {% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
 {% load i18n wagtailadmin_tags %}
 {% trans "Basket setup" as toggle_text %}
 {% trans "Set up the basket form route" as dialog_title %}
@@ -13,6 +17,7 @@
     {% dialog_toggle dialog_id="basket-setup-dialog" classname="button button-secondary" text=toggle_text %}
   </div>
   {% dialog id="basket-setup-dialog" title=dialog_title %}
+    <p class="help">{% trans "These values come from the last saved version of this page. Save your changes first to see them here." %}</p>
     <ol>
       <li class="w-mt-6">
         <p>
