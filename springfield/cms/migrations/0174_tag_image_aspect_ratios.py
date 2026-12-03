@@ -41,7 +41,7 @@ def tag_aspect_ratios(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0172_smartwindowpage_allow_uk"),
+        ("cms", "0173_partnerrepack_fallback_mode"),
         ("taggit", "0006_rename_taggeditem_content_type_object_id_taggit_tagg_content_8fc721_idx"),
         ("contenttypes", "0002_remove_content_type_name"),
     ]

@@ -11,7 +11,7 @@ from taggit.models import Tag
 
 pytestmark = pytest.mark.django_db
 
-migration = importlib.import_module("springfield.cms.migrations.0173_tag_image_aspect_ratios")
+migration = importlib.import_module("springfield.cms.migrations.0174_tag_image_aspect_ratios")
 
 
 def test_backfill_tags_existing_images(make_image):
