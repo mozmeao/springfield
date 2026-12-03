@@ -190,6 +190,7 @@
 
 /* Form fields */
 --theme-form-field-background: var(--token-color-soft-purple);
+--theme-form-field-background-error: var(--token-color-white);
 --theme-form-field-background-focus: var(--token-color-white);
 --theme-form-field-border-color: transparent;
 --theme-form-field-border-color-error: var(--token-color-error-red);
