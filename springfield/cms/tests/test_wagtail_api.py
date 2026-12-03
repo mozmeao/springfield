@@ -199,6 +199,19 @@ def test_unmatched_api_paths_are_never_cached(client, switch_state, method, path
 
 
 @pytest.mark.parametrize("switch_state", [True, False])
+@pytest.mark.parametrize("path", ["not-an-endpoint/", "pages/1/actions/copy/"])
+def test_unsafe_requests_to_unmatched_api_paths_are_not_csrf_rejected(switch_state, path):
+    # The catch-all must answer like the API (an uncacheable 404), not with Django's HTML CSRF 403
+    client = Client(enforce_csrf_checks=True)
+
+    with override_switch(WAGTAIL_API_SWITCH, active=switch_state):
+        response = client.post(f"{API_ROOT}{path}", data="{}", content_type="application/json")
+
+    assert response.status_code == 404
+    assert response["Cache-Control"] == NEVER_CACHE
+
+
+@pytest.mark.parametrize("switch_state", [True, False])
 def test_api_miss_is_not_redirected_to_a_matching_cms_page(client, minimal_site, switch_state):
     # The CMS locale fallback would otherwise read "api" as a locale and redirect to /en-US/v3-preview/
     SimpleRichTextPageFactory(parent=minimal_site.root_page, slug="v3-preview", live=True)

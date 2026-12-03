@@ -16,6 +16,7 @@ import functools
 from django.http import Http404, HttpResponseNotFound
 from django.urls import re_path
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
 
 import waffle
 from wagtail.api.v3.urls import api
@@ -39,6 +40,7 @@ def require_wagtail_api_switch(view_func):
     return switched_view
 
 
+@csrf_exempt  # Like Ninja's views; otherwise CsrfViewMiddleware answers unsafe requests with an HTML 403 first
 def api_not_found(request, *args, **kwargs):
     raise Http404
 
