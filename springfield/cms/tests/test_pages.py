@@ -592,6 +592,7 @@ def test_smart_window_page_content_blocks(smart_window_page: SmartWindowPage, rf
         heading_text = BeautifulSoup(slide["value"]["heading"]["heading_text"], "html.parser").get_text()
         heading_el = controls[i].find(class_="fl-sliding-carousel-heading-text")
         assert heading_el and heading_text in heading_el.get_text()
+        assert heading_el.name == "h2"
 
     # Line cards: 2 cards, no buttons
     article_list = content_region.find("div", class_="fl-stacked-article-list")

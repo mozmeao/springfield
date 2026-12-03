@@ -3690,14 +3690,17 @@ def test_sliding_carousel_block(index_page, placeholder_images, rf):
     upper = soup.find("div", class_="fl-split-page-upper")
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
+    assert len(soup.find_all("h1")) == 1
 
     for region in [upper, lower]:
-        carousel_el = region.find("div", class_="fl-sliding-carousel")
+        carousel = region.find("div", class_="fl-sliding-carousel")
+        # The page gives blocks without a heading block_level 1, so slide titles are h2.
+        assert {heading_element.name for heading_element in carousel.find_all(class_="fl-sliding-carousel-heading-text")} == {"h2"}
 
-        controls = carousel_el.find_all("li", class_="fl-sliding-carousel-control")
+        controls = carousel.find_all("li", class_="fl-sliding-carousel-control")
         assert len(controls) == len(slides)
 
-        slide_panels = carousel_el.find_all("div", class_="fl-sliding-carousel-slide")
+        slide_panels = carousel.find_all("div", class_="fl-sliding-carousel-slide")
         assert len(slide_panels) == len(slides)
 
         # First control is active
@@ -3728,6 +3731,21 @@ def test_sliding_carousel_block(index_page, placeholder_images, rf):
 
             # Media rendered in slide panel
             assert slide_panels[i].find("img")
+
+
+def test_sliding_carousel_block_on_a_single_column_page(index_page, placeholder_images, rf):
+    page = get_sliding_carousel_test_page()
+    page.upper_content = []
+
+    response = page.serve(rf.get(page.get_full_url()))
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("div", class_="fl-split-page-upper") is None
+    assert len(soup.find_all("h1")) == 1
+    carousel = soup.find("div", class_="fl-sliding-carousel")
+    # Blocks without a heading get no block_level on a single-column page, so slide titles use the h2 fallback.
+    assert {heading_element.name for heading_element in carousel.find_all(class_="fl-sliding-carousel-heading-text")} == {"h2"}
 
 
 def test_smart_window_explainer_page(index_page, rf):
