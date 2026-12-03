@@ -2,6 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from urllib.parse import quote
+
 from django.conf import settings
 from django.template.loader import render_to_string
 
@@ -105,6 +107,7 @@ def download_firefox(
     locale_in_transition=False,
     download_location=None,
     force_arch=None,
+    default_campaign=None,
 ):
     """Output a "download firefox" button.
 
@@ -121,6 +124,7 @@ def download_firefox(
     :param locale_in_transition: Include the page locale in transitional download link.
     :param download_location: Specify the location of download button for
             GA reporting: 'primary cta', 'nav', 'sub nav', or 'other'.
+    :param default_campaign: Campaign for the store links when the URL has no utm_campaign.
     """
     show_desktop = platform in ["all", "desktop"]
     show_android = platform in ["all", "android"]
@@ -144,13 +148,20 @@ def download_firefox(
 
         utm_params.setdefault("utm_source", "www.firefox.com")
         utm_params.setdefault("utm_medium", "referral")
-        utm_params.setdefault("utm_campaign", "download")
+        utm_params.setdefault("utm_campaign", default_campaign or "download")
 
         builds = android_builds(channel, builds, utm_params)
 
     if show_ios:
         version = firefox_ios.latest_version(channel)
-        builds.append({"os": "ios", "os_pretty": "iOS", "download_link": firefox_ios.get_download_url()})
+        if default_campaign:
+            campaign = ctx["request"].GET.get("utm_campaign") or default_campaign
+            # No country, so Apple sends each visitor to the store for their Apple ID.
+            ios_link = firefox_ios.store_url.replace("/{country}/", "/")
+            ios_link += f"?mz_pr=firefox_mobile&pt=373246&ct={quote(campaign, safe='')}&mt=8"
+        else:
+            ios_link = firefox_ios.get_download_url()
+        builds.append({"os": "ios", "os_pretty": "iOS", "download_link": ios_link})
 
     # Get the native name for current locale
     langs = firefox_desktop.languages
