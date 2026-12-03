@@ -8,6 +8,9 @@
 
 {% block type_scale %}fl-scale-compact{% endblock %}
 
+{# No rate means 0 in the attribution JS, so analytics attribution never starts from this in-product page #}
+{% block stub_attribution_rate %}{% endblock %}
+
 
 {% block flare_header %}
   {% set theme = "dark" if page.blocks_to_render["upper_content"] else None %}
