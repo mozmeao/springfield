@@ -52,7 +52,7 @@ def get_card_variants() -> list[dict]:
                         "value": {
                             "spacing": "",
                             "buttons": [buttons["primary"]],
-                            "help_text": "",
+                            "supporting_text": "",
                         },
                         "id": "card0001-0000-0000-0000-000000000014",
                     },
@@ -122,7 +122,7 @@ def get_card_variants() -> list[dict]:
                         "value": {
                             "spacing": "",
                             "buttons": [buttons["primary"], buttons["secondary"]],
-                            "help_text": "",
+                            "supporting_text": "",
                         },
                         "id": "card0001-0000-0000-0000-000000000033",
                     },
@@ -284,7 +284,7 @@ def get_card_variants() -> list[dict]:
                         "value": {
                             "spacing": "",
                             "buttons": [buttons["link"]],
-                            "help_text": "",
+                            "supporting_text": "",
                         },
                         "id": "card0001-0000-0000-0000-000000000074",
                     },

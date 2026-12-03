@@ -17,7 +17,7 @@
   {% with buttons_class = row_classes|select|join(" ") %}
     {% include_block value.buttons %}
   {% endwith %}
-  {% if value.help_text %}
-    <div class="fl-button-row-help-text">{{ value.help_text|richtext }}</div>
+  {% if value.supporting_text %}
+    <div class="fl-button-row-supporting-text">{{ value.supporting_text|richtext }}</div>
   {% endif %}
 </div>
