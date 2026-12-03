@@ -1,3 +1,7 @@
+## 2026-12-01
+
+- Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
+
 ## 2026-12-02
 
 - Partner downloads have a "When there's no build for the visitor" choice. "Show a message" is the default and keeps today's behaviour; "Download Firefox straight away" is for partners whose build is only for attribution.
