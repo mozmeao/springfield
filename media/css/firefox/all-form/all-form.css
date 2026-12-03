@@ -95,10 +95,10 @@
 
     /* Flare's dark theme keeps form fields white, which glares against the dark panel. */
     @media (prefers-color-scheme: dark) {
-        /* On the wrapper, so they also win over Flare's .fl-field-error background. */
-        .c-choices .fl-field-wrap {
+        .c-choices {
             --theme-form-color: var(--fl-theme-color-text);
             --theme-form-field-background: var(--token-color-purple);
+            --theme-form-field-background-error: var(--token-color-purple);
             --theme-form-field-background-focus: var(--token-color-medium-purple);
         }
 
@@ -488,7 +488,7 @@
         &:has(option[value='ios']:checked) [data-hint-for='ios'],
         &:has(option[value='android']:checked) [data-hint-for='android'],
         &:has(option[value='linux']:checked) [data-hint-for='linux'] {
-            /* Not `revert`: that falls back to the browser's [hidden] rule. */
+            /* Not `revert`: by the spec, that falls back to the browser's [hidden] rule. */
             display: block;
         }
 
