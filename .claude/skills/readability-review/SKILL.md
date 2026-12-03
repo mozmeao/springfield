@@ -83,6 +83,14 @@ in one line, and the replacement.
       having a real name and more than one caller.
 - [ ] Nothing left behind: an obsolete branch, flag or helper that the change superseded
       is deleted, not parked next to its replacement.
+- [ ] No argument that significantly changes a shared method's behaviour for one caller.
+      Consider a new method whose name makes the use case explicit. A docstring that has
+      to explain an argument's shape or what it overrides means the argument is in the
+      wrong place.
+- [ ] A function returns a single value its name describes. A tuple only when its values
+      form a logical unit used as such, preferably a `NamedTuple`.
+- [ ] Added or changed functions and methods carry parameter and return type annotations;
+      untouched signatures are left alone.
 
 ### 4. Jinja templates
 
@@ -122,6 +130,11 @@ in one line, and the replacement.
       orthogonal concerns. Shared component assertions use and extend the module-level
       `assert_*` helpers (`springfield/cms/tests/test_blocks.py`).
 - [ ] Prefer keyword arguments over positional when calling methods with multiple arguments.
+- [ ] Each test lives in a test file that already exists for the code it exercises; no
+      new per-feature test file.
+- [ ] No new end-to-end test where an existing unit test already covers the behaviour.
+- [ ] An "is excluded" / "is not listed" assertion is preceded by one showing the item
+      exists or was listed, so the test can't pass vacuously.
 
 ## Reporting
 
