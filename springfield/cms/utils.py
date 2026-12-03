@@ -54,12 +54,13 @@ def get_page_for_request(*, request):
     return page
 
 
-def find_fallback_page_for_locale(locale_code, url_path):
+def route_fallback_page_for_locale(request, locale_code, url_path):
     """
-    For an alias locale (e.g. 'es-AR'), find the corresponding live page
-    in the fallback locale's page tree (e.g. 'es-MX').
-    url_path is the bare path without locale prefix (normalized internally).
-    Returns a Page instance or None.
+    For an alias locale (e.g. 'es-AR'), route url_path through the fallback locale's
+    page tree (e.g. 'es-MX') the way Wagtail routes any request, so a RoutablePage's
+    routes (e.g. the blog's feed/ and topics/) are found as well as plain pages.
+    url_path is the bare path without locale prefix.
+    Returns Wagtail's RouteResult (page, args, kwargs) or None.
     """
     fallback_locale_code = getattr(settings, "FALLBACK_LOCALES", {}).get(locale_code)
     if not fallback_locale_code:
@@ -80,14 +81,11 @@ def find_fallback_page_for_locale(locale_code, url_path):
         logger.exception("No root page translation found for fallback locale %r", fallback_locale_code)
         return None
 
-    # Normalize here; caller passes raw sub_path to avoid double normalization.
-    _url_path = url_path.strip("/")
-    if not _url_path:
-        # Homepage request: return the locale root page itself (if live).
-        return locale_root if locale_root.live else None
-    full_url_path = f"{locale_root.url_path}{_url_path}/"
-
-    return Page.objects.live().filter(url_path=full_url_path).first()
+    path_components = [component for component in url_path.split("/") if component]
+    try:
+        return locale_root.specific.route(request, path_components)
+    except Http404:
+        return None
 
 
 def get_cms_page_content_locales(page: Page) -> list[str]:

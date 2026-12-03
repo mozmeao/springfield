@@ -54,7 +54,7 @@ def create_alias_locales(apps, schema_editor):
         # /<alias-locale>/ — the fallback middleware handles those requests
         # and serves the canonical locale's content with the correct canonical
         # link.  The root page is a structural record; the fallback machinery
-        # (wagtail_serve_with_locale_fallback + find_fallback_page_for_locale)
+        # (wagtail_serve_with_locale_fallback + route_fallback_page_for_locale)
         # does not require it to exist.
         en_us_locale_root.copy(
             to=wagtail_root,
