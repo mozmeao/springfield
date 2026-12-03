@@ -1560,6 +1560,8 @@ class WhatsNewPage2026(
 ):
     """A 2026 version of the What's New page with optional upper/lower split layout."""
 
+    default_type_scale = TypeScale.COMPACT
+
     # Routing target variants are nested child WhatsNewPage2026 pages, so the type can
     # host itself. The index's "latest version" query reads only its *direct* children,
     # so these grandchildren never interfere with it.
