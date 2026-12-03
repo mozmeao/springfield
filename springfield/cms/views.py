@@ -9,7 +9,7 @@ from django.http import Http404, HttpResponseRedirect
 
 from wagtail.models import Locale as WagtailLocale, Site
 
-from springfield.cms.utils import find_fallback_page_for_locale, mark_locale_fallback_exempt
+from springfield.cms.utils import mark_locale_fallback_exempt, route_fallback_page_for_locale
 
 logger = logging.getLogger(__name__)
 
@@ -66,16 +66,17 @@ def _serve_fallback_page(request, lang_prefix, sub_path, fallback_locales):
     to other checks).
 
     View-restricted pages are never transparently served; they redirect to the
-    canonical URL so Wagtail's restriction enforcement fires there.
+    fallback locale's URL for the same path, so Wagtail's restriction enforcement
+    fires there.
     """
-    fallback_page = find_fallback_page_for_locale(lang_prefix, sub_path)
-    if not fallback_page:
+    route_result = route_fallback_page_for_locale(request=request, locale_code=lang_prefix, url_path=sub_path)
+    if not route_result:
         return None
 
-    if fallback_page.get_view_restrictions():
-        return HttpResponseRedirect(fallback_page.url)
+    page, args, kwargs = route_result
+    if page.get_view_restrictions():
+        return HttpResponseRedirect(f"/{fallback_locales[lang_prefix]}/{sub_path}")
 
-    specific_page = fallback_page.specific
     request.content_locale = fallback_locales[lang_prefix]
     # Note: we intentionally do NOT call translation.activate(request.content_locale)
     # here, even though it would make SpringfieldLocale.get_active() resolve
@@ -86,7 +87,7 @@ def _serve_fallback_page(request, lang_prefix, sub_path, fallback_locales):
     # template calls to generate links with the wrong locale prefix (es-MX).
     # Setting request.content_locale carries the fallback locale
     # into the render pipeline without disturbing URL generation.
-    return specific_page.serve(request)
+    return page.serve(request, *args, **kwargs)
 
 
 def wagtail_serve_with_locale_fallback(request, path=""):
