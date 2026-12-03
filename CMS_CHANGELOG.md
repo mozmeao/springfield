@@ -1,5 +1,13 @@
 ## 2026-12-01
 
+- Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
+
+## 2026-12-02
+
+- Partner downloads have a "When there's no build for the visitor" choice. "Show a message" is the default and keeps today's behaviour; "Download Firefox straight away" is for partners whose build is only for attribution.
+
+## 2026-12-01
+
 - Smart Window pages show the "Try Smart Window" button in the UK. The "Show Smart Window button" option is now "US, Canada, France, and UK only", and pages already using it include UK visitors from when this deploys.
 
 ## 2026-11-30
