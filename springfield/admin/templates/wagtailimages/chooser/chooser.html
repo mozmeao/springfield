@@ -1,0 +1,44 @@
+{% extends "wagtailimages/chooser/chooser.html" %}
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
+{% load i18n wagtailadmin_tags %}
+
+{% comment %} Wagtail's filter form, with the usage and collection filters side by side on one row. {% endcomment %}
+{% block filter_form %}
+    <form data-chooser-modal-search action="{{ results_url }}" method="GET" autocomplete="off" novalidate>
+        <div class="md:w-flex w-gap-8">
+            <ul class="fields w-grow">
+                {% for field in filter_form %}
+                    {% if field.name not in filter_form.row_field_names %}
+                        <li>{% formattedfield field %}</li>
+                    {% endif %}
+                {% endfor %}
+                <li class="md:w-flex w-gap-4">
+                    {% for field in filter_form %}
+                        {% if field.name in filter_form.row_field_names %}
+                            <div class="w-flex-1">{% formattedfield field %}</div>
+                        {% endif %}
+                    {% endfor %}
+                </li>
+                {% if popular_tags %}
+                    <li class="taglist w-label-3">
+                        <h3>{% trans 'Popular tags' %}</h3>
+                        {% for tag in popular_tags %}
+                            <a class="suggested-tag tag" href="{% url 'wagtailimages:index' %}?tag={{ tag.name|urlencode }}">{{ tag.name }}</a>
+                        {% endfor %}
+                    </li>
+                {% endif %}
+            </ul>
+            <fieldset class="w-pb-0">
+                <legend class="w-field__label w-mb-2">{% trans 'Layout' %}</legend>
+                <div id="layout-switch-control" class="w-layout-switch-control w-mb-8" data-chooser-modal-search-filter>
+                    {% include "wagtailimages/images/layout_toggle_button.html" %}
+                </div>
+            </fieldset>
+        </div>
+    </form>
+{% endblock %}
