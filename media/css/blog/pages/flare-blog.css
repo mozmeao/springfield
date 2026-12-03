@@ -316,8 +316,7 @@
     gap: var(--token-spacing-md);
 }
 
-/* The script unhides the arrows only while the row overflows. */
-.fl-blog-topics-filter:has(.fl-blog-topics-scroll-btn:not([hidden]))
+.fl-blog-topics-filter:has(.fl-blog-topics-scroll-btn:not([disabled]))
     .fl-blog-topics-all {
     display: none;
 }
