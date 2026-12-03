@@ -2,11 +2,10 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import logging
-from collections import defaultdict
 from http import HTTPStatus
 
 from django.conf import settings
-from django.http import HttpResponsePermanentRedirect, HttpResponseRedirect
+from django.http import Http404, HttpResponsePermanentRedirect, HttpResponseRedirect
 from django.utils.translation.trans_real import parse_accept_lang_header
 
 from wagtail.models import Page, Site
@@ -125,64 +124,57 @@ class CMSLocaleFallbackMiddleware:
             append_slash_needed = settings.APPEND_SLASH and not request.path.endswith("/")
             if append_slash_needed and _url_path:
                 _url_path += "/"
+            elif _url_path and not _url_path.endswith("/"):
+                # Every CMS URL ends in a slash, so a slash-less path that won't be
+                # canonicalised has no page to redirect to.
+                return response
 
-            # Now try to get hold of all the pages that exist in the CMS for the extracted path
-            # that are also in a locale that is acceptable to the user or maybe the fallback locale.
-            #
-            # We build full Wagtail url_paths by looking up the site root page's
-            # translations for each candidate locale.  This avoids hard-coding
+            # Route the path from each candidate locale's root page, in order of the
+            # visitor's preference, the way Wagtail routes any request, so that a
+            # RoutablePage's routes (e.g. the blog's feed/) are found as well as plain pages.
+            # The roots are the site root page's translations, which avoids hard-coding
             # the root slug.
 
             site = Site.objects.filter(is_default_site=True).select_related("root_page").first()
             if not site:
                 return response
 
-            root_page = site.root_page
-            # Fetch only (language_code, url_path) for candidate locale roots.
-            locale_root_paths = dict(
-                Page.objects.filter(
-                    translation_key=root_page.translation_key,
+            locale_roots = {
+                locale_root.locale.language_code: locale_root
+                for locale_root in Page.objects.filter(
+                    translation_key=site.root_page.translation_key,
                     locale__language_code__in=ranked_locales,
-                ).values_list("locale__language_code", "url_path")
-            )
+                ).select_related("locale")
+            }
+            path_components = [component for component in _url_path.split("/") if component]
 
-            possible_url_path_patterns = []
             for locale_code in ranked_locales:
-                root_url_path = locale_root_paths.get(locale_code)
-                if root_url_path:
-                    possible_url_path_patterns.append(f"{root_url_path}{_url_path}")
-
-            cms_pages_with_viable_locales = Page.objects.live().select_related("locale").filter(url_path__in=possible_url_path_patterns)
-
-            if cms_pages_with_viable_locales:
-                # OK, we have some candidate pages with that desired path and at least one
-                # viable locale. Let's try to send the user to their most preferred one.
-
-                # Evaluate the queryset just once, then explore the results in memory
-                lookup = defaultdict(list)
-                for page in cms_pages_with_viable_locales:
-                    lookup[page.locale.language_code].append(page)
-
-                for locale_code in ranked_locales:
-                    if locale_code in lookup:
-                        page_list = lookup[locale_code]
-                        # There _should_ only be one matching for this locale, but let's not assume
-                        if len(page_list) > 1:
-                            logger.warning(f"CMS 404-fallback problem - multiple pages with same path found: {page_list}")
-                        page = page_list[0]  # page_list should be a list of 1 item
-                        target = page.url
-                        if query_string := request.META.get("QUERY_STRING"):
-                            target = f"{target}?{query_string}"
-                        # Pure trailing-slash canonicalisation within the same locale → 301.
-                        # Cross-locale fallbacks remain 302 (Accept-Language dependent).
-                        if append_slash_needed and locale_code == lang_prefix:
-                            return HttpResponsePermanentRedirect(target)
-                        return HttpResponseRedirect(target)
-
-                # Note: we can make this more efficient by leveraging the cached page tree
-                # (once the work to pre-cache the page tree lands)
+                target = self._get_routed_url(request, locale_roots.get(locale_code), path_components)
+                if target is None:
+                    continue
+                if query_string := request.META.get("QUERY_STRING"):
+                    target = f"{target}?{query_string}"
+                # Pure trailing-slash canonicalisation within the same locale → 301.
+                # Cross-locale fallbacks remain 302 (Accept-Language dependent).
+                if append_slash_needed and locale_code == lang_prefix:
+                    return HttpResponsePermanentRedirect(target)
+                return HttpResponseRedirect(target)
 
         return response
+
+    def _get_routed_url(self, request, locale_root, path_components):
+        """The URL that path_components route to under locale_root, or None when locale_root
+        is None or nothing there matches. For a RoutablePage route, the route's part of the
+        path is appended to the page's own URL."""
+        if locale_root is None:
+            return None
+        try:
+            page, _args, _kwargs = locale_root.specific.route(request, path_components)
+        except Http404:
+            return None
+        page_components = [component for component in page.url_path[len(locale_root.url_path) :].split("/") if component]
+        route_components = path_components[len(page_components) :]
+        return page.url + "".join(f"{component}/" for component in route_components)
 
     def _has_null_byte(self, request):
         if "\x00" in request.path:
