@@ -71,6 +71,8 @@ class FullBlogTests(TestCase):
 
         heading = hero.find("h2", class_="fl-heading")
         assert heading and first_article.title in heading.get_text()
+        heading_link = heading.find("a", class_="fl-link")
+        assert heading_link and heading_link["href"] == first_article.get_url()
 
         topic = hero.find(class_="fl-superheading")
         assert topic and first_article.topic.name in topic.get_text()
