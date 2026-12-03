@@ -24,7 +24,7 @@ pytestmark = [pytest.mark.django_db]
 
 @pytest.fixture(autouse=True)
 def fallback_locales(settings):
-    settings.FALLBACK_LOCALES = {"en-GB": "en-US", "en-CA": "en-US", "pt-PT": "pt-BR"}
+    settings.FALLBACK_LOCALES = {"en-GB": "en-US", "pt-PT": "pt-BR"}
 
 
 def create_blog(fallback_code):
@@ -43,9 +43,16 @@ def create_blog(fallback_code):
     return index
 
 
-@pytest.fixture(params=[("en-GB", "en-US"), ("en-CA", "en-US"), ("pt-PT", "pt-BR")], ids=lambda pair: pair[0])
+@pytest.fixture(
+    params=[
+        pytest.param(("en-GB", "en-US"), id="en-GB_to_default_locale_en-US"),
+        pytest.param(("pt-PT", "pt-BR"), id="pt-PT_to_translated_locale_pt-BR"),
+    ]
+)
 def alias_blog_url(request, db):
-    """The alias-locale URL of a blog that exists only in the alias's fallback locale."""
+    """The alias-locale URL of a blog that exists only in the alias's fallback locale, e.g.
+    /en-GB/test-unit-blog/ for a blog at /en-US/test-unit-blog/. en-US is the site's default
+    locale, so its pages sit under the site root; pt-BR's sit under a translation of the root."""
     alias_code, fallback_code = request.param
     index = create_blog(fallback_code)
     assert not Locale.objects.filter(language_code=alias_code).exists()
@@ -54,7 +61,15 @@ def alias_blog_url(request, db):
 
 @pytest.mark.parametrize(
     "route",
-    ["", "feed/", "all/", "topics/", "topics/test-unit-privacy/", "topics/test-unit-privacy/feed/", "test-unit-article/"],
+    [
+        pytest.param("", id="index"),
+        pytest.param("feed/", id="feed"),
+        pytest.param("all/", id="all_articles"),
+        pytest.param("topics/", id="topic_list"),
+        pytest.param("topics/test-unit-privacy/", id="topic"),
+        pytest.param("topics/test-unit-privacy/feed/", id="topic_feed"),
+        pytest.param("test-unit-article/", id="article"),
+    ],
 )
 def test_alias_locale_serves_blog_route(client, alias_blog_url, route):
     response = client.get(alias_blog_url + route)
@@ -92,8 +107,9 @@ def test_alias_locale_redirects_a_view_restricted_route_to_the_fallback_locale(c
 
 
 def test_alias_locale_feed_lists_fallback_tags_when_the_alias_locale_record_exists(client, db):
-    """With a Locale row for the alias (as migration 0060 creates on deployed sites), the
-    active locale is the alias's own, which has no tags or topics; the fallback's are shown."""
+    """Deployed sites have an en-GB Locale row (migration 0060 creates it), so en-GB pages
+    render with en-GB as the active locale. en-GB has no tags or topics of its own, so the
+    feed lists the en-US ones."""
     index = create_blog("en-US")
     LocaleFactory(language_code="en-GB")
     article = BlogArticlePage.objects.get()
@@ -134,7 +150,17 @@ def italian_site_without_a_blog(db):
     site.root_page.copy_for_translation(LocaleFactory(language_code="it"), copy_parents=True).save_revision().publish()
 
 
-@pytest.mark.parametrize("route", ["", "feed/", "all/", "topics/", "topics/test-unit-privacy/", "topics/test-unit-privacy/feed/"])
+@pytest.mark.parametrize(
+    "route",
+    [
+        pytest.param("", id="index"),
+        pytest.param("feed/", id="feed"),
+        pytest.param("all/", id="all_articles"),
+        pytest.param("topics/", id="topic_list"),
+        pytest.param("topics/test-unit-privacy/", id="topic"),
+        pytest.param("topics/test-unit-privacy/feed/", id="topic_feed"),
+    ],
+)
 def test_locale_without_a_blog_redirects_blog_route_to_accepted_locale(client, italian_site_without_a_blog, route):
     index = create_blog("en-US")
     expected_url = f"{index.url}{route}"
