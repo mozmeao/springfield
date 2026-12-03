@@ -174,10 +174,6 @@
     text-align: center;
 }
 
-.fl-blog-topics-list.is-header {
-    justify-content: center;
-}
-
 .fl-blog-topics-list.is-topics-page {
     border-block-end: none;
     justify-content: center;
@@ -218,8 +214,9 @@
     margin-inline-start: 12px;
 }
 
-/* Prevent the last tag in carousel from ending faded. "All topics" is last child. */
-.fl-blog-topics-list.is-carousel .fl-tag:nth-last-child(2) {
+/* Prevent the last tag in carousel from ending faded. "All topics" follows it, except on the blog home. */
+.fl-blog-topics-list.is-carousel .fl-tag:has(+ .fl-blog-topics-all),
+.fl-blog-topics-list.is-carousel .fl-tag:last-child {
     margin-inline-end: 12px;
 }
 
@@ -319,20 +316,31 @@
     gap: var(--token-spacing-md);
 }
 
-.fl-blog-topics-filter:has(.fl-blog-topics-scroll-btn:not([disabled]))
-    .fl-blog-topics-list.is-carousel {
-    justify-content: start;
-}
-
-.fl-blog-topics-filter:has(.fl-blog-topics-scroll-btn:not([disabled]))
+/* The script unhides the arrows only while the row overflows. */
+.fl-blog-topics-filter:has(.fl-blog-topics-scroll-btn:not([hidden]))
     .fl-blog-topics-all {
     display: none;
 }
 
 .fl-blog-topics-filter .fl-blog-topics-list {
     flex-wrap: nowrap;
+    justify-content: start;
     overflow-x: auto;
+    scroll-padding-inline: 12px;
     scrollbar-width: none;
+}
+
+/* Blog home topics: one scrolling row on mobile, wrapped from md up. */
+.fl-blog-topics-header {
+    border-block-end: 1px solid var(--fl-subtle-border-color);
+    display: flex;
+    flex-direction: column;
+    gap: var(--token-spacing-sm);
+    padding-block-end: var(--token-spacing-lg);
+}
+
+.fl-blog-topics-header .fl-blog-topics-all {
+    text-align: center;
 }
 
 .fl-blog-topics-filter .fl-blog-topics-list::-webkit-scrollbar {
@@ -358,6 +366,44 @@
 
 .fl-blog-topics-scroll-btn[hidden] {
     display: none;
+}
+
+[dir='rtl'] .fl-blog-topics-scroll-btn .fl-icon {
+    transform: scaleX(-1);
+}
+
+@media (pointer: coarse) {
+    .fl-blog-topics-scroll-btn {
+        display: none;
+    }
+}
+
+@media (pointer: coarse) and (--viewport-below-md) {
+    .fl-blog-topics-filter .fl-blog-topics-list.is-carousel {
+        --mask-image-content: linear-gradient(
+            to right,
+            transparent,
+            #000 var(--fl-section-h-padding),
+            #000 calc(100% - var(--fl-section-h-padding)),
+            transparent
+        );
+        inline-size: calc(100% + var(--fl-section-h-padding) * 2);
+        margin-inline: calc(var(--fl-section-h-padding) * -1);
+        scroll-padding-inline: var(--fl-section-h-padding);
+    }
+
+    .fl-blog-topics-filter
+        .fl-blog-topics-list.is-carousel
+        .fl-tag:first-child {
+        margin-inline-start: var(--fl-section-h-padding);
+    }
+
+    .fl-blog-topics-filter
+        .fl-blog-topics-list.is-carousel
+        .fl-tag:has(+ .fl-blog-topics-all),
+    .fl-blog-topics-filter .fl-blog-topics-list.is-carousel .fl-tag:last-child {
+        margin-inline-end: var(--fl-section-h-padding);
+    }
 }
 
 /* Featured */
@@ -813,7 +859,36 @@
     }
 }
 
+@media (--viewport-below-md) {
+    .fl-page-blog-index > .fl-main > .fl-section:first-child {
+        padding-block-start: var(--token-layout-3xs);
+    }
+
+    .fl-page-blog-index .fl-blog-index-header .fl-heading-group,
+    .fl-page-blog-index
+        .fl-blog-index-header:not(:has(.fl-heading-group))
+        .fl-heading {
+        margin-block-end: var(--token-layout-3xs);
+    }
+}
+
 @media (--viewport-md-up) {
+    .fl-blog-topics-filter.is-header .fl-blog-topics-list {
+        flex-wrap: wrap;
+        gap: var(--token-spacing-sm);
+        justify-content: center;
+        mask-image: none;
+        overflow-x: visible;
+    }
+
+    .fl-blog-topics-filter.is-header .fl-blog-topics-list .fl-tag {
+        margin-inline: 0;
+    }
+
+    .fl-blog-topics-filter.is-header .fl-blog-topics-scroll-btn {
+        display: none;
+    }
+
     .fl-blog-latest-grid {
         gap: var(--token-layout-md-half) var(--token-layout-md);
         grid-template-columns: 1fr 1fr;
@@ -965,7 +1040,16 @@
 }
 
 @media (--viewport-lg-up) {
-    .fl-blog-topics-list.is-header {
+    .fl-blog-topics-header {
+        flex-direction: row;
+    }
+
+    .fl-blog-topics-header .fl-blog-topics-filter {
+        flex: 1;
+        min-inline-size: 0;
+    }
+
+    .fl-blog-topics-filter.is-header .fl-blog-topics-list {
         justify-content: start;
     }
 
