@@ -100,6 +100,8 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **A test that something is left out first shows it exists.** Assert the precondition (the page exists and is live, or is listed before the change) before asserting it's excluded, so the test can't pass on an empty fixture.
 
+**Mark query-count tests that render placeholder images.** In tests, the shared placeholder images from `get_placeholder_images()` skip the rendition pre-generation `SpringfieldImage.save()` does, so rendering one inserts its renditions during the render. A `django_assert_num_queries` or `django_assert_max_num_queries` block that renders a placeholder would count those inserts, which production never makes. Mark such tests `@pytest.mark.pregenerated_renditions` to keep pre-generation on.
+
 ### Page fixtures
 
 CMS page fixtures in `springfield/cms/fixtures/` must stay translatable:

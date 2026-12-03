@@ -1,5 +1,28 @@
+## 2026-12-01
+
+- Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
+
+## 2026-12-02
+
+- Partner downloads have a "When there's no build for the visitor" choice. "Show a message" is the default and keeps today's behaviour; "Download Firefox straight away" is for partners whose build is only for attribution.
+
+## 2026-12-01
+
+- Smart Window pages show the "Try Smart Window" button in the UK. The "Show Smart Window button" option is now "US, Canada, France, and UK only", and pages already using it include UK visitors from when this deploys.
+
+## 2026-11-30
+
+- Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.
+- Icon pickers have a full-colour Proton VPN logo, next to the Brave, Chrome, Edge, Opera and Safari logos.
+
+## 2026-11-25
+
+- Free Form pages can use Tabs in a Showcase's Media, as the referral and share pages do. Give each tab a Browser comparison table to compare Firefox with more browsers than one table fits. Free Form tabs don't offer Referral controls or Impact dashboard, which only work on referral pages.
+- On phones, a tab with an icon shows only its icon, on every page with tabs. Tabs without an icon keep their name.
+
 ## 2026-11-24
 
+- New "Synced blocks" snippet: one Comparison Table, Cards List or Section that you edit once and place on many Free Form 2026 pages with the "Synced Block" block. Publishing the snippet updates every page that uses it, and pages show the snippet's published translation for their language, falling back to English. Saving a page fails if a synced block is unpublished or uses an anchor ID already taken on the page. The snippet listing shows how many pages use each synced block, in any language. A synced block can't be deleted while pages use it, and deleting a translation warns that its pages will fall back to another language.
 - The "Enable marketing attribution" checkbox on the Promote tab (Free Form, Home and Smart Window pages) is now a "Marketing attribution" setting with three options: Disabled, Enabled (always promoted), and Enabled only with ?promoted=1. Pages that had the checkbox ticked are set to Enabled (always promoted).
 - "Enabled only with ?promoted=1" shows the opt-out checkbox and consent banner only to visitors whose URL has `?promoted=1`, and keeps the page in search results. Paid links to these pages must add `?promoted=1`. It's the only option allowed on the site's homepage.
 
@@ -12,6 +35,10 @@
 
 ## 2026-11-19
 
+- Article pages (features, compare and more) have an optional Hero, which replaces the page title and article image with an Intro, and optional Landing sections between the hero and the Article text. Landing sections need a hero, and Article text is now optional.
+- On article pages, the Content tab now holds only page content, in page order. Internal title and Index Page Settings moved to the Settings tab, and the article image and its variants are one collapsible group.
+- Article pages have an optional Closing CTA (one Banner or Kit Banner) after the article text, and a Pre-footer group on the Settings tab to hide the pre-footer or change its image.
+- In dark mode, article text sits in a darker section.
 - Every field that sets where a QR code points is now called "QR Code URL", with the same help text: the QR Code block, Mobile Store Button / QR Code, Home Kit Banner, QR Code Modal Button, the Banner, QR Code and Floating QR Code snippets, and the page-level "Override QR Code URL". If you leave off `https://` it is added when you save, `http://` is changed to `https://`, and `tel:`, `mailto:` and `sms:` links are kept as they are. Anything else, like plain text, shows an error.
 
 ## 2026-11-17
@@ -22,6 +49,7 @@
 
 - Generated QR codes now use rounded dots and corners with the Firefox logo in the middle, matching the designed QR images.
 - Fixed the QR Code block, which encoded the wrong value instead of its QR Code Data.
+- Download pages directly under the download index have a User Routing tab. Rules send visitors from chosen countries to a download page nested under it; everyone else, search engines included, sees the page unchanged. Rules need at least one country condition, and the kill switch in Options pauses them. Routing stays off until the `user_routing` switch is on.
 
 ## 2026-11-05
 - When a page's English text is edited after it has been translated, the translation editor's "Previous translations" panel shows the previous translation for that text, so it can be read and reused instead of retyped.

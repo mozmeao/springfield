@@ -431,6 +431,7 @@ def start_or_check_youtube_thumbnail_deadline(url):
 
 
 _ICON_LABEL_OVERRIDES = {
+    "proton": "Proton VPN",
     "screenshot-camera": "Camera (Screenshot)",
 }
 
@@ -492,6 +493,23 @@ class LocalizedLiveSnippetChooserBlock(SnippetChooserBlock):
         if value and not value.live:
             raise ValidationError("The selected snippet is not published.")
         return super().clean(value)
+
+
+class SyncedBlockChooserBlock(LocalizedLiveSnippetChooserBlock):
+    """Places a synced block snippet on a page.
+
+    It is not sent for translation, so translated pages keep pointing at the same snippet and the
+    page picks the snippet's translation for the active locale when it renders.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__("cms.SyncedBlockSnippet", **kwargs)
+
+    def get_translatable_segments(self, value):
+        return []
+
+    def restore_translated_segments(self, value, segments):
+        return value
 
 
 class LabelSourceMixin(blocks.StructBlock):
@@ -2382,10 +2400,26 @@ class TabsBlock(blocks.StructBlock):
         template = "cms/blocks/tabs.html"
 
 
-def MediaBlock(allow_tabs=False, *args, **kwargs):
+class NonReferralTabBlock(TabBlock):
+    """A tab without Referral controls or Impact dashboard, which only work on referral pages."""
+
+    referral_controls = None
+    impact_dash = None
+
+
+class NonReferralTabsBlock(TabsBlock):
+    tabs = blocks.ListBlock(NonReferralTabBlock(), required=False)
+
+
+def MediaBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
+    """
+    Args:
+        allow_referral_tabs: If True, tabs offer Referral controls and Impact dashboard.
+    """
     local_blocks = []
     if allow_tabs:
-        local_blocks.append(("tabs", TabsBlock(required=False)))
+        tabs_block = TabsBlock if allow_referral_tabs else NonReferralTabsBlock
+        local_blocks.append(("tabs", tabs_block(required=False)))
 
     class _MediaBlock(blocks.StreamBlock):
         image = ImageVariantsBlock(required=False)
@@ -3843,12 +3877,17 @@ class CarouselSettings(blocks.StructBlock):
         label="Show To",
         help_text="Control which users can see this content block",
     )
+    anchor_id = blocks.CharBlock(
+        required=False,
+        default="",
+        help_text="Add an ID to make this section linkable from navigation (e.g., 'overview', 'features')",
+    )
 
     class Meta:
         icon = "cog"
         collapsed = True
         label = "Settings"
-        label_format = "Show to: {show_to}"
+        label_format = "Anchor ID: {anchor_id} - Show to: {show_to}"
         form_classname = "compact-form struct-block"
 
 
@@ -3907,12 +3946,12 @@ class ShowcaseSettings(blocks.StructBlock):
         form_classname = "compact-form struct-block"
 
 
-def ShowcaseBlock(allow_tabs=False, *args, **kwargs):
+def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
     class _ShowcaseBlock(blocks.StructBlock):
         settings = ShowcaseSettings()
         headline = RichTextBlock(features=HEADING_TEXT_FEATURES)
         description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
-        media = MediaBlock(allow_tabs=allow_tabs, max_num=1)
+        media = MediaBlock(allow_tabs=allow_tabs, allow_referral_tabs=allow_referral_tabs, max_num=1)
         caption_title = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
         caption_description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
         cta = MixedButtonsBlock(
@@ -4815,3 +4854,62 @@ class TopLevelLinkBlock(LabelSourceMixin, blocks.StructBlock):
             children=["pretranslated_label", "custom_label", "link"],
             settings=["analytics_id"],
         )
+
+
+def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
+    """Factory function to create block list for FreeFormPage2026 with appropriate button types.
+
+    Args:
+        allow_uitour: If True, allows both regular buttons and UI Tour buttons in blocks.
+                      If False, only allows regular buttons.
+
+    Returns:
+        List of tuples containing block names and instances configured
+        with the appropriate button types.
+    """
+    base_blocks = [
+        ("notification", NotificationBlock(group="Notification")),
+        ("intro", IntroBlock(allow_uitour=allow_uitour, group="Intro")),
+        ("section", SectionBlock(allow_uitour=allow_uitour, group="Main")),
+        ("showcase", ShowcaseBlock(allow_tabs=True, group="Media")),
+        ("carousel", CarouselBlock(group="Media")),
+        ("sliding_carousel", SlidingCarouselBlock(group="Media")),
+        ("card_gallery", CardGalleryBlock(group="Media")),
+        ("media_content", MediaContentBlock(group="Media", template="cms/blocks/sections/media-content-section.html")),
+        (
+            "form_content",
+            FormContentBlock(group="Main", template="cms/blocks/sections/form-content-section.html"),
+        ),
+        ("cards_list", CardsListBlock(template="cms/blocks/sections/cards-list-section.html", allow_uitour=allow_uitour, group="Main")),
+        ("featured_image_section", FeaturedImageSectionBlock(allow_uitour=allow_uitour, group="Media")),
+        ("mobile_store_qr_code", MobileStoreQRCodeBlock(group="Media")),
+        ("banner", BannerBlock(allow_uitour=allow_uitour, group="Banners")),
+        ("topic_list", TopicListBlock(allow_uitour=allow_uitour, group="Main")),
+        ("line_cards", LineCardsBlock(allow_uitour=allow_uitour, template="cms/blocks/sections/line-cards-section.html", group="Main")),
+        ("resources", ResourcesBlock(template="cms/blocks/sections/resources-section.html", group="Main")),
+        ("button_row", ButtonRowBlock(allow_uitour=allow_uitour, group="Main")),
+        ("comparison_table", ComparisonTableBlock(group="Main")),
+        ("browser_comparison_table", BrowserComparisonTableBlock(group="Main")),
+        ("enterprise_download", EnterpriseDownloadBlock(group="Main")),
+        ("contact_form", ContactFormBlock(template="cms/blocks/sections/contact-form-section.html", group="Main")),
+        ("kit_banner", KitBannerBlock(allow_uitour=allow_uitour, group="Banners")),
+        (
+            "banner_snippet",
+            LocalizedLiveSnippetChooserBlock(
+                target_model="cms.BannerSnippet",
+                template="cms/snippets/banner-snippet.html",
+                label="Banner Snippet",
+                group="Banners",
+            ),
+        ),
+        ("image_caption", ImageCaptionBlock(group="Media")),
+        (
+            "rich_text",
+            RichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL, group="Main", template="cms/blocks/sections/rich-text-section.html"),
+        ),
+    ]
+    if allow_kit_intro:
+        return base_blocks + [
+            ("kit_intro", KitIntroBlock(allow_uitour=allow_uitour, group="Intro")),
+        ]
+    return base_blocks

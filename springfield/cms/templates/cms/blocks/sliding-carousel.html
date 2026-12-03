@@ -8,7 +8,7 @@
 
 <include:conditional-display
   condition_settings="{{ value.settings.show_to }}">
-  <section class="fl-section">
+  <section class="fl-section" {% if value.settings.anchor_id %}id="{{ value.settings.anchor_id }}"{% endif %}>
     <div class="fl-section-container">
       <div class="fl-sliding-carousel" data-js="fl-sliding-carousel">
 

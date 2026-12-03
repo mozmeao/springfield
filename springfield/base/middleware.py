@@ -11,6 +11,7 @@ the locale codes.
 
 import base64
 import contextlib
+import contextvars
 import hmac
 import inspect
 import logging
@@ -87,7 +88,7 @@ class SpringfieldLangCodeFixupMiddleware(MiddlewareMixin):
         # handled by the rest of this function when we come back to it.
         # Also fixes https://github.com/mozilla/bedrock/issues/5931
         lang_via_querystring = request.GET.get("lang", None)
-        if lang_via_querystring is not None:
+        if lang_via_querystring is not None and path_needs_lang_code(request.path):
             cleaned_lang_via_querystring = normalize_language(lang_via_querystring)
             # Drop the lang querystring to avoid a redirect loop;
             # request.GET is immutable so we have to edit a copy
@@ -147,10 +148,62 @@ class SpringfieldLocaleMiddleware(DjangoLocaleMiddleware):
         if is_root_path_with_no_language_clues(request):
             # Skip using Django's LocaleMiddleware on the response cycle too
             return response
+        if response.status_code == 404 and not path_needs_lang_code(request.path_info):
+            # A miss outside the localised site has no /en-US/ version to redirect to
+            return response
 
         with normalized_get_language():
             with simplified_check_for_language():
                 return super().process_response(request, response)
+
+
+# The two context managers below change how Django's get_language() and
+# check_for_language() behave, but only for code running inside them.
+#
+# The wrappers are installed on the Django modules once, at import time, and
+# each one consults a ContextVar to decide whether to apply our behaviour. The
+# context managers only set and reset that ContextVar. They must never swap the
+# module attributes per request: the server runs several threads, so requests
+# overlap and finish out of order, and a swap-and-restore would leave wrappers
+# behind on every overlap until calls hit RecursionError.
+_is_normalizing_get_language = contextvars.ContextVar("is_normalizing_get_language", default=False)
+_is_simplifying_check_for_language = contextvars.ContextVar("is_simplifying_check_for_language", default=False)
+
+
+def _install_get_language_wrapper():
+    django_get_language = translation.get_language
+    if getattr(django_get_language, "_springfield_wrapper", False):
+        # Already installed, for example because this module was reloaded
+        return
+
+    @wraps(django_get_language)
+    def get_language():
+        if _is_normalizing_get_language.get():
+            return normalize_language(django_get_language())
+        return django_get_language()
+
+    get_language._springfield_wrapper = True
+    translation.get_language = get_language
+
+
+def _install_check_for_language_wrapper():
+    django_check_for_language = trans_real.check_for_language
+    if getattr(django_check_for_language, "_springfield_wrapper", False):
+        # Already installed, for example because this module was reloaded
+        return
+
+    @wraps(django_check_for_language)
+    def check_for_language(lang_code):
+        if _is_simplifying_check_for_language.get():
+            return check_for_springfield_language(lang_code)
+        return django_check_for_language(lang_code)
+
+    check_for_language._springfield_wrapper = True
+    trans_real.check_for_language = check_for_language
+
+
+_install_get_language_wrapper()
+_install_check_for_language_wrapper()
 
 
 @contextlib.contextmanager
@@ -165,19 +218,15 @@ def normalized_get_language():
     Note that this does not cover every call to translation.get_language()
     as there are calls to it on Django startup and more, but this gives us an
     extra layer of (idempotent) fixing up within the request/response cycle.
+
+    Only code in the current thread (strictly, the current context) is
+    affected, so overlapping requests in other threads are left alone.
     """
-    get_language = translation.get_language
-
-    @wraps(get_language)
-    def get_normalized_language():
-        return normalize_language(get_language())
-
-    translation.get_language = get_normalized_language
-
+    token = _is_normalizing_get_language.set(True)
     try:
         yield
     finally:
-        translation.get_language = get_language
+        _is_normalizing_get_language.reset(token)
 
 
 @contextlib.contextmanager
@@ -187,20 +236,15 @@ def simplified_check_for_language():
     `appname/LANG_CODE/locale` and therefore avoid a false negative about
     the langs we support (our lang files are in ./data/l10n-team/LANG_CODE)
     but check_for_language is opinionated and expects only the Django directory
-    pattern for lang files."""
+    pattern for lang files.
 
-    check_for_language = trans_real.check_for_language
-
-    @wraps(check_for_language)
-    def simpler_check_for_language(lang_code):
-        return check_for_springfield_language(lang_code)
-
-    trans_real.check_for_language = simpler_check_for_language
-
+    Only code in the current thread (strictly, the current context) is
+    affected, so overlapping requests in other threads are left alone."""
+    token = _is_simplifying_check_for_language.set(True)
     try:
         yield
     finally:
-        trans_real.check_for_language = check_for_language
+        _is_simplifying_check_for_language.reset(token)
 
 
 class SyntheticServerErrorMiddleware:
