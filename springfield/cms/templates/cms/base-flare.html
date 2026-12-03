@@ -20,9 +20,11 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
   data-plausible-domain="{{ settings.PLAUSIBLE_DOMAIN }}"
   data-plausible-src="{{ settings.PLAUSIBLE_SCRIPT_URL }}"
   {% endif %}
+  {% block stub_attribution_rate %}
   {% if settings.STUB_ATTRIBUTION_RATE %}
   data-stub-attribution-rate="{{ settings.STUB_ATTRIBUTION_RATE }}"
   {% endif %}
+  {% endblock %}
   {% if page is defined and page.experiment_sample_rate %}
   data-experiment-sample-rate="{{ page.experiment_sample_rate }}"
   data-experiment-id="{{ page.slug }}"

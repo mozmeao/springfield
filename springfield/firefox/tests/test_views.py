@@ -831,6 +831,22 @@ class TestWhatsNewReleaseNotesLink(TestCase):
         assert link.attr("href") == "/en-US/firefox/153.0beta/releasenotes/"
 
 
+@override_settings(STUB_ATTRIBUTION_RATE=1)
+class TestWhatsNewStubAttributionRate(TestCase):
+    def test_static_whatsnew_templates_render_no_rate(self):
+        """In-product pages render no sampling rate, which the attribution JS reads as 0."""
+        for version in ["153", "153.0a2", "153.0a1"]:
+            with self.subTest(version=version):
+                response = self.client.get(f"/en-US/whatsnew/{version}/")
+                assert response.status_code == 200
+                assert pq(response.content)("html").attr("data-stub-attribution-rate") is None
+
+    def test_other_static_pages_render_rate(self):
+        response = self.client.get("/en-US/download/installer-help/")
+        assert response.status_code == 200
+        assert pq(response.content)("html").attr("data-stub-attribution-rate") == "1"
+
+
 @patch("springfield.firefox.views.l10n_utils.render", return_value=HttpResponse())
 class TestWhatsNewEvergreenCMSRedirect(TestCase):
     """The CMS-backed evergreen redirect must not fire for a same-slug routing variant.
