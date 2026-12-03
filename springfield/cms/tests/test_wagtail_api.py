@@ -23,11 +23,11 @@ FREEFORM_TYPE = "cms.FreeFormPage2026"
 NEVER_CACHE = "max-age=0, no-cache, no-store, must-revalidate, private"
 
 
-def rich_text_block(block_id, text):
+def build_rich_text_block(block_id, text):
     return {"type": "rich_text", "id": block_id, "value": f'<p data-block-key="{block_id}">{text}</p>'}
 
 
-def token_headers(user):
+def create_token_headers(user):
     _, token = APIToken.create_token(user=user, name="test token")
     return {"Authorization": f"Bearer {token}"}
 
@@ -35,7 +35,7 @@ def token_headers(user):
 @pytest.fixture
 def api_headers():
     editor = User.objects.create_superuser(username="api-admin", email="api-admin@example.com", password="unused")
-    return token_headers(editor)
+    return create_token_headers(editor)
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def draft_only_headers(minimal_site):
         )
     editor = User.objects.create_user(username="api-editor", email="api-editor@example.com", password="unused")
     editor.groups.add(group)
-    return token_headers(editor)
+    return create_token_headers(editor)
 
 
 @pytest.fixture
@@ -58,7 +58,7 @@ def live_freeform_page(minimal_site):
     return FreeFormPage2026Factory(
         parent=minimal_site.root_page,
         slug="live-freeform",
-        content=[rich_text_block("live1", "Live copy")],
+        content=[build_rich_text_block("live1", "Live copy")],
     )
 
 
@@ -128,7 +128,7 @@ def test_create_saves_freeform_page_as_draft(draft_only_headers, minimal_site):
         "slug": "api-draft",
         "show_pre_footer": False,
         "upper_content": [],
-        "content": [rich_text_block("draft1", "Draft copy")],
+        "content": [build_rich_text_block("draft1", "Draft copy")],
         "pencil_banner_placements": [{"snippet_id": snippet.id}],
     }
 
@@ -145,7 +145,7 @@ def test_create_saves_freeform_page_as_draft(draft_only_headers, minimal_site):
 
 @override_switch(WAGTAIL_API_SWITCH, active=True)
 def test_update_adds_draft_revision_without_changing_live_page(client, draft_only_headers, live_freeform_page):
-    payload = {"meta": {"type": FREEFORM_TYPE}, "content": [rich_text_block("new1", "New copy")]}
+    payload = {"meta": {"type": FREEFORM_TYPE}, "content": [build_rich_text_block("new1", "New copy")]}
 
     response = client.patch(
         f"{API_ROOT}pages/{live_freeform_page.id}/",
@@ -163,7 +163,7 @@ def test_update_adds_draft_revision_without_changing_live_page(client, draft_onl
 
 @override_switch(WAGTAIL_API_SWITCH, active=True)
 def test_draft_only_token_cannot_publish(client, draft_only_headers, live_freeform_page):
-    publish_with_update = {"meta": {"type": FREEFORM_TYPE, "action": "publish"}, "content": [rich_text_block("pub1", "Published?")]}
+    publish_with_update = {"meta": {"type": FREEFORM_TYPE, "action": "publish"}, "content": [build_rich_text_block("pub1", "Published?")]}
 
     update_response = client.patch(
         f"{API_ROOT}pages/{live_freeform_page.id}/",
