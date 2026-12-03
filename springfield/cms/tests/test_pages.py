@@ -736,7 +736,7 @@ def test_thanks_page_renders_notification_field_above_content(minimal_site, rf):
                     "settings": {"show_to": show_to_value()},
                     "heading": {"heading_text": "<p>Set up Firefox</p>"},
                     "content": [],
-                    "cta": [],
+                    "buttons": [],
                 },
             },
             get_download_support(),

@@ -63,7 +63,7 @@ def get_showcase_variants() -> list[dict]:
                 "media": image_media,
                 "caption_title": "",
                 "caption_description": "",
-                "cta": [dict(buttons["primary"], id="2026sh04-0000-0000-0000-000000000001")],
+                "buttons": [dict(buttons["primary"], id="2026sh04-0000-0000-0000-000000000001")],
             },
             "id": "2026sh01-0000-0000-0000-000000000004",
         },

@@ -84,7 +84,7 @@ context:
         alt: Placeholder image
       caption_title: ""
       caption_description: Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-      cta:
+      buttons:
         label: Download Firefox
         url: "#"
 
@@ -99,6 +99,6 @@ context:
         alt: Placeholder image
       caption_title: Caption title
       caption_description: Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-      cta:
+      buttons:
         label: Download Firefox
         url: "#"

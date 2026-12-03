@@ -75,11 +75,11 @@
     </div>
   </content:callout_card>
 
-  {% if value.cta %}
-    <content:cta>
+  {% if value.buttons %}
+    <content:buttons>
       {% with buttons_class = "is-horizontal is-center", button_position_label = "cta", size_class = "fl-button-small" %}
-        {% include_block value.cta %}
+        {% include_block value.buttons %}
       {% endwith %}
-    </content:cta>
+    </content:buttons>
   {% endif %}
 </include:card-gallery>
