@@ -42,12 +42,27 @@ from springfield.cms.models.base import AbstractSpringfieldCMSPage, ImageAltText
 from springfield.cms.models.locale import SpringfieldLocale
 from springfield.cms.models.pages import UTMParamsMixin
 from springfield.cms.rich_text import RichTextBlock, RichTextField
+from springfield.cms.utils import mark_locale_fallback_exempt
 
 ARTICLES_PER_PAGE = 10
 FEED_ITEMS = 20
 
 # Paths that BlogIndexPage routes claim before its child pages.
 RESERVED_ARTICLE_SLUGS = ("all", "topics", "feed")
+
+
+def get_localized_snippets_by_slug(snippet_model, slugs):
+    """Live snippets with these slugs in the active locale, keyed by slug. A slug missing
+    there falls back to the active locale's FALLBACK_LOCALES entry, as get_localized() does,
+    so an alias locale (e.g. en-GB) shows its fallback locale's tags and topics."""
+    active_code = SpringfieldLocale.get_active().language_code
+    locale_codes = [active_code, getattr(settings, "FALLBACK_LOCALES", {}).get(active_code)]
+    snippets = snippet_model.objects.filter(slug__in=slugs, locale__language_code__in=[code for code in locale_codes if code]).live()
+    snippets_by_slug = {}
+    for snippet in snippets.select_related("locale"):
+        if snippet.slug not in snippets_by_slug or snippet.locale.language_code == active_code:
+            snippets_by_slug[snippet.slug] = snippet
+    return snippets_by_slug
 
 
 def cache_localized_tags(articles, hidden_translation_keys=()):
@@ -58,9 +73,7 @@ def cache_localized_tags(articles, hidden_translation_keys=()):
     show on the cards either."""
     slugs = {tag.slug for article in articles for tag in article.tags.all()}
     localized_tags_by_slug = {
-        tag.slug: tag
-        for tag in BlogTag.objects.filter(slug__in=slugs, locale=SpringfieldLocale.get_active()).live()
-        if tag.translation_key not in hidden_translation_keys
+        slug: tag for slug, tag in get_localized_snippets_by_slug(BlogTag, slugs).items() if tag.translation_key not in hidden_translation_keys
     }
     for article in articles:
         article._tags_cache = [localized_tags_by_slug[tag.slug] for tag in article.tags.all() if tag.slug in localized_tags_by_slug]
@@ -70,7 +83,7 @@ def cache_localized_topics(articles):
     """Populate _topic_cache on each article from a single BlogTopic lookup, so rendering
     a list costs one query rather than resolving each article's topic separately."""
     slugs = [article.topic.slug for article in articles if article.topic]
-    localized_topics_by_slug = {topic.slug: topic for topic in BlogTopic.objects.filter(locale=SpringfieldLocale.get_active(), slug__in=slugs).live()}
+    localized_topics_by_slug = get_localized_snippets_by_slug(BlogTopic, slugs)
     for article in articles:
         if article.topic and article.topic.slug in localized_topics_by_slug:
             article._topic_cache = localized_topics_by_slug[article.topic.slug]
@@ -486,7 +499,14 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
         # No shared get_context method is used, so that each route only fetches what it needs.
         if view is None:
             view = self.index_route
-        return super().serve(request, view=view, args=args, kwargs=kwargs)
+        try:
+            return super().serve(request, view=view, args=args, kwargs=kwargs)
+        except Http404:
+            # A route such as topics/<slug>/ matches any slug and only 404s here. Without
+            # the exemption, CMSLocaleFallbackMiddleware would route the same path again and
+            # redirect to it, between locales, forever.
+            mark_locale_fallback_exempt(request)
+            raise
 
     def serve_preview(self, request, *args, **kwargs):
         request.is_preview = True

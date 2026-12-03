@@ -2,9 +2,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""The blog's routes under alias locales, which serve their fallback locale's blog
-(FALLBACK_LOCALES, e.g. en-GB serves en-US). Most of these routes are not pages in the
-tree, so they resolve only when the fallback routes the request as Wagtail does."""
+"""The blog's routes under locales that have no blog of their own. An alias locale serves
+its fallback locale's blog (FALLBACK_LOCALES, e.g. en-GB serves en-US); any other locale
+redirects to the visitor's best Accept-Language match that has one. Most of these routes
+are not pages in the tree, so they resolve only when the fallback routes the request as
+Wagtail does."""
+
+from xml.etree import ElementTree
 
 import pytest
 from bs4 import BeautifulSoup
@@ -12,7 +16,7 @@ from wagtail.models import Locale, PageViewRestriction, Site
 
 from springfield.blog.models import BlogArticlePage
 from springfield.blog.models.pages import BlogIndexPage, HeroStyle
-from springfield.blog.models.snippets import BlogTopic
+from springfield.blog.models.snippets import BlogTag, BlogTopic
 from springfield.cms.tests.factories import LocaleFactory
 
 pytestmark = [pytest.mark.django_db]
@@ -85,3 +89,69 @@ def test_alias_locale_redirects_a_view_restricted_route_to_the_fallback_locale(c
 
     assert response.status_code == 302
     assert response["Location"] == fallback_feed_url
+
+
+def test_alias_locale_feed_lists_fallback_tags_when_the_alias_locale_record_exists(client, db):
+    """With a Locale row for the alias (as migration 0060 creates on deployed sites), the
+    active locale is the alias's own, which has no tags or topics; the fallback's are shown."""
+    index = create_blog("en-US")
+    LocaleFactory(language_code="en-GB")
+    article = BlogArticlePage.objects.get()
+    article.tags.add(BlogTag.objects.create(name="VPN", slug="test-unit-vpn", locale=index.locale))
+    article.save()
+    alias_url = index.url.replace("/en-US/", "/en-GB/", 1)
+
+    response = client.get(alias_url + "feed/")
+
+    categories = [element.text for element in ElementTree.fromstring(response.content).iter("category")]
+    assert categories == ["Privacy", "VPN"]
+
+
+@pytest.fixture
+def italian_site_without_a_blog(db):
+    """An Italian homepage but no Italian blog, as on the live site."""
+    site = Site.objects.get(is_default_site=True)
+    site.root_page.copy_for_translation(LocaleFactory(language_code="it"), copy_parents=True).save_revision().publish()
+
+
+@pytest.mark.parametrize("route", ["", "feed/", "all/", "topics/", "topics/test-unit-privacy/", "topics/test-unit-privacy/feed/"])
+def test_locale_without_a_blog_redirects_blog_route_to_accepted_locale(client, italian_site_without_a_blog, route):
+    index = create_blog("en-US")
+    expected_url = f"{index.url}{route}"
+    italian_url = index.url.replace("/en-US/", "/it/", 1) + route
+
+    response = client.get(italian_url, HTTP_ACCEPT_LANGUAGE="it")
+
+    assert response.status_code == 302
+    assert response["Location"] == expected_url
+
+
+def test_locale_without_a_blog_redirect_keeps_the_query_string(client, italian_site_without_a_blog):
+    index = create_blog("en-US")
+    expected_url = f"{index.url}all/?page=2"
+
+    response = client.get(index.url.replace("/en-US/", "/it/", 1) + "all/?page=2", HTTP_ACCEPT_LANGUAGE="it")
+
+    assert response["Location"] == expected_url
+
+
+def test_locale_without_a_blog_ends_at_a_404_for_an_unknown_blog_route(client, italian_site_without_a_blog):
+    """topics/<slug>/ routes for any slug, so the visitor is redirected once, to the
+    accepted locale's blog, which 404s there rather than redirecting again."""
+    index = create_blog("en-US")
+
+    response = client.get(index.url.replace("/en-US/", "/it/", 1) + "topics/no-such-topic/", HTTP_ACCEPT_LANGUAGE="it", follow=True)
+
+    assert response.status_code == 404
+    assert len(response.redirect_chain) == 1
+
+
+def test_unknown_blog_route_404s_without_redirecting_when_both_locales_have_a_blog(client, db):
+    """Italian visitors on the Italian blog get a 404 for a missing topic, not a redirect to
+    the English blog and back."""
+    create_blog("en-US")
+    italian_index = create_blog("it")
+
+    response = client.get(f"{italian_index.url}topics/no-such-topic/", HTTP_ACCEPT_LANGUAGE="it,en-US")
+
+    assert response.status_code == 404
