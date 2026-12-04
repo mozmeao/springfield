@@ -22,7 +22,7 @@ fi
 # Tag on the registry side, so a release that reuses an existing image never
 # has to download it.
 add_tag() {
-    docker buildx imagetools create --tag "$FROM_DOCKER_REPOSITORY:$1" "$IMG_TO_PUSH"
+    docker buildx imagetools create --prefer-index=false --tag "$FROM_DOCKER_REPOSITORY:$1" "$IMG_TO_PUSH"
 }
 
 if [[ "$BRANCH_NAME" == "main" ]]; then

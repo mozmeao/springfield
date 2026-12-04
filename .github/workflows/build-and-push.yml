@@ -100,6 +100,7 @@ jobs:
       # build needs the extra disk space.
       - name: Check whether the image already exists
         id: image-exists
+        timeout-minutes: 5
         run: |
           if docker manifest inspect "$ORG/$IMAGE:$LONG_SHA" > /dev/null; then
             echo "exists=true" >> $GITHUB_OUTPUT
@@ -207,6 +208,6 @@ jobs:
           LONG_SHA: ${{ needs.build_and_publish_public_images.outputs.long_sha }}
           IMAGE_TAG: ${{ needs.build_and_publish_public_images.outputs.image_tag }}
         run: |-
-             docker buildx imagetools create \
+             docker buildx imagetools create --prefer-index=false \
                --tag $GAR_LOCATION-docker.pkg.dev/$GCP_PROJECT_ID/$GAR_REPOSITORY/$IMAGE:$IMAGE_TAG \
                $ORG/$IMAGE:$LONG_SHA
