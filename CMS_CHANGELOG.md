@@ -1,3 +1,11 @@
+## 2026-12-04
+
+- New "Media" library in the sidebar for videos. Upload a WebM video there, or straight from a Video or Animation block, instead of asking a developer to add the file to assets.mozilla.net.
+    - The Video and Animation blocks have an "Uploaded Video" / "Uploaded Animation" field to choose a video from Media. Fill in either this field or the URL field, not both.
+    - A video must be a real WebM file of 5 MB or less.
+    - In the Video block, an uploaded video needs a Poster image, the same as an assets.mozilla.net video.
+    - If "Media" is missing from your sidebar, your group needs the Media permissions. Ask an admin.
+
 ## 2026-12-01
 
 - Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
