@@ -14,7 +14,8 @@ function isAlphaWebmUnsupported() {
 }
 
 function isAlphaWebm(src) {
-    return /-alpha\.webm(\?|$)/i.test(src);
+    // An uploaded file is stored with a random suffix, as `name-alpha_a1b2c3d.webm`. A linked file has none.
+    return /-alpha(?:_[A-Za-z0-9]{7})?\.webm(\?|$)/i.test(src);
 }
 
 function swapAlphaWebmForPoster() {

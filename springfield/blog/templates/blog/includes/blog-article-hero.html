@@ -11,8 +11,9 @@
 #}
 
 {% set hero_style = page.hero_style %}
-{% set show_image = hero_style in ("standard_image", "large_image") and page.image %}
-{% set show_video = hero_style == "video" and page.hero_video %}
+{% set show_video = hero_style == "video" and page.hero_video and page.hero_video[0].value.source_url %}
+{# A hero video whose uploaded file was deleted has nothing to play, so the image takes its place. #}
+{% set show_image = page.image and (hero_style in ("standard_image", "large_image") or (hero_style == "video" and not show_video)) %}
 
 {% set hero_media %}
   {% if show_image %}

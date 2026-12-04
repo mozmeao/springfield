@@ -820,6 +820,7 @@ INSTALLED_APPS = [
     "springfield.users.apps.UsersConfig",  # replaces "wagtail.users"
     "wagtail.snippets",
     "wagtail.images",
+    "wagtailmedia",
     "wagtail_localize_smartling",  # Has to come before wagtail_localize
     "wagtail_localize_intentional_blanks",  # Must be before wagtail_localize for template overrides
     "wagtail_localize",
@@ -1629,6 +1630,13 @@ WAGTAILIMAGES_FORMAT_CONVERSIONS = {
     "jpeg": "webp",
     "webp": "webp",
 }
+
+# The media library holds the videos that editors upload for the Video and Animation blocks.
+WAGTAILMEDIA = {
+    "MEDIA_FORM_BASE": "springfield.cms.media.forms.SpringfieldMediaForm",
+    "VIDEO_EXTENSIONS": ["webm"],
+}
+WEBM_MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
 def _localize_dashboard_column_filter_options():

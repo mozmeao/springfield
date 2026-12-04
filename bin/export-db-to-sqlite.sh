@@ -143,6 +143,7 @@ python manage.py dumpdata \
     product_details.ProductDetailsFile \
     wagtailredirects.Redirect \
     wagtaildocs.Document \
+    wagtailmedia.Media \
     wagtailembeds.Embed \
     wagtailimages.Image \
     wagtailadmin.Admin \

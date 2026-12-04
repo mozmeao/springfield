@@ -2012,6 +2012,7 @@ dependencies = [
     { name = "wagtail-localize-smartling" },
     { name = "wagtail-thumbnail-choice-block" },
     { name = "wagtaildraftsharing" },
+    { name = "wagtailmedia" },
     { name = "wand" },
     { name = "whitenoise" },
 ]
@@ -2104,6 +2105,7 @@ requires-dist = [
     { name = "wagtail-localize-smartling", specifier = "==0.13.0" },
     { name = "wagtail-thumbnail-choice-block", specifier = "==0.3.0" },
     { name = "wagtaildraftsharing", specifier = "==0.3.0" },
+    { name = "wagtailmedia", specifier = "==0.19.1" },
     { name = "wand", specifier = "==0.7.2" },
     { name = "whitenoise", specifier = "==6.12.0" },
 ]
@@ -2472,6 +2474,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/dd/9a/09ba8bcb3c911541ca77d93a4afd1324071e3d35c8fcf24f2b1e2afbbce4/wagtaildraftsharing-0.3.0.tar.gz", hash = "sha256:450c756f600c8d43eb0391ebb6829d554a5501b58a3e7e525349dc0409cf2bdd", size = 20823, upload-time = "2025-05-21T14:07:43.772Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6c/bc/6f785b74f0350214055d4b8c845c3b8d58caf70fb54f3cd29df59865d31a/wagtaildraftsharing-0.3.0-py3-none-any.whl", hash = "sha256:2e77b46df0b164c089d25ff146e25fa3601e52de7ccaa9226925e6e6357fdeab", size = 26701, upload-time = "2025-05-21T14:07:41.999Z" },
+]
+
+[[package]]
+name = "wagtailmedia"
+version = "0.19.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "wagtail" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/57/99/b29081688c7704f79443bc61a6da6d2befef14e98afea809e87016f0c28f/wagtailmedia-0.19.1.tar.gz", hash = "sha256:692ba48f19d15ec10e2fed341e429d727a3db631d6ec228d77911238420f9491", size = 59364, upload-time = "2026-09-11T15:58:40.98Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8a/78/d7fd38090526044d6daa91487b3837a29386a72d2929c7965babf18ea310/wagtailmedia-0.19.1-py3-none-any.whl", hash = "sha256:775f7be57df349e3be115c9e84ecd6a18049594eca5a5778f418302b7c44decd", size = 94650, upload-time = "2026-09-11T15:58:39.65Z" },
 ]
 
 [[package]]
