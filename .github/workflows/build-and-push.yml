@@ -160,28 +160,21 @@ jobs:
             TMP_DIR=static-upload
             TMP_DIR_HASHED=static-upload-hashed
 
-            # The key is only here so `collectstatic` below can import settings.
-            # All zeros, because no invite code is minted or decoded.
-            docker run -d --name assets-tmp \
-              -e REFERRAL_INVITE_CODE_KEY_V1=0000000000000000000000000000000000000000000000000000000000000000 \
-              $ORG/$IMAGE:$LONG_SHA
+            set -o pipefail
 
-            mkdir -p ./$TMP_DIR ./$TMP_DIR_HASHED
+            # The image already holds collectstatic's output, as symlinks (see
+            # build_staticfiles.sh). Resolve them before moving the hashed files out:
+            # those are relative links, and moving one breaks it.
+            docker run --rm $ORG/$IMAGE:$LONG_SHA bash -c "
+              cp -rL static /tmp/$TMP_DIR && mkdir /tmp/$TMP_DIR_HASHED &&
+              bin/move_hashed_staticfiles.py /tmp/$TMP_DIR /tmp/$TMP_DIR_HASHED >&2 &&
+              tar -cf - -C /tmp $TMP_DIR $TMP_DIR_HASHED" | tar -xf -
 
-            docker exec assets-tmp docker/bin/build_staticfiles.sh --nolink
-            docker exec assets-tmp mkdir -p /app/static-upload-hashed
-            docker exec assets-tmp bin/move_hashed_staticfiles.py /app/static /app/static-upload-hashed
-
-            docker cp assets-tmp:app/static/ ./$TMP_DIR/
-            docker cp assets-tmp:app/static-upload-hashed ./$TMP_DIR_HASHED/
-
-            # -c compares checksums instead of mtimes. collectstatic gives every file a
-            # fresh mtime, so without it rsync re-uploads all ~5k files on every run.
-            gsutil -m rsync -c -r ./$TMP_DIR_HASHED/* gs://$APP-$DEPLOYMENT_REALM-$DEPLOYMENT_ENV-media/media/
-            gsutil -m rsync -c -r ./$TMP_DIR/* gs://$APP-$DEPLOYMENT_REALM-$DEPLOYMENT_ENV-media/media/
+            # -c compares checksums instead of mtimes. Every run extracts the files
+            # afresh, so without it rsync re-uploads all ~5k files each time.
+            gsutil -m rsync -c -r ./$TMP_DIR_HASHED gs://$APP-$DEPLOYMENT_REALM-$DEPLOYMENT_ENV-media/media/
+            gsutil -m rsync -c -r ./$TMP_DIR gs://$APP-$DEPLOYMENT_REALM-$DEPLOYMENT_ENV-media/media/
             rm -rf ./$TMP_DIR/ ./$TMP_DIR_HASHED/
-            docker kill assets-tmp
-            docker rm assets-tmp
 
 
   push_image_to_gar:
