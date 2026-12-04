@@ -47,6 +47,12 @@ Code here is read far more often than it is written. Optimise every change for t
 
 **Don't fragment linear logic into many small helpers.** A reader should be able to follow the logic from the code entity that orchestrates it. Functions should have simple and explicit contracts, perform specialized actions and return meaningful objects. By following the main entry point, the reader should be able to glace the key actions involved in the logic by reading the fuctions that get called and the objects exchanged by them.
 
+**Avoid arguments that significantly change methods behavior.** When one caller needs a shared method to behave differently, consider adding a new method with a name that makes it explicit that it is a different use case. If a docstring has to explain what shape an argument takes or what it overrides, the argument is in the wrong place. When in doubt about fagmenting the logic into too many small methods or keeping everything together in a long one with multiple conditions, evaluate if the code can be read in logical units grouped by use cases and context.
+
+**Prefer returning a single value in methods.** A function should return a single value described by its name. Only return tuples when the values compose a logical unit that is only used as such. Prefer `NamedTuple`s when returning multiple values.
+
+**Add type annotations.** Functions and methods you add or change get parameter and return type annotations. Leave untouched signatures alone.
+
 **Never describe code that no longer exists.** After a refactor, re-read the docstrings and comments you touched and strip references to the previous shape of the code. Prefer deleting an obsolete comment, branch or test over leaving it beside its replacement.
 
 **The MPL license header stands alone.** Close the license comment, leave a blank line, then open a second comment block for the file's own documentation. Applies to every file type carrying the header — Jinja `{# #}`, Python `#`, CSS/JS `/* */`. Tooling matches the header verbatim, so it must be identical across files.
@@ -89,6 +95,10 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 **Assertions are explicit.** Expected values come from the fixture data, never hardcoded content text (headings, labels, URLs); only strings the code itself generates (CSS classes, analytics-ID suffixes) are written literally. Don't rebuild expected values with the same logic as the code under test. Call `assert_*` helpers with keyword arguments.
 
 **Extend before adding.** Prefer adding a case to an existing fixture and updating its tests over creating new fixtures and test functions for the same component.
+
+**Tests go where the code's tests already are.** Look for test files that already exist for that code. Don't start a per-feature test file. Before adding an end-to-end test, check whether an existing unit test already covers it.
+
+**A test that something is left out first shows it exists.** Assert the precondition (the page exists and is live, or is listed before the change) before asserting it's excluded, so the test can't pass on an empty fixture.
 
 **Mark query-count tests that render placeholder images.** In tests, the shared placeholder images from `get_placeholder_images()` skip the rendition pre-generation `SpringfieldImage.save()` does, so rendering one inserts its renditions during the render. A `django_assert_num_queries` or `django_assert_max_num_queries` block that renders a placeholder would count those inserts, which production never makes. Mark such tests `@pytest.mark.pregenerated_renditions` to keep pre-generation on.
 
@@ -200,6 +210,8 @@ closes more than one, and give the context on a cross-reference: "Follow-up to
 - Point to the pattern-library or Flare-docs demo when a changed or new block has one — e.g.
   "Pattern library at `/pattern-library/` → the new 'Sample rate' variants render as
   described." This is a manual visual check, not a CI command, so it belongs here.
+- Run every command and load every URL you put under Testing before listing it, and name
+  where its result shows up. An unchecked step costs the reviewer more than a missing one.
 - Ask plainly for a close look when you want one: "Look at this one pretty closely please, it
   changes the thanks page."
 

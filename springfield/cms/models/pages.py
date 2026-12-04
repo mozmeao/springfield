@@ -35,6 +35,7 @@ from modelcluster.fields import ParentalKey
 from sentry_sdk import capture_message, new_scope
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
+from wagtail.api import APIField
 from wagtail.blocks.stream_block import StreamBlockValidationError
 from wagtail.models import Orderable, Page as WagtailBasePage
 from wagtail.rich_text import RichText
@@ -1233,17 +1234,22 @@ SYNCED_BLOCK = ("synced_block", SyncedBlockChooserBlock(label="Synced Block", gr
 
 
 class FreeFormPage2026Form(WagtailAdminPageForm):
-    """Admin form for FreeFormPage2026 that checks its synced blocks on every editor save."""
+    """Admin form for FreeFormPage2026 that checks its synced blocks on every editor or API save."""
+
+    STREAM_FIELDS = ("upper_content", "content")
 
     def clean(self):
         cleaned_data = super().clean()
-        errors = synced_block_anchor_errors(cleaned_data.get("upper_content"), cleaned_data.get("content"))
+        # A partial API update leaves out the stream area it doesn't change, so check that area as saved.
+        areas = {name: cleaned_data.get(name) if name in self.fields else getattr(self.instance, name) for name in self.STREAM_FIELDS}
+        errors = synced_block_anchor_errors(areas["upper_content"], areas["content"])
         for field_name, block_errors in errors.items():
-            # One error per field, because the StreamField widget shows only the first.
-            self.add_error(
-                field_name,
-                StreamBlockValidationError(block_errors={block_index: ValidationError(messages) for block_index, messages in block_errors.items()}),
-            )
+            if field_name in self.fields:
+                # One error per field, because the StreamField widget shows only the first.
+                block_errors = {block_index: ValidationError(messages) for block_index, messages in block_errors.items()}
+                self.add_error(field_name, StreamBlockValidationError(block_errors=block_errors))
+            else:
+                self.add_error(None, [message for messages in block_errors.values() for message in messages])
         return cleaned_data
 
 
@@ -1304,6 +1310,10 @@ class PencilBannerPlacement(Orderable):
 
     panels = [
         FieldPanel("snippet"),
+    ]
+
+    api_fields = [
+        APIField("snippet", writable=True),
     ]
 
     def __str__(self):
@@ -1413,6 +1423,13 @@ class FreeFormPage2026(
     content_panels = AbstractSpringfieldCMSPage.content_panels + [
         FieldPanel("upper_content"),
         FieldPanel("content"),
+    ]
+
+    api_fields = [
+        APIField("upper_content", writable=True),
+        APIField("content", writable=True),
+        APIField("show_pre_footer", writable=True),
+        APIField("pencil_banner_placements", writable=True),
     ]
 
     promote_panels = UTMParamsMixin.promote_panels + [
