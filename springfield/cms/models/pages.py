@@ -82,6 +82,7 @@ from springfield.cms.blocks import (
     SectionBlock,
     SelectFieldBlock,
     ShowcaseBlock,
+    SyncableStreamBlock,
     SyncedBlockChooserBlock,
     TextAreaFieldBlock,
     TextFieldBlock,
@@ -1382,14 +1383,14 @@ class FreeFormPage2026(
     base_form_class = FreeFormPage2026Form
 
     upper_content = StreamField(
-        [*UPPER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK],
+        SyncableStreamBlock([*UPPER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK]),
         use_json_field=True,
         blank=True,
         null=True,
         help_text="Optional upper content. If present, the page will use a split layout.",
     )
     content = StreamField(
-        [*LOWER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK],
+        SyncableStreamBlock([*LOWER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK]),
         use_json_field=True,
         blank=True,
         null=True,

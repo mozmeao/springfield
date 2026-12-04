@@ -2,6 +2,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import json
+from urllib.parse import urlencode
+
 from django.urls import reverse
 from django.utils import translation
 
@@ -21,6 +24,8 @@ from springfield.cms.tests.test_synced_blocks.conftest import (
 pytestmark = [pytest.mark.django_db]
 
 LISTING_URL_NAME = "wagtailsnippets_cms_syncedblocksnippet:list"
+CHOOSE_URL_NAME = "wagtailsnippetchoosers_cms_syncedblocksnippet:choose"
+CHOOSE_RESULTS_URL_NAME = "wagtailsnippetchoosers_cms_syncedblocksnippet:choose_results"
 
 
 def listing_row(response, snippet_name):
@@ -248,3 +253,115 @@ def test_unpublishing_a_translation_used_only_on_other_language_pages_is_allowed
     admin_client.post(unpublish_url(french))
 
     assert not is_live(french)
+
+
+def field_block_definition(response, field_name):
+    """The block definition the page editor initialises the ``field_name`` StreamField widget with."""
+    soup = BeautifulSoup(response.content, "html.parser")
+    widget = soup.find("div", id=field_name, attrs={"data-controller": "w-block"})
+    return json.loads(widget["data-w-block-data-value"])
+
+
+def edit_page_url(freeform_page_factory, index_page):
+    return reverse("wagtailadmin_pages:edit", args=[freeform_page_factory().pk])
+
+
+def add_page_url(freeform_page_factory, index_page):
+    return reverse("wagtailadmin_pages:add", args=["cms", "freeformpage2026", index_page.pk])
+
+
+@pytest.mark.parametrize("field_name", ["upper_content", "content"])
+@pytest.mark.parametrize(
+    "page_url",
+    [
+        pytest.param(edit_page_url, id="edit"),
+        pytest.param(add_page_url, id="add"),
+    ],
+)
+def test_page_editor_renders_content_fields_as_syncable_stream_blocks(admin_client, field_name, freeform_page_factory, index_page, page_url):
+    response = admin_client.get(page_url(freeform_page_factory, index_page))
+
+    assert response.status_code == 200
+    definition = field_block_definition(response, field_name)
+    assert definition["_type"] == "springfield.cms.SyncableStreamBlock"
+    meta = definition["_args"][-1]
+    assert meta["syncableTypes"] == ["comparison_table", "cards_list", "section"]
+
+
+def chooser_modal_html(response):
+    return json.loads(response.content)["html"]
+
+
+def chooser_results_html(response):
+    return response.content
+
+
+def chooser_snippet_names(html):
+    soup = BeautifulSoup(html, "html.parser")
+    return {collapse_whitespace(link.get_text()) for link in soup.select("a[data-chooser-modal-choice]")}
+
+
+@pytest.fixture
+def mixed_synced_blocks(synced_block_factory):
+    return {
+        "section": synced_block_factory(section_item(), name="Synced section"),
+        "cards_list": synced_block_factory(cards_list_item(), name="Synced cards list"),
+        "comparison_table": synced_block_factory(comparison_table_item(), name="Synced comparison table"),
+    }
+
+
+def test_chooser_without_filter_lists_every_type(admin_client, mixed_synced_blocks):
+    response = admin_client.get(reverse(CHOOSE_URL_NAME))
+
+    assert chooser_snippet_names(chooser_modal_html(response)) == {snippet.name for snippet in mixed_synced_blocks.values()}
+
+
+@pytest.mark.parametrize("block_type", ["section", "cards_list", "comparison_table"])
+@pytest.mark.parametrize(
+    "url_name, extract_html",
+    [
+        pytest.param(CHOOSE_URL_NAME, chooser_modal_html, id="chooser"),
+        pytest.param(CHOOSE_RESULTS_URL_NAME, chooser_results_html, id="results"),
+    ],
+)
+def test_chooser_filtered_by_block_type_lists_only_that_type(admin_client, block_type, extract_html, mixed_synced_blocks, url_name):
+    response = admin_client.get(reverse(url_name), {"block_type": block_type})
+
+    assert chooser_snippet_names(extract_html(response)) == {mixed_synced_blocks[block_type].name}
+
+
+@pytest.mark.parametrize(
+    "block_type",
+    [
+        pytest.param("banner", id="banner"),
+        pytest.param("", id="empty"),
+    ],
+)
+def test_chooser_filtered_by_unrecognised_block_type_lists_nothing(admin_client, block_type, mixed_synced_blocks):
+    response = admin_client.get(reverse(CHOOSE_URL_NAME), {"block_type": block_type})
+
+    assert response.status_code == 200
+    assert chooser_snippet_names(chooser_modal_html(response)) == set()
+
+
+def chooser_filter_form(html):
+    """The action URL and field values of the chooser modal's filter form, as the modal JS submits it."""
+    form = BeautifulSoup(html, "html.parser").find("form", attrs={"data-chooser-modal-search": True})
+    fields = {field["name"]: field.get("value", "") for field in form.select("input[name]")}
+    for select in form.select("select[name]"):
+        # A browser submits the first option when none is marked selected.
+        option = select.select_one("option[selected]") or select.select_one("option")
+        fields[select["name"]] = option["value"]
+    return form["action"], fields
+
+
+@pytest.mark.parametrize("block_type", ["section", "cards_list", "comparison_table"])
+def test_filtering_inside_a_filtered_chooser_stays_filtered(admin_client, block_type, mixed_synced_blocks):
+    modal = admin_client.get(reverse(CHOOSE_URL_NAME), {"block_type": block_type})
+    action, fields = chooser_filter_form(chooser_modal_html(modal))
+
+    # The modal JS appends the form fields to the action's own query string; the test client would replace it.
+    query_separator = "&" if "?" in action else "?"
+    response = admin_client.get(f"{action}{query_separator}{urlencode({**fields, 'q': mixed_synced_blocks[block_type].name})}")
+
+    assert chooser_snippet_names(chooser_results_html(response)) == {mixed_synced_blocks[block_type].name}
