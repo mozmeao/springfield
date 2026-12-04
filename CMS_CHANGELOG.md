@@ -1,3 +1,7 @@
+## 2026-12-04
+
+- Contact pages with a Basket form id have a "Basket setup" button next to that field. It opens step-by-step instructions for setting up the form in the basket admin, with copy buttons for the form id, a route name and a field map built from the page's form fields. The values come from the last saved version of the page.
+
 ## 2026-12-01
 
 - Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
