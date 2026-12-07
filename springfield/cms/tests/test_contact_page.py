@@ -12,6 +12,7 @@ from django.conf import settings as django_settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.test import Client, RequestFactory
+from django.urls import reverse
 
 import pytest
 import responses
@@ -377,6 +378,32 @@ def test_contact_page_clean_rejects_a_form_id_on_other_endpoints(
     with pytest.raises(ValidationError) as exc_info:
         page.clean()
     assert exc_info.value.message_dict == {"basket_form_id": [f"Only {BASKET_INTAKE_PATH} uses a form id."]}
+
+
+def test_contact_page_basket_field_map_lists_every_submitted_field_by_label() -> None:
+    form_fields = get_form_field_variants_with_fieldsets()
+    page = ContactPage(title="Field map", slug="field-map", form_fields=form_fields)
+
+    field_map = json.loads(page.get_basket_field_map_json())
+
+    plain_text_fields = [field["value"] for field in form_fields if field["type"] not in ("fieldset", "checkbox_field")]
+    assert list(field_map) == [field["value"]["internal_identifier"] for field in form_fields if field["type"] != "fieldset"]
+    assert all(field_map[field["internal_identifier"]] == field["label"] for field in plain_text_fields)
+    assert field_map["opt_in"] == "By checking this box, you agree to the terms and conditions."
+
+
+def test_contact_page_basket_field_map_keeps_non_ascii_labels_readable() -> None:
+    label = 'Größe "Firma"'
+    page = ContactPage(
+        title="Feldzuordnung",
+        slug="feldzuordnung",
+        form_fields=[{"type": "text_field", "value": {"internal_identifier": "company", "label": label, "required": False}}],
+    )
+
+    field_map_json = page.get_basket_field_map_json()
+
+    assert "Größe" in field_map_json
+    assert json.loads(field_map_json) == {"company": label}
 
 
 def test_contact_page_slug_validated_when_publishing(
@@ -3363,3 +3390,49 @@ def test_contact_page_field_groups_and_field_blocks_agree(
     assert len(page.form_fields) > len(page.form_field_blocks)
     assert [fieldset is None for fieldset, _ in page.form_field_groups] == [True, False, False]
     assert [len(fields) for _, fields in page.form_field_groups] == [2, 1, 0]
+
+
+# Admin
+
+
+def create_contact_page(parent, **fields) -> ContactPage:
+    page = ContactPage(
+        title="Enterprise Contact",
+        slug="enterprise-contact",
+        form_fields=get_form_field_variants(),
+        thank_you_message="<p>Thank you!</p>",
+        **fields,
+    )
+    parent.add_child(instance=page)
+    return page
+
+
+def test_contact_page_edit_screen_offers_basket_setup(admin_client, minimal_site: Site) -> None:
+    page = create_contact_page(minimal_site.root_page, basket_api_path=BASKET_INTAKE_PATH, basket_form_id="enterprise-contact")
+
+    response = admin_client.get(reverse("wagtailadmin_pages:edit", args=[page.id]))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("button", attrs={"data-a11y-dialog-show": "basket-setup-dialog"})
+    dialog = soup.find(id="basket-setup-dialog")
+    copied_values = [
+        element["value"] if element.name == "input" else element.string for element in dialog.select("[data-w-clipboard-target='value']")
+    ]
+    assert copied_values == [page.basket_form_id, page.basket_form_id, page.title, page.get_basket_field_map_json()]
+    assert len(dialog.select("[data-action='w-clipboard#copy']")) == 4
+
+
+def test_contact_page_edit_screen_hides_basket_setup_without_a_form_id(admin_client, minimal_site: Site) -> None:
+    page = create_contact_page(minimal_site.root_page, basket_api_path=BASKET_CONTACT_ENTERPRISE_PATH)
+
+    response = admin_client.get(reverse("wagtailadmin_pages:edit", args=[page.id]))
+
+    assert response.status_code == 200
+    assert BeautifulSoup(response.content, "html.parser").select(".basket-setup-panel") == []
+
+
+def test_contact_page_create_screen_hides_basket_setup(admin_client, minimal_site: Site) -> None:
+    response = admin_client.get(reverse("wagtailadmin_pages:add", args=["cms", "contactpage", minimal_site.root_page.id]))
+
+    assert response.status_code == 200
+    assert BeautifulSoup(response.content, "html.parser").select(".basket-setup-panel") == []
