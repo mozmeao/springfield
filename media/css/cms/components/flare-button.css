@@ -19,7 +19,6 @@ Button - Flare Design System Buttons
     --button-bg-color-disabled: var(--token-color-soft-purple-2);
     --button-border-color-disabled: var(--button-bg-color-disabled);
     --button-text-color-disabled: var(--token-color-link-purple);
-    --button-color-focus-outline: var(--token-color-light-purple);
     --button-font-size: var(--fl-theme-font-size-body-sm);
     --button-icon-size: var(--token-spacing-lg);
 }
