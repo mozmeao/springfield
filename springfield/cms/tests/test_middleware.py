@@ -635,6 +635,17 @@ def test_CMSLocaleFallbackMiddleware_respects_the_locale_fallback_exemption(rf):
     assert "Location" not in response
 
 
+def test_CMSLocaleFallbackMiddleware_ignores_paths_outside_the_localised_site(rf, tiny_localized_site):
+    # /en-US/test-page/ exists, so without the guard "static" would be read as a locale and redirected
+    request = rf.get("/static/test-page/")
+
+    middleware = CMSLocaleFallbackMiddleware(get_response=get_404_response)
+    response = middleware(request)
+
+    assert response.status_code == 404
+    assert "Location" not in response
+
+
 def test_CurrentRequestMiddleware_wraps_CMSLocaleFallbackMiddleware():
     """CMSLocaleFallbackMiddleware renders fallback pages itself after an inner 404, so the
     current request must still be set for SpringfieldLinkBlockURLValue to build URLs correctly.

@@ -88,7 +88,7 @@ class SpringfieldLangCodeFixupMiddleware(MiddlewareMixin):
         # handled by the rest of this function when we come back to it.
         # Also fixes https://github.com/mozilla/bedrock/issues/5931
         lang_via_querystring = request.GET.get("lang", None)
-        if lang_via_querystring is not None:
+        if lang_via_querystring is not None and path_needs_lang_code(request.path):
             cleaned_lang_via_querystring = normalize_language(lang_via_querystring)
             # Drop the lang querystring to avoid a redirect loop;
             # request.GET is immutable so we have to edit a copy
@@ -147,6 +147,9 @@ class SpringfieldLocaleMiddleware(DjangoLocaleMiddleware):
     def process_response(self, request, response):
         if is_root_path_with_no_language_clues(request):
             # Skip using Django's LocaleMiddleware on the response cycle too
+            return response
+        if response.status_code == 404 and not path_needs_lang_code(request.path_info):
+            # A miss outside the localised site has no /en-US/ version to redirect to
             return response
 
         with normalized_get_language():

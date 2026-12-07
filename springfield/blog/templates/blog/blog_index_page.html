@@ -6,8 +6,6 @@
 
 {% extends "cms/base-flare.html" %}
 
-{% block type_scale %}fl-scale-compact{% endblock %}
-
 {% block page_css %}{{ css_bundle('flare-blog') }}{% endblock %}
 
 {% block extra_meta %}
@@ -29,7 +27,7 @@
               {% if block.block_type == "heading" %}
                 <include:heading
                   level="h1"
-                  heading_size="fl-heading-xl"
+                  heading_size="fl-heading-display fl-scale-regular"
                   superheading_text="{{ block.value.superheading_text|richtext|remove_p_tag }}"
                   heading_text="{{ block.value.heading_text|richtext|remove_p_tag }}"
                   subheading_text="{{ block.value.subheading_text|richtext|remove_p_tag }}"
@@ -40,17 +38,30 @@
           {% else %}
             <include:heading
               level="h1"
+              heading_size="fl-heading-display fl-scale-regular"
               heading_text="{{ page.title }}"
-              heading_size="fl-heading-xl"
               alignment_class="text-center"
             />
           {% endif %}
 
           {% if header_topics %}
-            <div class="fl-blog-topics-list is-header">
-              {% for topic in header_topics %}
-                <a href="{{ page.url }}{{ page.reverse_subpage('topic_route', args=[topic.slug]) }}" class="fl-blog-topic-link fl-tag fl-tag-blog-topic">{{ topic.name }}</a>
-              {% endfor %}
+            <div class="fl-blog-topics-header">
+              <div class="fl-blog-topics-filter is-header">
+                <button class="fl-blog-topics-scroll-btn fl-blog-topics-scroll-prev" aria-hidden="true" tabindex="-1" hidden>
+                  <span class="fl-icon fl-icon-chevron-left" aria-hidden="true"></span>
+                </button>
+
+                <div class="fl-blog-topics-list is-header is-carousel">
+                  {% for topic in header_topics %}
+                    <a href="{{ page.url }}{{ page.reverse_subpage('topic_route', args=[topic.slug]) }}" class="fl-blog-topic-link fl-tag fl-tag-blog-topic">{{ topic.name }}</a>
+                  {% endfor %}
+                </div>
+
+                <button class="fl-blog-topics-scroll-btn fl-blog-topics-scroll-next" aria-hidden="true" tabindex="-1" hidden>
+                  <span class="fl-icon fl-icon-chevron-right" aria-hidden="true"></span>
+                </button>
+              </div>
+
               <div class="fl-blog-topics-all">
                 <a href="{{ page.url }}{{ page.reverse_subpage('topics_route') }}" class="fl-link">
                   {{ ftl('blog-view-all-topics') }}

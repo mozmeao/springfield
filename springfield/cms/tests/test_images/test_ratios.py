@@ -22,6 +22,8 @@ from springfield.cms.images.ratios import apply_ratio_tags, get_exact_ratio_tag,
         (1366, 770, None),  # 1.625px off
         (1920, 1082, None),  # 2px off is not exact
         (1000, 300, None),
+        (4, 4, "1:1"),  # within 1px of 4:3 too, but 1:1 is closer
+        (3, 2, "3:2"),
         (0, 0, None),
         (100, 0, None),
     ],
