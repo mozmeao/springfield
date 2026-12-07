@@ -19,6 +19,10 @@ WEBM_HEADER = b"\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81
 MATROSKA_HEADER = (
     b"\x1a\x45\xdf\xa3\xa3\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81\x04\x42\xf3\x81\x08\x42\x82\x88matroska\x42\x87\x81\x04\x42\x85\x81\x02"
 )
+# The WebM header with the size of its document type written in two bytes, which EBML allows.
+WEBM_HEADER_WITH_A_TWO_BYTE_DOCTYPE_SIZE = (
+    b"\x1a\x45\xdf\xa3\xa0\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81\x04\x42\xf3\x81\x08\x42\x82\x40\x04webm\x42\x87\x81\x04\x42\x85\x81\x02"
+)
 PLAIN_TEXT = b"Plain text in a file renamed to .webm"
 SIX_MEGABYTES = 6 * 1024 * 1024
 
@@ -43,6 +47,18 @@ def test_webm_upload_is_accepted():
 
 def test_file_named_webm_without_webm_content_is_rejected():
     form = build_upload_form(file_name="recording.webm", content=MATROSKA_HEADER)
+
+    assert form.errors == {"file": [NOT_WEBM_ERROR]}
+
+
+def test_webm_upload_with_a_two_byte_doctype_size_is_accepted():
+    form = build_upload_form(file_name="red-pandas.webm", content=WEBM_HEADER_WITH_A_TWO_BYTE_DOCTYPE_SIZE)
+
+    assert form.is_valid(), form.errors
+
+
+def test_matroska_file_with_the_webm_doctype_after_its_header_is_rejected():
+    form = build_upload_form(file_name="recording.webm", content=MATROSKA_HEADER + b"\x42\x82\x84webm")
 
     assert form.errors == {"file": [NOT_WEBM_ERROR]}
 

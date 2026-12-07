@@ -388,9 +388,10 @@ def test_video_block_renders_nothing_after_its_uploaded_video_is_deleted(block_v
     block = VideoBlock()
     value = block_value(block, video_file=uploaded_video.id)
     assert BeautifulSoup(block.render(value), "html.parser").find("button", class_="js-video-play") is not None
+    video_id = uploaded_video.id
     uploaded_video.delete()
 
-    rendered = block.render(block_value(block, video_file=uploaded_video.id))
+    rendered = block.render(block_value(block, video_file=video_id))
 
     assert rendered.strip() == ""
 
@@ -398,9 +399,13 @@ def test_video_block_renders_nothing_after_its_uploaded_video_is_deleted(block_v
 def test_animation_block_without_a_video_shows_its_poster(block_value, editor_poster):
     block = AnimationBlock(required=False)
 
-    video = BeautifulSoup(block.render(block_value(block)), "html.parser").find("video")
+    soup = BeautifulSoup(block.render(block_value(block)), "html.parser")
 
-    assert video["poster"] == editor_poster.get_rendition("width-800").url
+    assert soup.find("video") is None
+    assert soup.find("button") is None
+    poster = soup.find("img", class_="fl-video-poster")
+    assert poster["src"] == editor_poster.get_rendition("width-800").url
+    assert poster["alt"] == "Red pandas playing"
 
 
 def test_animation_block_accepts_a_url_without_a_file(block_value):

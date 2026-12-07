@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import os
+from typing import Any
 
 from django.conf import settings
 from django.template.defaultfilters import filesizeformat
@@ -11,13 +12,56 @@ from django.utils.crypto import get_random_string
 from wagtailmedia.forms import BaseMediaForm
 from wagtailmedia.models import MediaType
 
-EBML_MAGIC_BYTES = b"\x1a\x45\xdf\xa3"
-WEBM_DOCTYPE_ELEMENT = b"\x42\x82\x84webm"
+EBML_HEADER_ID = 0x1A45DFA3
+EBML_DOCTYPE_ID = 0x4282
 # The EBML header opens the file and is a few dozen bytes long.
 EBML_HEADER_READ_SIZE = 128
 
 # The Video and Animation blocks have their own poster and aspect ratio fields.
 FIELDS_THE_VIDEO_BLOCKS_DO_NOT_USE = ("duration", "width", "height", "thumbnail")
+
+
+def read_ebml_number(data: bytes, position: int, *, is_element_id: bool) -> tuple[int, int]:
+    """Read the EBML variable-length number at `position`, and return it with the position after it.
+
+    The leading zero bits of the first byte give the number's length in bytes. An element ID keeps
+    its length marker bit, and an element size drops it. Raise ValueError if no valid number is there.
+    """
+    if position >= len(data) or data[position] == 0:
+        raise ValueError("Not an EBML number")
+    length = 9 - data[position].bit_length()
+    end = position + length
+    if end > len(data):
+        raise ValueError("Truncated EBML number")
+    value = int.from_bytes(data[position:end], "big")
+    if not is_element_id:
+        value &= (1 << (7 * length)) - 1
+    return value, end
+
+
+def get_ebml_doctype(header: bytes) -> bytes | None:
+    """Return the DocType declared in the EBML header at the start of `header`, or None if there isn't one."""
+    try:
+        element_id, position = read_ebml_number(header, 0, is_element_id=True)
+        if element_id != EBML_HEADER_ID:
+            return None
+        header_size, position = read_ebml_number(header, position, is_element_id=False)
+        header_end = position + header_size
+        if header_end > len(header):
+            return None
+        while position < header_end:
+            element_id, position = read_ebml_number(header, position, is_element_id=True)
+            element_size, position = read_ebml_number(header, position, is_element_id=False)
+            element_end = position + element_size
+            if element_end > header_end:
+                return None
+            if element_id == EBML_DOCTYPE_ID:
+                # EBML strings may be padded with zero bytes.
+                return header[position:element_end].rstrip(b"\x00")
+            position = element_end
+    except ValueError:
+        return None
+    return None
 
 
 class SpringfieldMediaForm(BaseMediaForm):
@@ -27,7 +71,7 @@ class SpringfieldMediaForm(BaseMediaForm):
     and checks that the file really is a WebM video. Every upload is stored under a unique name.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         for field_name in FIELDS_THE_VIDEO_BLOCKS_DO_NOT_USE:
             self.fields.pop(field_name, None)
@@ -35,7 +79,7 @@ class SpringfieldMediaForm(BaseMediaForm):
             max_size = filesizeformat(settings.WEBM_MAX_UPLOAD_SIZE_BYTES)
             self.fields["file"].help_text = f"A WebM video of {max_size} or less."
 
-    def _post_clean(self):
+    def _post_clean(self) -> None:
         """Check the size and content of an uploaded file, and give it a unique name."""
         super()._post_clean()
         if self.instance.type != MediaType.VIDEO:
@@ -54,7 +98,7 @@ class SpringfieldMediaForm(BaseMediaForm):
         # named in the header is what sets a WebM file apart.
         header = uploaded_file.read(EBML_HEADER_READ_SIZE)
         uploaded_file.seek(0)
-        if not (header.startswith(EBML_MAGIC_BYTES) and WEBM_DOCTYPE_ELEMENT in header):
+        if get_ebml_doctype(header) != b"webm":
             self.add_error("file", "This file is not a WebM video. Export the video in WebM format and upload it again.")
 
         if not self.errors:

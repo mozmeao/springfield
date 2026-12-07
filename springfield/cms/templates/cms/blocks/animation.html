@@ -4,8 +4,8 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{# Without a video the poster shows as a still image. Without either, the block renders nothing. #}
-{% if value.source_url or value.poster %}
+{# Without a video the poster shows as a still image, with no playback controls. Without either, the block renders nothing. #}
+{% if value.source_url %}
   {% set poster = image(value.poster, "width-800") %}
 
   <include:animation
@@ -16,4 +16,9 @@
     playback="{{ value.playback }}"
     aspect_ratio="{{ value.aspect_ratio }}"
   />
+{% elif value.poster %}
+  {% set poster = image(value.poster, "width-800") %}
+  <div class="fl-video fl-video-is-animation" {% if value.aspect_ratio %}data-aspect-ratio="{{ value.aspect_ratio }}"{% endif %}>
+    <img src="{{ poster.url }}" alt="{{ value.alt }}" class="fl-video-poster" />
+  </div>
 {% endif %}
