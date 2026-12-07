@@ -43,6 +43,7 @@ from springfield.cms.models import (
     ThanksPage,
 )
 from springfield.cms.models.base import MarketingAttributionMode
+from springfield.cms.tests.factories import WhatsNewIndexPageFactory, WhatsNewPage2026Factory
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
 
 
@@ -289,6 +290,32 @@ def test_stub_attribution_not_rendered_when_incomplete(free_form_page: FreeFormP
     assert html_el.get("data-stub-attribution-campaign") is None
     assert html_el.get("data-stub-attribution-campaign-override") is None
     assert html_el.get("data-stub-attribution-campaign-force") is None
+
+
+@pytest.mark.django_db
+def test_stub_attribution_rate_omitted_on_whats_new_page(minimal_site, rf, settings):
+    """An in-product page renders no sampling rate, which the attribution JS reads as 0."""
+    settings.STUB_ATTRIBUTION_RATE = 1
+    index = WhatsNewIndexPageFactory(parent=minimal_site.root_page)
+    page = WhatsNewPage2026Factory(parent=index)
+
+    response = page.serve(rf.get(page.get_full_url()))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("html").get("data-stub-attribution-rate") is None
+    assert any("mobile-attribution" in script["src"] for script in soup.find_all("script", src=True))
+
+
+@pytest.mark.django_db
+def test_stub_attribution_rate_rendered_on_free_form_page(free_form_page: FreeFormPage2026, rf, settings):
+    settings.STUB_ATTRIBUTION_RATE = 1
+
+    response = free_form_page.serve(rf.get(free_form_page.get_full_url()))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("html").get("data-stub-attribution-rate") == "1"
 
 
 @pytest.mark.django_db

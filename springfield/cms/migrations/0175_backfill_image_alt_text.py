@@ -213,7 +213,7 @@ def backfill_cms_alt_text(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0172_smartwindowpage_allow_uk"),
+        ("cms", "0174_tag_image_aspect_ratios"),
     ]
 
     operations = [

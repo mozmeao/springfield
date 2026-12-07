@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import connection
 from django.http import Http404
 from django.test import override_settings
@@ -20,6 +21,7 @@ from wagtail.models import Locale, PageViewRestriction
 from wagtail.rich_text import RichText
 from wagtail_localize.fields import TranslatableField, get_translatable_fields
 from wagtail_localize.operations import translate_object
+from wagtailmedia.models import Media, MediaType
 
 from springfield.blog.blocks import BlogArticleBlock
 from springfield.blog.fixtures.blog_fixtures import (
@@ -859,6 +861,17 @@ def test_blog_all_topic_filter_filters_articles(privacy_articles, rf):
     for item in items:
         superheading = item.find("p", class_="fl-superheading")
         assert superheading and topic.name in superheading.get_text()
+
+
+def test_blog_all_renders_back_link(blog_index, rf):
+    url = blog_index.full_url + blog_index.reverse_subpage("all_route")
+    response = blog_index.all_route(rf.get(url))
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    back_link = soup.find("a", class_="fl-blog-back-link")
+    assert back_link
+    assert back_link["href"] == blog_index.url
+    assert "Blog Home" in back_link.get_text()
 
 
 def test_blog_topic_tag_filter_pagination_urls_include_tag_param(paginated_tagged_topic, rf):
@@ -1741,6 +1754,23 @@ def test_blog_article_video_hero_renders_video_before_title(make_article, real_i
     assert len(children) >= 2, "Header should have at least two children: video and title"
     assert "fl-video" in children[0]
     assert "fl-article-title" in children[1]
+
+
+def test_blog_article_video_hero_shows_the_image_when_its_uploaded_video_is_deleted(make_article, real_images, rf):
+    featured_image, poster_image = real_images
+    uploaded_video = Media.objects.create(title="Demo", type=MediaType.VIDEO, file=ContentFile(content=b"WebM video", name="demo.webm"))
+    article = make_article(
+        image=featured_image,
+        hero_style=HeroStyle.VIDEO,
+        hero_video=[{"type": "video", "value": {"video_file": uploaded_video.pk, "alt": "A Firefox demo", "poster": poster_image.pk}}],
+    )
+    uploaded_video.delete()
+    article.refresh_from_db()
+
+    response = article.serve(rf.get(article.get_full_url()))
+    header = BeautifulSoup(response.content, "html.parser").find("header", class_="fl-article-header")
+
+    assert header.find("div", class_="image-variants-display").img["alt"] == article.image_alt
 
 
 def test_blog_article_renders_bottom_banner(make_article, rf):

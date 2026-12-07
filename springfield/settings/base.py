@@ -793,6 +793,9 @@ ENABLE_CSP_MIDDLEWARE = config("ENABLE_CSP_MIDDLEWARE", default="true", parser=b
 if ENABLE_CSP_MIDDLEWARE:
     MIDDLEWARE.append("springfield.base.middleware.CSPMiddlewareByPathPrefix")
 
+# A conditionally installed app that deployments enable (not just local dev) must
+# have its flag set in docker/bin/build_staticfiles.sh too, or its static files
+# won't be in the built image.
 INSTALLED_APPS = [
     # Django contrib apps
     "django.contrib.sessions",
@@ -820,6 +823,7 @@ INSTALLED_APPS = [
     "springfield.users.apps.UsersConfig",  # replaces "wagtail.users"
     "wagtail.snippets",
     "wagtail.images",
+    "wagtailmedia",
     "wagtail_localize_smartling",  # Has to come before wagtail_localize
     "wagtail_localize_intentional_blanks",  # Must be before wagtail_localize for template overrides
     "wagtail_localize",
@@ -1445,6 +1449,8 @@ if WAGTAIL_ENABLE_ADMIN:
         "django.contrib.admin",
         # wagtail_localize_smartling > 0.10 needs django.contrib.humanize
         "django.contrib.humanize",
+        # Wagtail's v3 API and its "API tokens" admin screen; the API itself is served only while the `WAGTAIL_API_ENABLED` switch is on
+        "wagtail.api.v3",
     ]
 
     for midddleware_spec in [
@@ -1463,8 +1469,12 @@ if WAGTAIL_ENABLE_ADMIN:
             "oidc",
             "_internal_draft_preview",
             "intentional-blanks",  # wagtail-localize-intentional-blanks
+            "api",  # Wagtail v3 API
         ]
     )
+
+    # The v3 API's /docs/ and /openapi.json pages are public, so they stay off unless asked for
+    WAGTAILAPI_DOCS_ENABLED = config("WAGTAILAPI_DOCS_ENABLED", default="false", parser=bool)
 
     # Increase the number of form fields allowed to be submitted in one GET/POST,
     # but only for deployments where the CMS is enabled. This is needed to support
@@ -1623,6 +1633,13 @@ WAGTAILIMAGES_FORMAT_CONVERSIONS = {
     "jpeg": "webp",
     "webp": "webp",
 }
+
+# The media library holds the videos that editors upload for the Video and Animation blocks.
+WAGTAILMEDIA = {
+    "MEDIA_FORM_BASE": "springfield.cms.media.forms.SpringfieldMediaForm",
+    "VIDEO_EXTENSIONS": ["webm"],
+}
+WEBM_MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
 def _localize_dashboard_column_filter_options():
