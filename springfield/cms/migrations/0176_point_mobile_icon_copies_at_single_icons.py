@@ -113,8 +113,8 @@ def forwards(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0169_freeformpage2026_marketing_attribution_mode_and_more"),
-        ("blog", "0006_blogarticlepage_image_alt_and_more"),
+        ("cms", "0175_backfill_image_alt_text"),
+        ("blog", "0007_backfill_image_alt_text"),
     ]
 
     operations = [
