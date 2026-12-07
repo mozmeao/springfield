@@ -31,6 +31,7 @@ from wagtail.permissions import policy_registry
 from springfield.cms.images.forms import InlineImageForm
 from springfield.cms.images.usage import NO_USAGE, get_image_usages
 from springfield.cms.images.usage_filters import (
+    LANGUAGE_HELP_TEXT,
     MODE_CHOICES,
     filter_images_by_locale,
     filter_images_by_mode,
@@ -114,6 +115,7 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
     )
     language = django_filters.ModelChoiceFilter(
         label=gettext_lazy("Language"),
+        help_text=LANGUAGE_HELP_TEXT,
         queryset=Locale.objects.none(),
         method="filter_by_language",
     )

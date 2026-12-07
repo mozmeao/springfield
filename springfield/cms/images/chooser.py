@@ -9,6 +9,7 @@ from wagtail.images.views.chooser import ImageChooseResultsView, ImageChooseView
 from wagtail.models import Locale, Page
 
 from springfield.cms.images.usage_filters import (
+    LANGUAGE_HELP_TEXT,
     MODE_CHOICES,
     filter_images_by_locale,
     filter_images_by_mode,
@@ -25,7 +26,7 @@ class UsageFilterMixin(forms.Form):
         choices=[("", "---------"), *MODE_CHOICES],
         required=False,
     )
-    language = forms.ModelChoiceField(label=gettext_lazy("Language"), queryset=Locale.objects.none(), required=False)
+    language = forms.ModelChoiceField(label=gettext_lazy("Language"), help_text=LANGUAGE_HELP_TEXT, queryset=Locale.objects.none(), required=False)
     # A nested page chooser closes the image chooser modal too, so match pages by title instead.
     used_under = forms.CharField(
         label=gettext_lazy("Used under page"),

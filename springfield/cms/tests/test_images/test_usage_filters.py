@@ -30,6 +30,7 @@ pytestmark = [pytest.mark.django_db]
         ("featured_image_dark_mode_mobile", "featured_image_mobile"),
         ("sticker_dark_mode", "sticker"),
         ("image_dark_mode_mobile", "image_mobile"),
+        ("logo_dark", "logo"),
     ],
 )
 def test_light_counterpart_path(dark, light):

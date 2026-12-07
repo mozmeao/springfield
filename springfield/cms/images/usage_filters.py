@@ -14,11 +14,15 @@ from django.utils.translation import gettext_lazy
 from wagtail.images import get_image_model
 from wagtail.models import Locale, Page, ReferenceIndex, TranslatableMixin
 
-# The last path component of a dark mode reference, e.g. `dark_mode_image` or `featured_image_dark_mode_mobile`.
-DARK_PATH_PATTERN = r"(^|\.)([^.]*_dark_mode(_mobile)?|dark_mode(_mobile)?_image)$"
+# The last path component of a dark mode reference, e.g. `dark_mode_image`, `featured_image_dark_mode_mobile` or `logo_dark`.
+DARK_PATH_PATTERN = r"(^|\.)([^.]*_dark(_mode(_mobile)?)?|dark_mode(_mobile)?_image)$"
 
 
 MODE_CHOICES = [("dark", gettext_lazy("Dark")), ("light", gettext_lazy("Light"))]
+
+LANGUAGE_HELP_TEXT = gettext_lazy(
+    "Images a translated page or snippet uses in place of its English version's image. Images shared with the English version are not included."
+)
 
 
 def get_non_default_locales():
@@ -41,6 +45,8 @@ def get_light_counterpart_path(dark_content_path):
         return prefix + "mobile_image"
     if last.endswith("_dark_mode_mobile"):
         return prefix + last.removesuffix("_dark_mode_mobile") + "_mobile"
+    if last.endswith("_dark"):
+        return prefix + last.removesuffix("_dark")
     return prefix + last.removesuffix("_dark_mode")
 
 
