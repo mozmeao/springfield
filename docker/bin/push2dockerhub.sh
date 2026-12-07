@@ -11,8 +11,6 @@ source $BIN_DIR/set_git_env_vars.sh
 FROM_DOCKER_REPOSITORY="$1"
 IMG_TO_PUSH="$FROM_DOCKER_REPOSITORY:${GIT_COMMIT}"
 
-# Check the registry rather than pulling: a pull downloads the whole image
-# just to learn that it exists.
 if docker manifest inspect "$IMG_TO_PUSH" > /dev/null; then
     echo "image already exists, skipping the push"
 else

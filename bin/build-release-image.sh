@@ -7,8 +7,6 @@ set -ex
 
 source docker/bin/set_git_env_vars.sh
 
-# Ask the registry for the manifest instead of pulling: a pull downloads the
-# whole image just to learn that it exists.
 if docker manifest inspect "$DEPLOYMENT_DOCKER_IMAGE" > /dev/null; then
     echo "image already exists, skipping the build"
 else

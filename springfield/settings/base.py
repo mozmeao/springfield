@@ -793,9 +793,9 @@ ENABLE_CSP_MIDDLEWARE = config("ENABLE_CSP_MIDDLEWARE", default="true", parser=b
 if ENABLE_CSP_MIDDLEWARE:
     MIDDLEWARE.append("springfield.base.middleware.CSPMiddlewareByPathPrefix")
 
-# Static files are collected once, when the image is built, and that copy is what
-# gets deployed. An app added below under a runtime flag has no static files unless
-# docker/bin/build_staticfiles.sh enables that flag too.
+# A conditionally installed app that deployments enable (not just local dev) must
+# have its flag set in docker/bin/build_staticfiles.sh too, or its static files
+# won't be in the built image.
 INSTALLED_APPS = [
     # Django contrib apps
     "django.contrib.sessions",
