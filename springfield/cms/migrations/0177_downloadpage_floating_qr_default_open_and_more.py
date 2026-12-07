@@ -13,7 +13,7 @@ import springfield.cms.qr_code_urls
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0175_backfill_image_alt_text"),
+        ("cms", "0176_freeformpage2026_type_scale"),
     ]
 
     operations = [
