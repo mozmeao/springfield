@@ -5,6 +5,7 @@
     - A video must be a real WebM file of 5 MB or less.
     - In the Video block, an uploaded video needs a Poster image, the same as an assets.mozilla.net video.
     - If "Media" is missing from your sidebar, your group needs the Media permissions. Ask an admin.
+- Contact pages with a Basket form id have a "Basket setup" button next to that field. It opens step-by-step instructions for setting up the form in the basket admin, with copy buttons for the form id, a route name and a field map built from the page's form fields. The values come from the last saved version of the page.
 
 ## 2026-12-01
 
