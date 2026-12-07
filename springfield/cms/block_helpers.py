@@ -43,25 +43,3 @@ def synced_block_anchor_errors(upper_content, content):
                 message = f'{snippet.name}: anchor ID "{anchor_id}" is already used by another block on this page.'
                 errors.setdefault(field_name, {})[block_index] = [message]
     return errors
-
-
-def block_renders_a_heading(block):
-    """True when the block carries heading text, and so occupies a level in the page's
-    heading hierarchy.
-
-    Notifications are excluded: they have a headline field, but render it as plain text
-    inside the notification body rather than as a heading element.
-    """
-    if block.block_type == "notification" or not isinstance(block.value, dict):
-        return False
-    # Some blocks' heading is rich text rather than a HeadingBlock; those don't take a level.
-    heading = block.value.get("heading")
-    return bool((isinstance(heading, dict) and heading.get("heading_text")) or block.value.get("headline"))
-
-
-def block_has_display_conditions(block):
-    if not isinstance(block.value, dict):
-        return False
-    block_settings = block.value.get("settings")
-    show_to = (block_settings and block_settings.get("show_to")) or block.value.get("show_to")
-    return bool(show_to and show_to.has_conditions)

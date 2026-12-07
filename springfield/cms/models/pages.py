@@ -48,7 +48,7 @@ from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.geo import get_country_from_request
 from springfield.base.i18n import normalize_language
 from springfield.base.waffle import switch
-from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, synced_block_anchor_errors
+from springfield.cms.block_helpers import synced_block_anchor_errors
 from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
     UI_TOUR_CLASSES,
@@ -82,6 +82,7 @@ from springfield.cms.blocks import (
     SectionBlock,
     SelectFieldBlock,
     ShowcaseBlock,
+    SpringfieldStructValue,
     SyncableStreamBlock,
     SyncedBlockChooserBlock,
     TextAreaFieldBlock,
@@ -1299,8 +1300,8 @@ class BlocksToRenderMixin:
 
                 # Blocks without a heading keep the layout's default level.
                 block_level = 1 if split else None
-                if block_renders_a_heading(block):
-                    conditional = block_has_display_conditions(block)
+                if isinstance(block.value, SpringfieldStructValue) and block.value.has_heading:
+                    conditional = block.value.has_display_conditions
                     block_level = 1 if headings == 0 or (leading_conditional_run and conditional) else 2
                     headings += 1
                     leading_conditional_run = leading_conditional_run and conditional

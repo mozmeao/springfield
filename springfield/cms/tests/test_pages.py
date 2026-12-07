@@ -5,6 +5,7 @@
 import json
 from unittest import mock
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages import get_messages
@@ -16,9 +17,11 @@ from django.urls import reverse
 import pytest
 from bs4 import BeautifulSoup
 from wagtail import hooks
-from wagtail.models import Site
+from wagtail.blocks import StructBlock
+from wagtail.fields import StreamField
+from wagtail.models import Page, Site
 
-from springfield.cms.blocks import UI_TOUR_CLASSES, UITOUR_BUTTON_SMART_WINDOW
+from springfield.cms.blocks import UI_TOUR_CLASSES, UITOUR_BUTTON_SMART_WINDOW, SpringfieldStructValue
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.block_factories import notification_block, show_to_value
 from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_variants
@@ -40,6 +43,7 @@ from springfield.cms.models import (
     ReferralHubPage,
     SmartWindowExplainerPage,
     SmartWindowPage,
+    SyncedBlockSnippet,
     ThanksPage,
 )
 from springfield.cms.models.base import MarketingAttributionMode
@@ -1000,6 +1004,36 @@ def test_home_page_marketing_attribution_renders_checkbox_after_download_button_
     assert "marketing-opt-out-checkbox-label" in checkbox_label["class"]
 
 
+# Heading value class coverage
+
+
+def test_every_block_with_a_heading_uses_springfield_struct_value():
+    page_models = [model for app_label in ("cms", "blog") for model in apps.get_app_config(app_label).get_models() if issubclass(model, Page)]
+    # Top-level blocks whose value can have a heading (a `headline`, or a `heading` that is a HeadingBlock), keyed by
+    # "Model.field.block_name".
+    blocks_by_label = {}
+    for model in [*page_models, SyncedBlockSnippet]:
+        for field in model._meta.get_fields():
+            if not isinstance(field, StreamField):
+                continue
+            for block_name, block in field.stream_block.child_blocks.items():
+                if not isinstance(block, StructBlock):
+                    continue
+                carries_a_heading = "headline" in block.child_blocks or isinstance(block.child_blocks.get("heading"), StructBlock)
+                if carries_a_heading:
+                    block_label = f"{model.__name__}.{field.name}.{block_name}"
+                    blocks_by_label[block_label] = block
+
+    assert {
+        "HomePage.lower_content.kit_banner",
+        "RoadmapPage.content.roadmap_list_section",
+        "FreeFormPage2026.upper_content.kit_intro",
+        "BlogArticlePage.bottom_banner.banner",
+    } <= blocks_by_label.keys()
+    missing_superclass = [label for label, block in blocks_by_label.items() if not issubclass(block.meta.value_class, SpringfieldStructValue)]
+    assert missing_superclass == []
+
+
 # Leading conditional blocks warning
 
 
@@ -1056,17 +1090,28 @@ def test_editor_is_warned_when_a_page_leads_with_conditional_blocks(free_form_pa
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("notification_headline", ["", "<p>Your Firefox is up to date.</p>"], ids=["message_only", "with_headline"])
-def test_editor_is_warned_when_a_notification_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, notification_headline, rf):
-    notification = {
-        "type": "notification",
-        "value": {"headline": notification_headline, "message": "<p>Firefox has been updated.</p>"},
-    }
-
+@pytest.mark.parametrize(
+    "leading_block",
+    [
+        pytest.param(
+            {"type": "notification", "value": {"headline": "", "message": "<p>Firefox has been updated.</p>"}},
+            id="notification_message_only",
+        ),
+        pytest.param(
+            {
+                "type": "notification",
+                "value": {"headline": "<p>Your Firefox is up to date.</p>", "message": "<p>Firefox has been updated.</p>"},
+            },
+            id="notification_with_headline",
+        ),
+        pytest.param({"type": "rich_text", "value": "<p>Firefox has been updated.</p>"}, id="rich_text"),
+    ],
+)
+def test_editor_is_warned_when_a_block_without_a_heading_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, leading_block, rf):
     warnings = save_page_and_collect_warnings(
         free_form_page,
         [
-            notification,
+            leading_block,
             conditional_intro_block("Firefox for Windows", ["windows"]),
             conditional_intro_block("Firefox for macOS", ["osx"]),
         ],
