@@ -5,6 +5,7 @@
 */
 
 .fl-pre-footer-cta {
+    --button-color-focus-outline: var(--token-color-soft-purple-4);
     --kit-size: 100px;
     display: flex;
     justify-content: center;
