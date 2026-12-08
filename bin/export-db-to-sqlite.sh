@@ -201,6 +201,7 @@ python manage.py dumpdata \
     cms.PencilBannerSnippet \
     cms.QRCodeSnippet \
     cms.ScrollToSeeMoreSnippet \
+    cms.SyncedBlockSnippet \
     cms.NavigationSnippet \
     cms.PartnerRepack \
     cms.PencilBannerPlacement \

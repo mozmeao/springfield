@@ -141,3 +141,15 @@
 .basket-setup-panel {
     align-self: end;
 }
+
+.syncable-stream-block-offer {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    padding-inline-start: 1em;
+}
+
+.syncable-stream-block-offer p {
+    margin-bottom: 0;
+}

@@ -10,6 +10,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import QuerySet
 from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.urls import path, reverse
@@ -27,7 +28,7 @@ from wagtail.admin.rich_text.converters.html_to_contentstate import (
     PageLinkElementHandler,
 )
 from wagtail.admin.ui.menus.pages import PageMenuItem
-from wagtail.admin.ui.tables import LiveStatusTagColumn, UpdatedAtColumn, UsageCountColumn
+from wagtail.admin.ui.tables import Column, LiveStatusTagColumn, UpdatedAtColumn, UsageCountColumn
 from wagtail.documents.rich_text import DocumentLinkHandler
 from wagtail.documents.rich_text.contentstate import DocumentLinkElementHandler
 from wagtail.fields import StreamField
@@ -36,6 +37,7 @@ from wagtail.models import Locale as WagtailLocale, Page, ReferenceIndex, Transl
 from wagtail.rich_text import LinkHandler
 from wagtail.rich_text.pages import PageLinkHandler
 from wagtail.snippets.models import register_snippet
+from wagtail.snippets.views.chooser import ChooseResultsView, ChooseView, SnippetChooserViewSet
 from wagtail.snippets.views.snippets import IndexView, SnippetViewSet
 from wagtail.whitelist import check_url
 
@@ -810,11 +812,42 @@ class SyncedBlockIndexView(LocaleDefaultingIndexView):
         return super().get_table(object_list)
 
 
+class LiveSyncedBlocksMixin:
+    """Lists only live synced blocks, since pages reject unpublished snippets on save."""
+
+    def get_object_list(self) -> QuerySet[SyncedBlockSnippet]:
+        return super().get_object_list().live()
+
+
+class SyncedBlockChooseView(LiveSyncedBlocksMixin, ChooseView):
+    pass
+
+
+class SyncedBlockChooseResultsView(LiveSyncedBlocksMixin, ChooseResultsView):
+    pass
+
+
+class SyncedBlockChooserViewSet(SnippetChooserViewSet):
+    """Lists only live synced blocks, of one block type when the chooser URL has ``?block_type=``."""
+
+    choose_view_class = SyncedBlockChooseView
+    choose_results_view_class = SyncedBlockChooseResultsView
+    preserve_url_parameters = [*SnippetChooserViewSet.preserve_url_parameters, "block_type"]
+    url_filter_parameters = ["block_type"]
+
+
 class SyncedBlockSnippetViewSet(LocaleDefaultingSnippetViewSet):
     model = SyncedBlockSnippet
     index_view_class = SyncedBlockIndexView
+    chooser_viewset_class = SyncedBlockChooserViewSet
     menu_label = "Synced blocks"
-    list_display = ["name", "block_type", "locale", LiveStatusTagColumn(), UsageCountColumn("usage_count", label="Usage")]
+    list_display = [
+        "name",
+        Column("block_type_label", label="Block type"),
+        "locale",
+        LiveStatusTagColumn(),
+        UsageCountColumn("usage_count", label="Usage"),
+    ]
     search_fields = ["name"]
 
 
