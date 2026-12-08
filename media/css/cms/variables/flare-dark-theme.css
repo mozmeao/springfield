@@ -141,6 +141,7 @@
 --sidebar-selected-text-color: var(--token-color-white);
 
 /* buttons are mostly the same for both dark and light mode. */
+--button-color-focus-outline: var(--token-color-soft-purple-4);
 --fl-theme-pill-bg-color-primary: var(--token-color-medium-purple);
 --fl-subnav-bg: var(--token-gradient-subnav-dark);
 --fl-subnav-toggle-bg: var(--fl-menu-hamburger-bg);
