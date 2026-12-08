@@ -1,10 +1,22 @@
+
+## 2026-12-08
+
+- On Free Form 2026 pages, a newly added Comparison Table, Cards List or Section shows a banner offering to reuse a Synced Block instead. The "Use a Synced …" button opens the Synced Block chooser showing only Synced Blocks of that type, and replaces the new block with the one you pick. The banner disappears once you start editing the block.
+
+## 2026-12-07
+
+- Pages have a Regular or Compact type scale. Page headings (the page title, section headings and rich-text headings) are smaller on Compact; card, form and other component headings look the same on both. Free Form pages have a "Type scale" setting on the Settings tab, Regular by default. Enterprise-themed pages, What's New pages, blog pages, article index and article detail pages, contact pages, roadmap pages, the Smart Window explainer and the Flare docs index always use Compact.
+- The first heading on a page uses the large Display size, as before, except banners, which use the page heading size. In an intro with media beside the heading, Display steps down to the page heading size on wide screens, where the media sits beside it.
+- Rich-text headings use the same size as other page headings at that level, so a rich-text H2 is now larger and condensed.
+
 ## 2026-12-04
 
+- New "Media" library in the sidebar for videos. Upload a WebM video there, or straight from a Video or Animation block, instead of asking a developer to add the file to assets.mozilla.net.
+    - The Video and Animation blocks have an "Uploaded Video" / "Uploaded Animation" field to choose a video from Media. Fill in either this field or the URL field, not both.
+    - A video must be a real WebM file of 5 MB or less.
+    - In the Video block, an uploaded video needs a Poster image, the same as an assets.mozilla.net video.
+    - If "Media" is missing from your sidebar, your group needs the Media permissions. Ask an admin.
 - Contact pages with a Basket form id have a "Basket setup" button next to that field. It opens step-by-step instructions for setting up the form in the basket admin, with copy buttons for the form id, a route name and a field map built from the page's form fields. The values come from the last saved version of the page.
-
-## 2026-12-03
-
-- On Free Form 2026 pages, a newly added Comparison Table, Cards List or Section shows a banner offering to reuse a synced block instead. Its "Use a synced …" button opens the synced block chooser showing only synced blocks of that type, and replaces the new block with the one you pick. The banner disappears once you start editing the block.
 
 ## 2026-12-01
 
@@ -16,6 +28,7 @@
 
 ## 2026-12-01
 
+- Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
 - Smart Window pages show the "Try Smart Window" button in the UK. The "Show Smart Window button" option is now "US, Canada, France, and UK only", and pages already using it include UK visitors from when this deploys.
 
 ## 2026-11-30

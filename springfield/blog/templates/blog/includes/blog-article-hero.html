@@ -11,8 +11,9 @@
 #}
 
 {% set hero_style = page.hero_style %}
-{% set show_image = hero_style in ("standard_image", "large_image") and page.image %}
-{% set show_video = hero_style == "video" and page.hero_video %}
+{% set show_video = hero_style == "video" and page.hero_video and page.hero_video[0].value.source_url %}
+{# A hero video whose uploaded file was deleted has nothing to play, so the image takes its place. #}
+{% set show_image = page.image and (hero_style in ("standard_image", "large_image") or (hero_style == "video" and not show_video)) %}
 
 {% set hero_media %}
   {% if show_image %}
@@ -48,7 +49,6 @@
   <div class="fl-article-title">
     <include:heading
         level="h1"
-        heading_size="fl-heading-md"
         heading_text="{{ page.title }}"
         superheading_text="{{ page.topic.name }}"
         alignment_class="{{ 'text-center' if hero_style == 'large_image' else 'text-left' }}"

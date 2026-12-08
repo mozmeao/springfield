@@ -20,7 +20,7 @@ def set_block_type_from_content(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0175_backfill_image_alt_text"),
+        ("cms", "0176_freeformpage2026_type_scale"),
     ]
 
     operations = [
