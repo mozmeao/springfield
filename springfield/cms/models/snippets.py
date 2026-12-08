@@ -29,6 +29,7 @@ from lib.l10n_utils import fluent_l10n, get_locale
 from springfield.cms.blocks import (
     EXPANDED_TEXT_FEATURES,
     HEADING_TEXT_FEATURES,
+    SYNCED_BLOCK_TYPES,
     ButtonBlock,
     ConditionalDisplayBlock,
     MixedButtonsBlock,
@@ -208,13 +209,11 @@ class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         return "cms/snippets/banner-snippet-preview.html"
 
 
-SYNCED_BLOCK_TYPES = ("comparison_table", "cards_list", "section")
-
-
 class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, models.Model):
     """A single block that editors maintain in one place and show on many pages."""
 
     name = models.CharField(max_length=255)
+    block_type = models.CharField(max_length=255, blank=True, editable=False)
     content = StreamField(
         [(block_name, block) for block_name, block in get_freeform_page_blocks(allow_uitour=True) if block_name in SYNCED_BLOCK_TYPES],
         use_json_field=True,
@@ -234,6 +233,12 @@ class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMix
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        # For published snippets, saving a draft passes `update_fields` without `block_type`,
+        # so the snippet keeps the live block's type.
+        self.block_type = self.content.raw_data[0]["type"] if self.content else ""
+        super().save(*args, **kwargs)
+
     def clean(self):
         super().clean()
         # The model StreamField does not enforce min_num/max_num outside the admin form.
@@ -241,7 +246,7 @@ class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMix
             raise ValidationError({"content": "A synced block holds exactly one block."})
 
     @property
-    def block_type(self):
+    def block_type_label(self) -> str:
         return self.content[0].block.label if self.content else ""
 
     def get_localized(self):

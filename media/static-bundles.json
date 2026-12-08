@@ -898,6 +898,12 @@
     },
     {
       "files": [
+        "js/cms/wagtailadmin-syncable-stream-block.js"
+      ],
+      "name": "wagtailadmin-syncable-stream-block"
+    },
+    {
+      "files": [
         "js/cms/wagtailadmin-locale-badges.js"
       ],
       "name": "wagtailadmin-locale-badges"
