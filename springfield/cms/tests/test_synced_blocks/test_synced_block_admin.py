@@ -316,6 +316,23 @@ def test_chooser_without_filter_lists_every_type(admin_client, mixed_synced_bloc
     assert chooser_snippet_names(chooser_modal_html(response)) == {snippet.name for snippet in mixed_synced_blocks.values()}
 
 
+@pytest.mark.parametrize(
+    "change_state, is_listed",
+    [
+        pytest.param(keep_published, True, id="live"),
+        pytest.param(save_draft_edit, True, id="live_with_draft"),
+        pytest.param(unpublish, False, id="unpublished"),
+    ],
+)
+def test_chooser_lists_only_live_synced_blocks(admin_client, change_state, is_listed, synced_block_factory):
+    change_state(synced_block_factory(section_item(), name="Synced section"))
+    synced_block_factory(section_item(), name="Never published", publish=False)
+
+    response = admin_client.get(reverse(CHOOSE_URL_NAME))
+
+    assert chooser_snippet_names(chooser_modal_html(response)) == ({"Synced section"} if is_listed else set())
+
+
 @pytest.mark.parametrize("block_type", ["section", "cards_list", "comparison_table"])
 @pytest.mark.parametrize(
     "url_name, extract_html",
