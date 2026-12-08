@@ -22,8 +22,10 @@ from django.db import transaction
 from django.forms.utils import ErrorList
 from django.forms.widgets import CheckboxSelectMultiple, TelInput
 from django.http import QueryDict
+from django.templatetags.static import static
 from django.urls import Resolver404, resolve
 from django.utils import translation
+from django.utils.functional import cached_property
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
@@ -35,7 +37,9 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 from wagtail import blocks
+from wagtail.admin.telepath import register
 from wagtail.blocks import StructBlockValidationError
+from wagtail.blocks.stream_block import StreamBlockAdapter
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.models import Collection
 from wagtail.snippets.blocks import SnippetChooserBlock
@@ -4937,6 +4941,9 @@ class TopLevelLinkBlock(LabelSourceMixin, blocks.StructBlock):
         )
 
 
+SYNCED_BLOCK_TYPES = ("comparison_table", "cards_list", "section")
+
+
 def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
     """Factory function to create block list for FreeFormPage2026 with appropriate button types.
 
@@ -4994,3 +5001,23 @@ def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
             ("kit_intro", KitIntroBlock(allow_uitour=allow_uitour, group="Intro")),
         ]
     return base_blocks
+
+
+class SyncableStreamBlock(blocks.StreamBlock):
+    """A StreamBlock whose editor offers a synced block in place of a newly inserted syncable block."""
+
+
+class SyncableStreamBlockAdapter(StreamBlockAdapter):
+    js_constructor = "springfield.cms.SyncableStreamBlock"
+
+    def js_args(self, block: SyncableStreamBlock) -> list:
+        args = super().js_args(block)
+        # Meta is the last argument; replacing it by position survives arguments added before it.
+        return [*args[:-1], {**args[-1], "syncableTypes": list(SYNCED_BLOCK_TYPES)}]
+
+    @cached_property
+    def media(self) -> forms.Media:
+        return super().media + forms.Media(js=[static("js/wagtailadmin-syncable-stream-block.js")])
+
+
+register(SyncableStreamBlockAdapter(), SyncableStreamBlock)

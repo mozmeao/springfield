@@ -1,3 +1,8 @@
+
+## 2026-12-08
+
+- On Free Form 2026 pages, a newly added Comparison Table, Cards List or Section shows a banner offering to reuse a Synced Block instead. The "Use a Synced …" button opens the Synced Block chooser showing only Synced Blocks of that type, and replaces the new block with the one you pick. The banner disappears once you start editing the block.
+
 ## 2026-12-07
 
 - Pages have a Regular or Compact type scale. Page headings (the page title, section headings and rich-text headings) are smaller on Compact; card, form and other component headings look the same on both. Free Form pages have a "Type scale" setting on the Settings tab, Regular by default. Enterprise-themed pages, What's New pages, blog pages, article index and article detail pages, contact pages, roadmap pages, the Smart Window explainer and the Flare docs index always use Compact.
@@ -12,6 +17,10 @@
     - In the Video block, an uploaded video needs a Poster image, the same as an assets.mozilla.net video.
     - If "Media" is missing from your sidebar, your group needs the Media permissions. Ask an admin.
 - Contact pages with a Basket form id have a "Basket setup" button next to that field. It opens step-by-step instructions for setting up the form in the basket admin, with copy buttons for the form id, a route name and a field map built from the page's form fields. The values come from the last saved version of the page.
+
+## 2026-12-01
+
+- Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
 
 ## 2026-12-02
 

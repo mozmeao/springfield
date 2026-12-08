@@ -144,6 +144,7 @@
 --sidebar-selected-text-color: var(--token-color-black-4);
 
 /* buttons */
+--button-color-focus-outline: var(--token-color-light-purple);
 --fl-subnav-bg: var(--token-gradient-subnav-light);
 --fl-subnav-toggle-bg: var(--token-color-white);
 
