@@ -6,6 +6,10 @@
 /* Required for postcss-custom-media to resolve @custom-media variables in standalone bundles */
 @import 'variables/flare-media-query-tokens.css';
 
+/*
+ * No nesting, and a fallback before each newer unit or function, for Safari
+ * 15.4 and later. Earlier versions lack the cascade layers and :has() this needs.
+ */
 @layer page {
     /* One measure for the heading and the form, so they line up; the result page has its own wrapper. */
     .c-page,
@@ -14,8 +18,15 @@
     }
 
     .c-page {
-        --c-subtle-surface: color-mix(in sRGB, var(--fl-theme-color-text) 3%, var(--fl-theme-background));
+        /* Within a couple of RGB values of the mix below in both themes, for Safari before 16.2. */
+        --c-subtle-surface: rgba(128, 128, 128, 0.06);
         --c-panel-padding: var(--token-spacing-3xl);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+        .c-page {
+            --c-subtle-surface: color-mix(in sRGB, var(--fl-theme-color-text) 3%, var(--fl-theme-background));
+        }
     }
 
     .c-page-title {
@@ -65,15 +76,15 @@
     .c-choices > .c-field-wrap {
         border-block-end: 1px solid var(--fl-subtle-border-color);
         padding-block: var(--token-spacing-lg);
+    }
 
-        &:first-child {
-            padding-block-start: 0;
-        }
+    .c-choices > .c-field-wrap:first-child {
+        padding-block-start: 0;
+    }
 
-        &:last-child {
-            border-block-end: 0;
-            padding-block-end: 0;
-        }
+    .c-choices > .c-field-wrap:last-child {
+        border-block-end: 0;
+        padding-block-end: 0;
     }
 
     /* Fill the column rather than sitting ragged inside it. */
@@ -86,11 +97,11 @@
     /* Clear Flare's 20px chevron, which sits one spacing-sm from the end. */
     .c-choices select.fl-field {
         padding-inline-end: calc(var(--token-spacing-sm) * 2 + 20px);
+    }
 
-        /* Flare positions the chevron physically, so it would stay on the right. */
-        &:dir(rtl) {
-            background-position: left var(--token-spacing-sm) center;
-        }
+    /* Flare positions the chevron physically, so it would stay on the right. */
+    [dir='rtl'] .c-choices select.fl-field {
+        background-position: left var(--token-spacing-sm) center;
     }
 
     /* Flare's dark theme keeps form fields white, which glares against the dark panel. */
@@ -129,30 +140,37 @@
         padding-inline: var(--token-spacing-lg) calc(var(--token-spacing-sm) * 2 + 20px);
     }
 
+    /* The em fallbacks match the inherited 1.5 line height, for Safari before 16.4. */
     .c-field-wrap {
         display: grid;
         font-size: var(--token-font-size-xs);
+        margin-block-start: 1.5em;
         margin-block-start: 1lh;
 
         /* Template at least three rows, where the third row (for messages) as a minimum height */
+        grid-template-rows: auto auto minmax(1.5em, auto);
         grid-template-rows: auto auto minmax(1lh, auto);
+    }
 
-        > :is(select, dialog) { font-size: var(--fl-theme-font-size-body-sm); }
+    .c-field-wrap > :is(select, dialog) {
+        font-size: var(--fl-theme-font-size-body-sm);
+    }
 
-        /*
-         * Centre icons for error messages on the first line only.
-         */
-        > .fl-field-error-message {
-            align-items: baseline;
-            column-gap: var(--token-spacing-xs);
-            display: grid;
-            grid-template-columns: auto 1fr;
+    /*
+     * Centre icons for error messages on the first line only.
+     */
+    .c-field-wrap > .fl-field-error-message {
+        align-items: baseline;
+        column-gap: var(--token-spacing-xs);
+        display: grid;
+        grid-template-columns: auto 1fr;
+    }
 
-            > .fl-icon {
-                flex-shrink: 0;
-                translate: 0 calc(50% - 0.5cap);
-            }
-        }
+    /* Mozilla Text's cap height is about 0.69em, for Safari before 17.2. */
+    .c-field-wrap > .fl-field-error-message > .fl-icon {
+        flex-shrink: 0;
+        translate: 0 calc(50% - 0.345em);
+        translate: 0 calc(50% - 0.5cap);
     }
 
     /*
@@ -223,12 +241,10 @@
     .c-platform-logo {
         background-color: currentColor;
         mask: var(--c-platform-logo) no-repeat center / contain;
+    }
 
-        .c-form:invalid & {
-            display: none;
-        }
-
-        @media (forced-colors: active) {
+    @media (forced-colors: active) {
+        .c-platform-logo {
             background-color: CanvasText;
         }
     }
@@ -247,6 +263,9 @@
         border-radius: var(--token-border-radius-2xs);
         box-shadow: 0 0 0 1px var(--fl-subtle-border-color);
         color: var(--fl-theme-color-text);
+
+        /* Without alt text for Safari before 17.4, which drops the whole declaration otherwise. */
+        content: 'ESR';
         content: 'ESR' / '';
         display: flex;
         font-size: var(--token-font-size-sm);
@@ -258,44 +277,40 @@
         position: absolute;
     }
 
-    .c-form:valid {
-        /* Firefox release logos */
-        &:has(option:is([value='stable'], [value='esr']):checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo.svg'); }
+    /* Firefox release logos */
+    .c-form:valid:has(option:is([value='stable'], [value='esr']):checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo.svg'); }
 
-        &:has(option[value='beta']:checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo-beta.svg'); }
+    .c-form:valid:has(option[value='beta']:checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo-beta.svg'); }
 
-        &:has(option[value='dev']:checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo-developer.svg'); }
+    .c-form:valid:has(option[value='dev']:checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo-developer.svg'); }
 
-        &:has(option[value='nightly']:checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo-nightly.svg'); }
+    .c-form:valid:has(option[value='nightly']:checked) { --c-release-logo: url('../img/logos/firefox/firefox-logo-nightly.svg'); }
 
-        /* Platform logos */
-        &:has(option[value^='win']:checked) { --c-platform-logo: url('../img/firefox/download/all-form/windows.svg'); }
+    /* Platform logos */
+    .c-form:valid:has(option[value^='win']:checked) { --c-platform-logo: url('../img/firefox/download/all-form/windows.svg'); }
 
-        &:has(option:is([value^='osx'], [value='ios']):checked) { --c-platform-logo: url('../img/firefox/download/all-form/apple.svg'); }
+    .c-form:valid:has(option:is([value^='osx'], [value='ios']):checked) { --c-platform-logo: url('../img/firefox/download/all-form/apple.svg'); }
 
-        &:has(option[value^='linux']:checked) { --c-platform-logo: url('../img/firefox/download/all-form/linux.svg'); }
+    .c-form:valid:has(option[value^='linux']:checked) { --c-platform-logo: url('../img/firefox/download/all-form/linux.svg'); }
 
-        &:has(option[value='android']:checked) { --c-platform-logo: url('../img/firefox/download/all-form/android.svg'); }
-    }
+    .c-form:valid:has(option[value='android']:checked) { --c-platform-logo: url('../img/firefox/download/all-form/android.svg'); }
 
     /* The result page has no selects to read, so it names the selection instead. */
-    .c-result .c-results-logos {
-        &:is([data-release='stable'], [data-release='esr']) { --c-release-logo: url('../img/logos/firefox/firefox-logo.svg'); }
+    .c-result .c-results-logos:is([data-release='stable'], [data-release='esr']) { --c-release-logo: url('../img/logos/firefox/firefox-logo.svg'); }
 
-        &[data-release='beta'] { --c-release-logo: url('../img/logos/firefox/firefox-logo-beta.svg'); }
+    .c-result .c-results-logos[data-release='beta'] { --c-release-logo: url('../img/logos/firefox/firefox-logo-beta.svg'); }
 
-        &[data-release='dev'] { --c-release-logo: url('../img/logos/firefox/firefox-logo-developer.svg'); }
+    .c-result .c-results-logos[data-release='dev'] { --c-release-logo: url('../img/logos/firefox/firefox-logo-developer.svg'); }
 
-        &[data-release='nightly'] { --c-release-logo: url('../img/logos/firefox/firefox-logo-nightly.svg'); }
+    .c-result .c-results-logos[data-release='nightly'] { --c-release-logo: url('../img/logos/firefox/firefox-logo-nightly.svg'); }
 
-        &[data-platform='windows'] { --c-platform-logo: url('../img/firefox/download/all-form/windows.svg'); }
+    .c-result .c-results-logos[data-platform='windows'] { --c-platform-logo: url('../img/firefox/download/all-form/windows.svg'); }
 
-        &:is([data-platform='macos'], [data-platform='ios']) { --c-platform-logo: url('../img/firefox/download/all-form/apple.svg'); }
+    .c-result .c-results-logos:is([data-platform='macos'], [data-platform='ios']) { --c-platform-logo: url('../img/firefox/download/all-form/apple.svg'); }
 
-        &[data-platform='linux'] { --c-platform-logo: url('../img/firefox/download/all-form/linux.svg'); }
+    .c-result .c-results-logos[data-platform='linux'] { --c-platform-logo: url('../img/firefox/download/all-form/linux.svg'); }
 
-        &[data-platform='android'] { --c-platform-logo: url('../img/firefox/download/all-form/android.svg'); }
-    }
+    .c-result .c-results-logos[data-platform='android'] { --c-platform-logo: url('../img/firefox/download/all-form/android.svg'); }
 
     .c-download-options:not([hidden]) {
         --c-option-gap: var(--token-spacing-md);
@@ -317,18 +332,18 @@
         font-size: var(--fl-theme-font-size-body-xs);
         max-inline-size: 22rem;
         padding: var(--token-spacing-md);
+    }
 
-        p {
-            margin-block: 0;
-        }
+    .c-esr-transition:not([hidden]) p {
+        margin-block: 0;
+    }
 
-        p + p {
-            margin-block-start: var(--token-spacing-sm);
-        }
+    .c-esr-transition:not([hidden]) p + p {
+        margin-block-start: var(--token-spacing-sm);
+    }
 
-        a {
-            color: inherit;
-        }
+    .c-esr-transition:not([hidden]) a {
+        color: inherit;
     }
 
     .c-recommendation {
@@ -374,21 +389,21 @@
         gap: var(--token-spacing-sm);
         justify-items: center;
         margin: 0;
+    }
 
-        svg {
-            block-size: auto;
-            inline-size: 200px;
+    .c-qr-code:not([hidden]) svg {
+        block-size: auto;
+        inline-size: 200px;
+    }
 
-            #qr-code-dialog & {
-                inline-size: min(280px, 100%);
-            }
-        }
+    #qr-code-dialog .c-qr-code:not([hidden]) svg {
+        inline-size: min(280px, 100%);
+    }
 
-        figcaption {
-            font-size: var(--fl-theme-font-size-body-sm);
-            max-inline-size: 20rem;
-            text-align: center;
-        }
+    .c-qr-code:not([hidden]) figcaption {
+        font-size: var(--fl-theme-font-size-body-sm);
+        max-inline-size: 20rem;
+        text-align: center;
     }
 
     /* Scanning a code needs a second device, so phones get the store buttons alone. */
@@ -440,40 +455,40 @@
 
     firefox-download-form {
         display: block;
+    }
 
-        :target {
-            scroll-margin-block-start: var(--token-spacing-lg);
-        }
+    firefox-download-form :target {
+        scroll-margin-block-start: var(--token-spacing-lg);
+    }
 
-        /*
-         * The language select is disabled for store apps, where the choice does
-         * not apply. Hidden rather than shown as a dead control, but it keeps
-         * its space so nothing moves.
-         */
+    /*
+     * The language select is disabled for store apps, where the choice does
+     * not apply. Hidden rather than shown as a dead control, but it keeps
+     * its space so nothing moves.
+     */
 
-        select#language {
-            anchor-name: --c-language-select;
-        }
+    firefox-download-form select#language {
+        anchor-name: --c-language-select;
+    }
 
-        select:disabled {
-            opacity: 0;
-            transition: opacity 200ms, visibility 200ms;
-            visibility: hidden;
-        }
+    firefox-download-form select:disabled {
+        opacity: 0;
+        transition: opacity 200ms, visibility 200ms;
+        visibility: hidden;
+    }
 
-        /*
-         * The note explaining why takes the select's place, rather than leaving
-         * a select-sized gap above it. The message row below keeps its line of
-         * space. Only with JS: without it the select stays visible, so the note
-         * sits in the message row instead.
-         */
-        @supports (position-anchor: --c-language-select) {
-            .js & .c-language-message {
-                position: absolute;
-                position-anchor: --c-language-select;
-                position-visibility: always;
-                inset: anchor(inside);
-            }
+    /*
+     * The note explaining why takes the select's place, rather than leaving
+     * a select-sized gap above it. The message row below keeps its line of
+     * space. Only with JS: without it the select stays visible, so the note
+     * sits in the message row instead.
+     */
+    @supports (position-anchor: --c-language-select) {
+        .js firefox-download-form .c-language-message {
+            position: absolute;
+            position-anchor: --c-language-select;
+            position-visibility: always;
+            inset: anchor(inside);
         }
     }
 
@@ -484,22 +499,20 @@
      * that need `.no-js`: everything else the server rendered is already
      * correct for the selection it rendered.
      */
-    .no-js {
-        &:has(option[value='ios']:checked) [data-hint-for='ios'],
-        &:has(option[value='android']:checked) [data-hint-for='android'],
-        &:has(option[value='linux']:checked) [data-hint-for='linux'] {
-            /* Not `revert`: by the spec, that falls back to the browser's [hidden] rule. */
-            display: block;
-        }
+    .no-js:has(option[value='ios']:checked) [data-hint-for='ios'],
+    .no-js:has(option[value='android']:checked) [data-hint-for='android'],
+    .no-js:has(option[value='linux']:checked) [data-hint-for='linux'] {
+        /* Not `revert`: by the spec, that falls back to the browser's [hidden] rule. */
+        display: block;
+    }
 
-        /*
-         * Same idea for the note that the language does not apply to a store
-         * app. With JS the script shows and hides it; without, this does, and
-         * follows the select rather than whatever was selected at load.
-         */
-        &:has(#os option:where([value='ios'], [value='android']):checked) .c-language-message {
-            opacity: 1;
-            visibility: visible;
-        }
+    /*
+     * Same idea for the note that the language does not apply to a store
+     * app. With JS the script shows and hides it; without, this does, and
+     * follows the select rather than whatever was selected at load.
+     */
+    .no-js:has(#os option:where([value='ios'], [value='android']):checked) .c-language-message {
+        opacity: 1;
+        visibility: visible;
     }
 }

@@ -1257,11 +1257,12 @@ class FirefoxDownloadFormElement extends HTMLElement {
         // For iOS VoiceOver, we need an extra long delay to avoid clobbering.
         // We can visually display the error immediately, but then wait for a timeout.
         // Safari tends to be quite aggressive with how it caches its accessibility tree, but if we use a shadow root to change the DOM structure, we can force it to invalidate.
+        // The explicit columns and inherited gap are for Safari before 16, which has no subgrid.
         const announcement = setTimeout(
             () => {
                 element.attachShadow({ mode: 'open' });
                 element.shadowRoot.innerHTML =
-                    '<div role=alert style="display: grid; grid-template-columns: subgrid; grid-column: span 2;"><slot></slot></div>';
+                    '<div role=alert style="display: grid; grid-template-columns: auto 1fr; grid-template-columns: subgrid; column-gap: inherit; grid-column: span 2;"><slot></slot></div>';
             },
             !window.Mozilla?.Client?.isMobile ? 250 : 1_400
         );
