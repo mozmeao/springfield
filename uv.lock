@@ -9,6 +9,7 @@ exclude-newer-span = "P7D"
 [options.exclude-newer-package]
 django = false
 wagtail = false
+wagtail-localize-dashboard = false
 
 [[package]]
 name = "annotated-types"
@@ -2101,7 +2102,7 @@ requires-dist = [
     { name = "wagtail", specifier = "==8.1.1" },
     { name = "wagtail-link-block", specifier = "==1.2" },
     { name = "wagtail-localize", specifier = "==1.15" },
-    { name = "wagtail-localize-dashboard", specifier = "==0.6.0" },
+    { name = "wagtail-localize-dashboard", specifier = "==0.7.0" },
     { name = "wagtail-localize-intentional-blanks", specifier = "==0.3.0" },
     { name = "wagtail-localize-smartling", specifier = "==0.13.0" },
     { name = "wagtail-thumbnail-choice-block", specifier = "==0.3.0" },
@@ -2410,16 +2411,16 @@ wheels = [
 
 [[package]]
 name = "wagtail-localize-dashboard"
-version = "0.6.0"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "wagtail" },
     { name = "wagtail-localize" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cd/38/0042b1bab831105d4d99ea1f86325c9566554b522adbd32ae9893f129445/wagtail_localize_dashboard-0.6.0.tar.gz", hash = "sha256:febc10f3d8585189123d872564be4dac6b21e60cc0959f4ae3feeb8994d96def", size = 89263, upload-time = "2026-10-29T14:45:18.213Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/18/5e224b9770de6fdac52b82cd51a89af0d5de2889c30465545efa0bfa0cdb/wagtail_localize_dashboard-0.7.0.tar.gz", hash = "sha256:ed26da700999607afda55d0d62f62070ddccb66cf7978c67b463acb9303c688c", size = 121602, upload-time = "2026-12-02T22:45:30.971Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bd/25/0ab319ee9183f1586e86a89c156a6bccf63e4e5606b48c46230109e2a131/wagtail_localize_dashboard-0.6.0-py3-none-any.whl", hash = "sha256:5758f7178d544fdc9c0346cdead2bb31719bd4845f977f0dac7ffd4d1de74162", size = 54618, upload-time = "2026-10-29T14:45:16.568Z" },
+    { url = "https://files.pythonhosted.org/packages/29/b9/8249f835441606103ecc71ce5eb2be3585f83ad0dc51c0467001b397cc64/wagtail_localize_dashboard-0.7.0-py3-none-any.whl", hash = "sha256:448dd8bd984b4a889660dda7ad4881db1e4632f84ea7bbf7f228c68abfc2cdff", size = 77137, upload-time = "2026-12-02T22:45:29.746Z" },
 ]
 
 [[package]]
