@@ -51,8 +51,8 @@ from springfield.cms.admin_views import (
     WorkspaceView,
     create_translation_sharing_link,
 )
-from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, resolve_synced_block
-from springfield.cms.blocks import regenerate_analytics_ids
+from springfield.cms.block_helpers import resolve_synced_block
+from springfield.cms.blocks import SpringfieldStructValue, regenerate_analytics_ids
 from springfield.cms.images.tags import ImageTagViewSet
 from springfield.cms.images.views import SpringfieldImageIndexView, SpringfieldImageUploadView, inline_edit_image
 from springfield.cms.models import (
@@ -952,9 +952,9 @@ def leading_conditional_blocks(page):
         resolved = resolve_synced_block(block)
         if not resolved:
             continue
-        if not block_renders_a_heading(resolved):
+        if not (isinstance(resolved.value, SpringfieldStructValue) and resolved.value.has_heading):
             continue
-        if not block_has_display_conditions(resolved):
+        if not resolved.value.has_display_conditions:
             break
         leading.append(resolved)
     return leading
