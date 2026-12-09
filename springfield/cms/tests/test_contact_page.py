@@ -2488,11 +2488,15 @@ def test_contact_page_shows_error_message_and_reports_to_sentry_on_basket_api_4x
     mock_capture_message.assert_called_once()
     call_args = mock_capture_message.call_args
     assert "400" in call_args[0][0]
-    # The event carries which fields were sent, never what was typed into them.
+    # The event says which form failed, never what was typed into it.
     scope = mock_new_scope.return_value.__enter__.return_value
     extras = {call.args[0]: call.args[1] for call in scope.set_extra.call_args_list}
-    assert extras["post_data_fields"] == sorted(field["value"]["internal_identifier"] for field in form_field_variants)
-    assert "jane@acme.com" not in repr(extras)
+    assert extras == {
+        "page_id": page.pk,
+        "basket_form_id": "",
+        "basket_path": BASKET_CONTACT_ENTERPRISE_PATH,
+        "status_code": 400,
+    }
 
 
 @patch("django.forms.EmailField.clean", side_effect=TypeError("a bug in field cleaning"))
