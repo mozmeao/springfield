@@ -1114,6 +1114,17 @@ class TestFormView:
         assert response.context["release_error"] == "Firefox ESR is not available for iOS."
 
     @override_switch("ALL_FORM", active=True)
+    def test_only_the_field_with_a_server_error_is_marked_invalid(self, client):
+        def invalid_selects(content):
+            return {name for name, attrs in re.findall(r'<select id="(\w+)"([^>]*)>', content.decode()) if 'aria-invalid="true"' in attrs}
+
+        assert invalid_selects(client.get(FORM_URL).content) == set()
+        assert invalid_selects(client.get(FORM_URL, {"os": "ios", "release": "esr", "language": "de"}).content) == {"release"}
+        with nightly_only_language() as language:
+            content = client.get(FORM_URL, {"os": "win64", "release": "stable", "language": language}).content
+        assert invalid_selects(content) == {"language"}
+
+    @override_switch("ALL_FORM", active=True)
     def test_language_options_say_which_releases_lack_them(self, client):
         # Read by the inline detection script, which runs before the form's data.
         with nightly_only_language() as language:

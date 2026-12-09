@@ -981,10 +981,10 @@ class FirefoxDownloadFormElement extends HTMLElement {
                     `#server-${field}-error`
                 );
                 if (serverError) {
+                    const control = this._form.elements[field];
                     serverError.classList.add('c-message-hidden');
-                    this._form.elements[field].removeAttribute(
-                        'aria-describedby'
-                    );
+                    control.removeAttribute('aria-describedby');
+                    control.removeAttribute('aria-invalid');
                 }
             }
 
@@ -1206,6 +1206,7 @@ class FirefoxDownloadFormElement extends HTMLElement {
             current.element.classList.add('c-message-hidden');
             fieldWrap.classList.remove('fl-field-error');
             control.removeAttribute('aria-describedby');
+            control.removeAttribute('aria-invalid');
             this._fieldErrors.delete(control);
             return;
         }
@@ -1278,6 +1279,7 @@ class FirefoxDownloadFormElement extends HTMLElement {
         });
 
         control.setAttribute('aria-describedby', element.id);
+        control.setAttribute('aria-invalid', 'true');
     }
 
     // ── Widget factories ───────────────────────────────────────────────────

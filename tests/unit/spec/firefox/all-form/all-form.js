@@ -178,7 +178,12 @@ function options(labels, selected) {
 }
 
 // The markup firefox/all-form/base.html renders, with what the element reads.
-function formMarkup({ os = '', release = 'stable', language = 'en-US' }) {
+function formMarkup({
+    os = '',
+    release = 'stable',
+    language = 'en-US',
+    releaseError = ''
+}) {
     return `<div class="fl-main" id="all-form-fixture">
         <firefox-download-form>
             <form name="download" method="get" action="/result/">
@@ -191,9 +196,10 @@ function formMarkup({ os = '', release = 'stable', language = 'en-US' }) {
                     </div>
                     <div class="fl-field-wrap">
                         <div id="release-no-js-hint"></div>
-                        <select id="release" name="release" required aria-describedby="release-no-js-hint">
+                        <select id="release" name="release" required aria-describedby="${releaseError ? 'server-release-error ' : ''}release-no-js-hint"${releaseError ? ' aria-invalid="true"' : ''}>
                             ${options(RELEASE_LABELS, release)}
                         </select>
+                        ${releaseError ? `<div id="server-release-error" class="fl-field-error-message">${releaseError}</div>` : ''}
                     </div>
                     <div class="fl-field-wrap">
                         <select id="language" name="language" required>
@@ -346,6 +352,7 @@ describe('all-form.js', function () {
             expect(visibleError(form, 'release')).toBe(
                 'Firefox Developer Edition is not available for iOS.'
             );
+            expect(release.getAttribute('aria-invalid')).toBe('true');
             expect(
                 form.querySelector('.c-incompatible-choices').hidden
             ).toBeFalse();
@@ -377,6 +384,9 @@ describe('all-form.js', function () {
             ).toBeFalse();
             expect(optionValues(form.elements.release)).toContain('nightly');
             expect(visibleError(form, 'release')).toBe('');
+            expect(
+                form.elements.release.hasAttribute('aria-invalid')
+            ).toBeFalse();
             expect(primaryHref(form)).toContain(
                 'product=firefox-devedition-latest-ssl'
             );
@@ -396,12 +406,14 @@ describe('all-form.js', function () {
             expect(visibleError(form, 'language')).toBe(
                 'Central Kurdish is not available for Firefox.'
             );
+            expect(language.getAttribute('aria-invalid')).toBe('true');
             expect(
                 form.querySelector('.c-incompatible-choices').hidden
             ).toBeFalse();
 
             choose(form, 'release', 'nightly');
             expect(visibleError(form, 'language')).toBe('');
+            expect(language.hasAttribute('aria-invalid')).toBeFalse();
             expect(primaryHref(form)).toContain('lang=ckb');
         });
 
@@ -494,6 +506,47 @@ describe('all-form.js', function () {
         it('stays quiet about a conflict nobody asked for', async function () {
             const form = await renderForm({ os: 'ios', release: 'dev' });
             expect(visibleError(form, 'release')).toBe('');
+            expect(
+                form.elements.release.hasAttribute('aria-invalid')
+            ).toBeFalse();
+        });
+
+        it('drops the server error and its invalid state on the first edit', async function () {
+            history.replaceState(null, '', '?os=ios&release=dev');
+            const form = await renderForm({
+                os: 'ios',
+                release: 'dev',
+                releaseError:
+                    'Firefox Developer Edition is not available for iOS.'
+            });
+            const release = form.elements.release;
+            expect(release.getAttribute('aria-invalid')).toBe('true');
+
+            choose(form, 'os', 'osx');
+            expect(
+                document
+                    .getElementById('server-release-error')
+                    .classList.contains('c-message-hidden')
+            ).toBeTrue();
+            expect(release.hasAttribute('aria-invalid')).toBeFalse();
+        });
+
+        it('replaces the server error with its own when the edit is still invalid', async function () {
+            history.replaceState(null, '', '?os=ios&release=dev');
+            const form = await renderForm({
+                os: 'ios',
+                release: 'dev',
+                releaseError:
+                    'Firefox Developer Edition is not available for iOS.'
+            });
+
+            choose(form, 'os', 'android');
+            expect(visibleError(form, 'release')).toBe(
+                'Firefox Developer Edition is not available for Android.'
+            );
+            expect(form.elements.release.getAttribute('aria-invalid')).toBe(
+                'true'
+            );
         });
 
         it('follows a late OS correction from the detection script', async function () {
