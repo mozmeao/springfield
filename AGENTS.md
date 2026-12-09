@@ -127,6 +127,8 @@ Applies to everything written for a person: replies, PR descriptions and comment
 
 **Say what changes, objectively.** Describe what the code now does differently ("blog pages without translations no longer get hreflang links"), not the qualities of the change ("cleaner hreflang handling").
 
+**The comment states facts about this code, not abstract intentions.** A comment that could come from a design document ("A choice the editor makes is theirs to keep") may not specify anything a reader can act on or infer about the rules on the code. Replace it with what the code does, or what breaks without it — "Once the editor has made a choice, unticking the subtree box must not revert it."
+
 ## Commit & Pull Request Guidelines
 
 Keep commit titles short, imperative, and linked to issues when available (e.g., `Tighten hero metrics (#16595)`). Focus diffs and note migrations, toggles, or telemetry changes. Flag rollout considerations when touching configuration under `docker/`, `**/migrations/` or monitoring.
