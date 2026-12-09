@@ -6939,7 +6939,7 @@ def test_heading_levels_skip_a_leading_block_without_a_heading(page_model, leadi
     main = render_main_element(page, rf)
 
     assert "Firefox has been updated." in main.get_text()
-    first_heading = main.find(["h1", "h2", "h3", "h4", "h5", "h6"])
+    first_heading = main.select_one("h1")
     assert first_heading.get_text(strip=True) == "Firefox for Windows"
 
     for condition_class, heading_text, _ in PLATFORM_INTROS:

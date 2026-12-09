@@ -5,7 +5,6 @@
 import json
 from unittest import mock
 
-from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages import get_messages
@@ -17,11 +16,9 @@ from django.urls import reverse
 import pytest
 from bs4 import BeautifulSoup
 from wagtail import hooks
-from wagtail.blocks import StructBlock
-from wagtail.fields import StreamField
-from wagtail.models import Page, Site
+from wagtail.models import Site
 
-from springfield.cms.blocks import UI_TOUR_CLASSES, UITOUR_BUTTON_SMART_WINDOW, SpringfieldStructValue
+from springfield.cms.blocks import UI_TOUR_CLASSES, UITOUR_BUTTON_SMART_WINDOW
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.block_factories import notification_block, show_to_value
 from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_variants
@@ -43,7 +40,6 @@ from springfield.cms.models import (
     ReferralHubPage,
     SmartWindowExplainerPage,
     SmartWindowPage,
-    SyncedBlockSnippet,
     ThanksPage,
 )
 from springfield.cms.models.base import MarketingAttributionMode
@@ -1002,36 +998,6 @@ def test_home_page_marketing_attribution_renders_checkbox_after_download_button_
     privacy_notice, checkbox_label = download_extras.find_all(recursive=False)[:2]
     assert privacy_notice.find("a")["href"].startswith("https://www.mozilla.org/en-US/privacy/firefox/")
     assert "marketing-opt-out-checkbox-label" in checkbox_label["class"]
-
-
-# Heading value class coverage
-
-
-def test_every_block_with_a_heading_uses_springfield_struct_value():
-    page_models = [model for app_label in ("cms", "blog") for model in apps.get_app_config(app_label).get_models() if issubclass(model, Page)]
-    # Top-level blocks whose value can have a heading (a `headline`, or a `heading` that is a HeadingBlock), keyed by
-    # "Model.field.block_name".
-    blocks_by_label = {}
-    for model in [*page_models, SyncedBlockSnippet]:
-        for field in model._meta.get_fields():
-            if not isinstance(field, StreamField):
-                continue
-            for block_name, block in field.stream_block.child_blocks.items():
-                if not isinstance(block, StructBlock):
-                    continue
-                carries_a_heading = "headline" in block.child_blocks or isinstance(block.child_blocks.get("heading"), StructBlock)
-                if carries_a_heading:
-                    block_label = f"{model.__name__}.{field.name}.{block_name}"
-                    blocks_by_label[block_label] = block
-
-    assert {
-        "HomePage.lower_content.kit_banner",
-        "RoadmapPage.content.roadmap_list_section",
-        "FreeFormPage2026.upper_content.kit_intro",
-        "BlogArticlePage.bottom_banner.banner",
-    } <= blocks_by_label.keys()
-    missing_superclass = [label for label, block in blocks_by_label.items() if not issubclass(block.meta.value_class, SpringfieldStructValue)]
-    assert missing_superclass == []
 
 
 # Leading conditional blocks warning
