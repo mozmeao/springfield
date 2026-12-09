@@ -82,7 +82,6 @@ from springfield.cms.blocks import (
     SectionBlock,
     SelectFieldBlock,
     ShowcaseBlock,
-    SpringfieldStructValue,
     SyncableStreamBlock,
     SyncedBlockChooserBlock,
     TextAreaFieldBlock,
@@ -1300,7 +1299,7 @@ class BlocksToRenderMixin:
 
                 # Blocks without a heading keep the layout's default level.
                 block_level = 1 if split else None
-                if isinstance(block.value, SpringfieldStructValue) and block.value.has_heading:
+                if getattr(block.value, "has_heading", False):
                     conditional = block.value.has_display_conditions
                     block_level = 1 if headings == 0 or (leading_conditional_run and conditional) else 2
                     headings += 1
