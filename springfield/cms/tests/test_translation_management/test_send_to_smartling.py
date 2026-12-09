@@ -5,16 +5,20 @@
 from unittest import mock
 from urllib.parse import urlencode
 
+from django.http import HttpResponse
 from django.urls import reverse
 
 import pytest
 import requests
 import responses
+from wagtail import hooks
+from wagtail_localize.models import Translation, TranslationSource
 from wagtail_localize_smartling import models
 from wagtail_localize_smartling.api.client import SmartlingAPIError
 from wagtail_localize_smartling.api.types import JobStatus
 from wagtail_localize_smartling.models import Job
 
+from springfield.cms.models import Tag
 from springfield.cms.tests.test_translation_management.conftest import (
     add_job,
     current_hash,
@@ -201,14 +205,35 @@ def test_user_without_submit_translation_cannot_send(
     assert not Job.objects.exists()
 
 
-def test_submit_translation_is_enough_without_page_edit_rights(
+def test_user_without_page_edit_rights_cannot_send(
     page_with_translations, send_to_smartling_url, smartling_api, submitter_without_page_rights_client
 ):
     url = send_to_smartling_url([page_with_translations.translations["fr"]])
 
+    confirmation = submitter_without_page_rights_client.get(url)
     submitter_without_page_rights_client.post(url)
 
-    assert job_locales(Job.objects.get()) == {"fr"}
+    assert listed(confirmation) == (set(), {"fr"}, set())
+    assert not Job.objects.exists()
+
+
+@pytest.fixture
+def snippet_translation(page_with_translations):
+    tag = Tag.objects.create(name="Privacy", slug="privacy", locale=page_with_translations.page.locale)
+    source, _ = TranslationSource.get_or_create_from_instance(tag)
+    return Translation.objects.create(source=source, target_locale=page_with_translations.translations["fr"].target_locale, enabled=True)
+
+
+def test_user_without_snippet_change_rights_cannot_send_its_translation(send_to_smartling_url, snippet_translation, translator_client):
+    response = translator_client.get(send_to_smartling_url([snippet_translation]))
+
+    assert listed(response) == (set(), {"fr"}, set())
+
+
+def test_user_with_snippet_change_rights_can_send_its_translation(admin_client, send_to_smartling_url, snippet_translation):
+    response = admin_client.get(send_to_smartling_url([snippet_translation]))
+
+    assert listed(response) == ({"fr"}, set(), set())
 
 
 def test_send_with_id_all_creates_no_job(next_url, page_with_translations, smartling_api, translator_client):
@@ -366,3 +391,26 @@ def test_send_failure_adding_locales_to_synced_job_keeps_those_smartling_accepte
     [message] = get_messages_contents(response)
     assert "1 was sent" in message
     assert "nothing was sent" not in message
+
+
+def test_before_bulk_action_hook_creates_no_job_if_send_is_blocked(page_with_translations, send_to_smartling_url, smartling_api, translator_client):
+    def block(request, action_type, objects, action_class_instance):
+        return HttpResponse("Blocked", status=403)
+
+    with hooks.register_temporarily("before_bulk_action", block):
+        response = translator_client.post(send_to_smartling_url([page_with_translations.translations["fr"]]))
+
+    assert response.status_code == 403
+    assert not Job.objects.exists()
+
+
+def test_send_runs_after_bulk_action_hook_with_sent_translations(page_with_translations, send_to_smartling_url, smartling_api, translator_client):
+    fr = page_with_translations.translations["fr"]
+    after = mock.Mock(return_value=None)
+
+    with hooks.register_temporarily("after_bulk_action", after):
+        translator_client.post(send_to_smartling_url([fr]))
+
+    after.assert_called_once()
+    _request, action_type, objects, _action = after.call_args.args
+    assert (action_type, list(objects)) == ("send_to_smartling", [fr])

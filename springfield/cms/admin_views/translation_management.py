@@ -22,6 +22,8 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
+from wagtail import hooks
+from wagtail.models import Page
 from wagtail_localize.models import StringSegment, StringTranslation, Translation, TranslationSource
 from wagtail_localize_dashboard.views.management import PageTranslationsManageView, TranslationBulkAction
 from wagtail_localize_smartling.constants import TRANSLATED_STATUSES, UNSYNCED_OR_PENDING_STATUSES
@@ -35,13 +37,10 @@ logger = logging.getLogger(__name__)
 
 
 def has_unsynced_changes(source: TranslationSource) -> bool:
-    """wagtail-localize-dashboard's condition for showing "Sync translated pages"."""
-    page = source.get_source_instance()
-    return bool(
-        page.latest_revision_created_at
-        and page.latest_revision_created_at > source.last_updated_at
-        and source.translations.filter(enabled=True).exists()
-    )
+    """wagtail-localize-dashboard's condition for showing "Sync translated pages", for snippets too."""
+    # Snippets have no latest_revision_created_at, and those without RevisionMixin no latest_revision.
+    latest_revision = getattr(source.get_source_instance(), "latest_revision", None)
+    return bool(latest_revision and latest_revision.created_at > source.last_updated_at and source.translations.filter(enabled=True).exists())
 
 
 class SourceHashes(dict):
@@ -159,8 +158,14 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
         ).exists()
 
     def has_perm(self, translation: Translation) -> bool:
-        # Match wagtail-localize's submit view permission check
-        return self.request.user.has_perm("wagtail_localize.submit_translation")
+        # wagtail-localize's submit views' checks: the permission, and edit rights on the source.
+        user = self.request.user
+        if not user.has_perm("wagtail_localize.submit_translation"):
+            return False
+        instance = translation.source.get_source_instance()
+        if isinstance(instance, Page):
+            return instance.permissions_for_user(user).can_edit()
+        return type(instance).snippet_viewset.permission_policy.user_has_permission_for_instance(user, "change", instance)
 
     def get_confirm_text(self, count: int) -> str:
         return ngettext(
@@ -183,10 +188,25 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
         for translation in objects:
             Job.get_or_create_from_source_and_translation_data(translation.source, [translation], user=user, due_date=None)
 
+    def run_hooks(self, hook_name: str, objects: list[Translation]) -> HttpResponse | None:
+        """
+        Run Wagtail's `hook_name` bulk action hooks, as BulkAction does.
+
+        A hook stops the action by returning an HTTP response (anything with a `status_code`). The first
+        response is returned to be sent by the view; None means every hook let the action go on.
+        """
+        for hook in hooks.get_hooks(hook_name):
+            result = hook(self.request, self.action_type, objects, self)
+            if hasattr(result, "status_code"):
+                return result
+        return None
+
     def form_valid(self, form) -> HttpResponse:
         # Not Wagtail's form_valid: its transaction would roll back locales Smartling has already
         # added to a synced job. The package commits each of those as Smartling accepts it.
         objects, _context = self.get_actionable_objects()
+        if response := self.run_hooks("before_bulk_action", objects):
+            return response
         try:
             self.execute_action(objects, **self.get_execution_context())
         except Exception:
@@ -204,6 +224,8 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
                 text = _("We couldn't create the Smartling job, so nothing was sent. Please try again later.")
             messages.error(self.request, text)
         else:
+            if response := self.run_hooks("after_bulk_action", objects):
+                return response
             if objects:
                 messages.success(self.request, self.get_success_text(len(objects)))
         return redirect(self.next_url)

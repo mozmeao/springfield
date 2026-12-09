@@ -248,15 +248,16 @@ def _login(client, user):
     return client
 
 
-def _user_with(username, permissions, page_tree_permissions=()):
+def create_user(username, permissions, page_tree_permissions=()):
     user = WagtailUserFactory(username=username)
     group = Group.objects.create(name=f"{username} group")
     group.permissions.add(*permissions)
-    root = Page.get_first_root_node()
-    for codename in page_tree_permissions:
-        GroupPagePermission.objects.create(
-            group=group, page=root, permission=Permission.objects.get(content_type__app_label="wagtailcore", codename=codename)
-        )
+    # Every root: page factories without a parent start a tree of their own.
+    for root in Page.get_root_nodes():
+        for codename in page_tree_permissions:
+            GroupPagePermission.objects.create(
+                group=group, page=root, permission=Permission.objects.get(content_type__app_label="wagtailcore", codename=codename)
+            )
     user.groups.add(group)
     return user
 
@@ -277,8 +278,8 @@ def login_as(client):
 
 
 @pytest.fixture
-def translator(db):
-    return _user_with("translator", [admin_access(), submit_translation()], page_tree_permissions=["add_page", "change_page", "publish_page"])
+def translator(minimal_site):
+    return create_user("translator", [admin_access(), submit_translation()], page_tree_permissions=["add_page", "change_page", "publish_page"])
 
 
 @pytest.fixture
@@ -287,10 +288,10 @@ def translator_client(login_as, translator):
 
 
 @pytest.fixture
-def editor_without_submit_translation_client(db, login_as):
-    return login_as(_user_with("editor", [admin_access()], page_tree_permissions=["add_page", "change_page", "publish_page"]))
+def editor_without_submit_translation_client(minimal_site, login_as):
+    return login_as(create_user("editor", [admin_access()], page_tree_permissions=["add_page", "change_page", "publish_page"]))
 
 
 @pytest.fixture
 def submitter_without_page_rights_client(db, login_as):
-    return login_as(_user_with("submitter", [admin_access(), submit_translation()]))
+    return login_as(create_user("submitter", [admin_access(), submit_translation()]))
