@@ -7,7 +7,7 @@
 import re
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import CharField, Q
+from django.db.models import CharField
 from django.db.models.functions import Cast
 from django.utils.translation import gettext_lazy
 
@@ -19,6 +19,10 @@ DARK_PATH_PATTERN = r"(^|\.)([^.]*_dark(_mode(_mobile)?)?|dark_mode(_mobile)?_im
 
 
 MODE_CHOICES = [("dark", gettext_lazy("Dark")), ("light", gettext_lazy("Light"))]
+
+MODE_HELP_TEXT = gettext_lazy("Dark: images used as the dark mode version of another image. Light: images that have a dark mode alternative.")
+
+USED_UNDER_HELP_TEXT = gettext_lazy("Images used by pages whose title contains this text, their translations, or any page below them.")
 
 LANGUAGE_HELP_TEXT = gettext_lazy(
     "Images a translated page or snippet uses in place of its English version's image. Images shared with the English version are not included."
@@ -58,13 +62,21 @@ def filter_images_by_mode(images, mode):
     """Keep images used in dark mode ("dark") or at the light counterpart of a dark mode use ("light")."""
     dark_references = get_image_references().filter(content_path__regex=DARK_PATH_PATTERN)
     if mode == "dark":
-        matching = dark_references
-    else:
-        light_keys = Q(pk__in=[])
-        for content_type_id, object_id, content_path in dark_references.values_list("base_content_type_id", "object_id", "content_path").distinct():
-            light_keys |= Q(base_content_type_id=content_type_id, object_id=object_id, content_path=get_light_counterpart_path(content_path))
-        matching = get_image_references().filter(light_keys)
-    return filter_images_referenced_by(images, matching)
+        return filter_images_referenced_by(images, dark_references)
+    light_keys = {
+        (content_type_id, object_id, get_light_counterpart_path(content_path))
+        for content_type_id, object_id, content_path in dark_references.values_list("base_content_type_id", "object_id", "content_path")
+    }
+    # Paired in Python, as one condition per dark reference outgrows the database's expression limits.
+    candidates = get_image_references().filter(content_path__in={content_path for _, _, content_path in light_keys})
+    image_ids = {
+        int(image_id)
+        for content_type_id, object_id, content_path, image_id in candidates.values_list(
+            "base_content_type_id", "object_id", "content_path", "to_object_id"
+        )
+        if (content_type_id, object_id, content_path) in light_keys
+    }
+    return images.filter(pk__in=list(image_ids))
 
 
 def filter_images_referenced_by(images, references):
@@ -104,10 +116,15 @@ def filter_images_by_locale(images, locale):
 
 def filter_images_under_pages(images, pages):
     """Keep images used by any of `pages`, their translations, or any of their descendants."""
-    tree = Q(pk__in=[])
-    translation_keys = [page.translation_key for page in pages]
-    for path in Page.objects.filter(translation_key__in=translation_keys).values_list("path", flat=True):
-        tree |= Q(path__startswith=path)
-    page_ids = Page.objects.filter(tree).annotate(pk_text=Cast("pk", CharField())).values("pk_text")
-    references = get_image_references().filter(base_content_type=ContentType.objects.get_for_model(Page), object_id__in=page_ids)
-    return filter_images_referenced_by(images, references)
+    tree_paths = set(Page.objects.filter(translation_key__in=[page.translation_key for page in pages]).values_list("path", flat=True))
+    page_references = get_image_references().filter(base_content_type=ContentType.objects.get_for_model(Page))
+    referencing_pages = (
+        Page.objects.annotate(pk_text=Cast("pk", CharField())).filter(pk_text__in=page_references.values("object_id")).values_list("pk_text", "path")
+    )
+    # Matched in Python against each path's ancestors, as one condition per matching page outgrows the database's expression limits.
+    page_ids = [
+        page_id
+        for page_id, path in referencing_pages
+        if any(path[:length] in tree_paths for length in range(Page.steplen, len(path) + 1, Page.steplen))
+    ]
+    return filter_images_referenced_by(images, page_references.filter(object_id__in=page_ids))

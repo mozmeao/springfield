@@ -33,6 +33,8 @@ from springfield.cms.images.usage import NO_USAGE, get_image_usages
 from springfield.cms.images.usage_filters import (
     LANGUAGE_HELP_TEXT,
     MODE_CHOICES,
+    MODE_HELP_TEXT,
+    USED_UNDER_HELP_TEXT,
     filter_images_by_locale,
     filter_images_by_mode,
     filter_images_under_pages,
@@ -110,6 +112,7 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
 
     mode = django_filters.ChoiceFilter(
         label=gettext_lazy("Mode"),
+        help_text=MODE_HELP_TEXT,
         choices=MODE_CHOICES,
         method="filter_by_mode",
     )
@@ -121,6 +124,7 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
     )
     used_under = django_filters.CharFilter(
         label=gettext_lazy("Used under page"),
+        help_text=USED_UNDER_HELP_TEXT,
         widget=forms.TextInput(attrs={"placeholder": gettext_lazy("Page title")}),
         method="filter_by_page_tree",
     )

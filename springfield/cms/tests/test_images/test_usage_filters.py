@@ -58,6 +58,28 @@ def test_dark_variant_without_light_image(make_image, make_reference, root_page)
     assert list(filter_images_by_mode(images, "light")) == []
 
 
+def test_light_mode_filter_with_more_dark_references_than_the_database_expression_limit(make_image, make_reference, root_page):
+    light, dark = make_image(), make_image()
+    page = SimpleRichTextPageFactory(parent=root_page)
+    make_reference(light, page, "featured_image")
+    dark_reference = make_reference(dark, page, "featured_image_dark_mode")
+    ReferenceIndex.objects.bulk_create(
+        ReferenceIndex(
+            content_type_id=dark_reference.content_type_id,
+            base_content_type_id=dark_reference.base_content_type_id,
+            object_id=str(page.pk),
+            to_content_type_id=dark_reference.to_content_type_id,
+            to_object_id=str(dark.pk),
+            model_path="content.block.settings.dark_mode_image",
+            content_path=f"content.{index}.settings.dark_mode_image",
+            content_path_hash=ReferenceIndex._get_content_path_hash(f"content.{index}.settings.dark_mode_image"),
+        )
+        for index in range(1500)
+    )
+
+    assert list(filter_images_by_mode(SpringfieldImage.objects.all(), "light")) == [light]
+
+
 def test_mode_filter_with_a_real_page(make_image, root_page):
     """End to end through Wagtail's indexer, on ArticleDetailPage's featured image pair."""
     light, dark = make_image(), make_image()

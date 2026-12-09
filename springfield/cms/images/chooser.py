@@ -11,6 +11,8 @@ from wagtail.models import Locale, Page
 from springfield.cms.images.usage_filters import (
     LANGUAGE_HELP_TEXT,
     MODE_CHOICES,
+    MODE_HELP_TEXT,
+    USED_UNDER_HELP_TEXT,
     filter_images_by_locale,
     filter_images_by_mode,
     filter_images_under_pages,
@@ -23,6 +25,7 @@ class UsageFilterMixin(forms.Form):
 
     mode = forms.ChoiceField(
         label=gettext_lazy("Mode"),
+        help_text=MODE_HELP_TEXT,
         choices=[("", "---------"), *MODE_CHOICES],
         widget=forms.Select(attrs={"data-chooser-modal-search-filter": True}),
         required=False,
@@ -37,6 +40,7 @@ class UsageFilterMixin(forms.Form):
     # A nested page chooser closes the image chooser modal too, so match pages by title instead.
     used_under = forms.CharField(
         label=gettext_lazy("Used under page"),
+        help_text=USED_UNDER_HELP_TEXT,
         widget=forms.TextInput(attrs={"placeholder": gettext_lazy("Page title"), "data-chooser-modal-search-filter": True}),
         required=False,
     )
