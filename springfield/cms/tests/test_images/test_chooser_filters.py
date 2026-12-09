@@ -54,13 +54,20 @@ def test_chooser_filters_by_the_tree_of_pages_matching_a_title(admin_client, usa
     assert listed_image_pks(admin_client, used_under="logo") == {usage["dark_logo"].pk}
 
 
-def test_chooser_renders_the_usage_filter_fields(admin_client, usage):
-    soup = chooser_html(admin_client)
+def test_chooser_renders_the_usage_filter_fields_in_the_filters_dropdown(admin_client, usage):
+    dropdown = chooser_html(admin_client).select_one("#chooser-filters-drilldown")
 
-    assert soup.select_one("select[name='mode']") is not None
-    assert soup.select_one("select[name='language']") is not None
-    assert soup.select_one("input[name='used_under']") is not None
+    assert dropdown.select_one("select[name='mode'][data-chooser-modal-search-filter]") is not None
+    assert dropdown.select_one("select[name='language'][data-chooser-modal-search-filter]") is not None
+    assert dropdown.select_one("input[name='used_under'][data-chooser-modal-search-filter]") is not None
+    assert dropdown.select_one("input[name='q']") is None
 
 
 def test_chooser_page_title_filter_without_matches_lists_no_images(admin_client, usage):
     assert listed_image_pks(admin_client, used_under="no such page") == set()
+
+
+def test_chooser_results_mark_the_active_dropdown_filters(admin_client, usage):
+    soup = chooser_html(admin_client, "wagtailimages_chooser:choose_results", mode="dark", used_under="", p=1)
+
+    assert [marker["data-w-active-filter-id"] for marker in soup.select("[data-w-active-filter-id]")] == ["id_mode"]
