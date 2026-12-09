@@ -1300,7 +1300,7 @@ SENTRY_FRAME_VARS_DROPPED_FOR = {
 }
 
 
-def exception_chain(exception: BaseException) -> list[BaseException]:
+def get_exception_chain(exception: BaseException) -> list[BaseException]:
     """Return the exception and every exception chained to or grouped in it."""
     chain = []
     seen_ids = set()
@@ -1315,11 +1315,11 @@ def exception_chain(exception: BaseException) -> list[BaseException]:
     return chain
 
 
-def raised_through_frame_vars_dropped_for(exception: BaseException) -> bool:
+def has_sensitive_traceback(exception: BaseException) -> bool:
     # Sentry's serialized frames record only the bare function name, which
     # can't tell ContactPage.serve from every other page's serve, so this reads
     # qualified names from the live traceback instead.
-    for chained_exception in exception_chain(exception):
+    for chained_exception in get_exception_chain(exception):
         traceback = chained_exception.__traceback__
         while traceback is not None:
             frame = traceback.tb_frame
@@ -1340,7 +1340,7 @@ def scrub_sentry_event(event: dict, hint: dict | None, mask: str) -> dict:
         request["data"] = mask
 
     exc_info = (hint or {}).get("exc_info")
-    if exc_info and exc_info[1] is not None and raised_through_frame_vars_dropped_for(exc_info[1]):
+    if exc_info and exc_info[1] is not None and has_sensitive_traceback(exc_info[1]):
         for value in (event.get("exception") or {}).get("values") or []:
             for frame in (value.get("stacktrace") or {}).get("frames") or []:
                 frame.pop("vars", None)
