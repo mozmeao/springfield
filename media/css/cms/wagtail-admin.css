@@ -18,6 +18,17 @@
     margin-bottom: 0;
 }
 
+/* "Select all except aliases" above the Manage Translations table, lined up
+   with the table's checkbox column. */
+.select-all-except-aliases {
+    margin-block-start: 0.5rem;
+    margin-inline-start: 2rem;
+}
+
+.select-all-except-aliases label {
+    font-weight: bold;
+}
+
 /* IconChoiceBlock sets thumbnail_is_one_color, so ThumbnailChoiceBlock tints
    every picker thumbnail by masking the wrapper and painting it a single color.
    The browser logos in icons/mobile-24/browsers/ are full-color brand artwork,
