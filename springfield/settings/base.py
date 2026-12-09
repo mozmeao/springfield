@@ -1205,8 +1205,6 @@ SENTRY_DSN = config("SENTRY_DSN", default="")
 # Data scrubbing before Sentry
 # https://github.com/laiyongtao/sentry-processor
 SENSITIVE_FIELDS_TO_MASK_ENTIRELY = [
-    "email",
-    # "token",  # token is on the default blocklist, which we also use via `with_default_keys`
     # X-Mozilla-Ops-Canary carries the SYNTHETIC_5XX_TOKEN value on cascade-test
     # requests; keep it out of Sentry events so the token cannot leak via error
     # reports. Must be lowercase: DesensitizationProcessor lowercases the event
@@ -1235,25 +1233,132 @@ SENSITIVE_FIELDS_TO_MASK_ENTIRELY = [
     # the many keys carried along verbatim, unmasked by "authentication" or
     # "git_config_value" (both are our own key names, not the raw env var's).
     "fluent_repo_auth",
+    # Basket's field list, minus "country" and "countryCode". A country is
+    # barely PII on its own, and as a substring match it also hid the
+    # country_code locals that geo-routing bugs need. Where a country sits next
+    # to real PII, in a ContactPage submission, scrub_sentry_event() below
+    # already masks the request body and drops the frame vars.
+    "amo_id",
+    "company",
+    "custom_id",
+    "email",
+    "first_name",
+    "firstname",
+    "fxa_id",
+    "ip_address",
+    "job_title",
+    "last_name",
+    "lastname",
+    "lead_fields",
+    "mobile_number",
+    "payee_id",
+    "payload",
+    "phone",
+    "primary_email",
+    "remote_addr",
+    "remoteaddresschain",
+    "task_fields",
+    "token",
+    "uid",
+    "user",
+    "x-forwarded-for",
 ]
+# Exact key names, lowercased, that are never masked. The list above matches
+# substrings, so "user" would otherwise also hide the User-Agent header, from
+# which Sentry builds an event's browser and OS context.
+SENSITIVE_FIELDS_NEVER_MASKED = {
+    "user-agent",
+    "user_agent",
+    "http_user_agent",
+}
+
+
+class SpringfieldDesensitizationProcessor(DesensitizationProcessor):
+    def sanitize(self, item: object, value: object) -> object:
+        if item is not None:
+            key = item.decode("utf-8", "replace") if isinstance(item, bytes) else str(item)
+            if key.lower() in SENSITIVE_FIELDS_NEVER_MASKED:
+                # A dict value is still walked, so sensitive keys nested under
+                # an exempt one are masked as usual.
+                return value
+        return super().sanitize(item, value)
+
+
 SENTRY_IGNORE_ERRORS = (
     BrokenPipeError,
     ConnectionResetError,
 )
 
+# (module, qualified-name prefix) pairs for code whose locals hold a ContactPage
+# submission, whose field names editors choose, so key-based masking can't
+# catch them. The frames it calls into (Django form cleaning, requests, json,
+# EmailMessage) hold the same data under generic names such as `value`, so when
+# any of it is on the stack, every frame's vars are dropped. The prefix also
+# covers the ContactForm class that ContactPage.get_form defines.
+SENTRY_FRAME_VARS_DROPPED_FOR = {
+    ("springfield.cms.models.pages", "ContactPage."),
+}
 
-def before_send(event, hint):
+
+def exception_chain(exception: BaseException) -> list[BaseException]:
+    """Return the exception and every exception chained to or grouped in it."""
+    chain = []
+    seen_ids = set()
+    pending = [exception]
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in seen_ids:
+            continue
+        seen_ids.add(id(current))
+        chain.append(current)
+        pending.extend([current.__cause__, current.__context__, *getattr(current, "exceptions", ())])
+    return chain
+
+
+def raised_through_frame_vars_dropped_for(exception: BaseException) -> bool:
+    # Sentry's serialized frames record only the bare function name, which
+    # can't tell ContactPage.serve from every other page's serve, so this reads
+    # qualified names from the live traceback instead.
+    for chained_exception in exception_chain(exception):
+        traceback = chained_exception.__traceback__
+        while traceback is not None:
+            frame = traceback.tb_frame
+            module = frame.f_globals.get("__name__")
+            qualified_name = frame.f_code.co_qualname
+            if any(module == dropped_module and qualified_name.startswith(prefix) for dropped_module, prefix in SENTRY_FRAME_VARS_DROPPED_FOR):
+                return True
+            traceback = traceback.tb_next
+    return False
+
+
+def scrub_sentry_event(event: dict, hint: dict | None, mask: str) -> dict:
+    # Request bodies are masked whole: the Django integration attaches them
+    # even with send_default_pii off, and a ContactPage POST carries whatever
+    # fields the editor defined.
+    request = event.get("request")
+    if isinstance(request, dict) and request.get("data"):
+        request["data"] = mask
+
+    exc_info = (hint or {}).get("exc_info")
+    if exc_info and exc_info[1] is not None and raised_through_frame_vars_dropped_for(exc_info[1]):
+        for value in (event.get("exception") or {}).get("values") or []:
+            for frame in (value.get("stacktrace") or {}).get("frames") or []:
+                frame.pop("vars", None)
+    return event
+
+
+def before_send(event: dict, hint: dict | None) -> dict | None:
     if hint and "exc_info" in hint:
         exc_type, exc_value, tb = hint["exc_info"]
         if isinstance(exc_value, SENTRY_IGNORE_ERRORS):
             return None
 
-    processor = DesensitizationProcessor(
+    processor = SpringfieldDesensitizationProcessor(
         with_default_keys=True,
         sensitive_keys=SENSITIVE_FIELDS_TO_MASK_ENTIRELY,
     )
     event = processor.process(event, hint)
-    return event
+    return scrub_sentry_event(event, hint, processor.MASK)
 
 
 if SENTRY_DSN:
