@@ -5,257 +5,274 @@
 from django.urls import reverse
 
 import pytest
+from bs4 import Tag
 from wagtail.models import Locale
 from wagtail_localize_smartling.api.types import JobStatus
+from wagtail_localize_smartling.models import Job
 
 from springfield.cms.tests.factories import WagtailUserFactory
 from springfield.cms.tests.test_translation_management.conftest import (
-    add_job,
-    add_untracked_page,
-    current_hash,
-    locale_row,
-    table_row,
-    translated_via_cell,
+    TranslatedPage,
+    build_job_creator,
+    create_segment_translations,
+    create_smartling_job,
+    create_stale_segment_translation,
+    create_untracked_page,
+    get_current_content_hash,
+    get_locale_row,
+    get_manage_url,
+    get_translated_via_cell,
+    get_translation_row,
 )
 
 pytestmark = pytest.mark.django_db
 
 NOT_TRANSLATED_YET = "Not translated yet"
 OUTDATED = "Source changed since last sent to Smartling"
+OLDER_CONTENT_HASH = "older-content-hash"
 PENDING_STATUSES = [JobStatus.UNSYNCED, JobStatus.DRAFT, JobStatus.AWAITING_AUTHORIZATION, JobStatus.IN_PROGRESS]
 FINISHED_STATUSES = [JobStatus.COMPLETED, JobStatus.CLOSED, JobStatus.CANCELLED, JobStatus.DELETED]
 
 
 @pytest.fixture
-def translated_via(admin_client, manage_url, page_with_translations):
-    """The Translated via cell of a translation's row on the manage view."""
+def request_translated_via_cell(admin_client, page_with_translations):
+    """Requests the manage view and returns the Translated via cell of one translation's row."""
 
-    def _translated_via(language_code):
-        response = admin_client.get(manage_url(page_with_translations.page))
-        return translated_via_cell(table_row(response, page_with_translations.translations[language_code]))
+    def _request_translated_via_cell(language_code: str) -> Tag:
+        response = admin_client.get(get_manage_url(page_with_translations.page))
+        return get_translated_via_cell(get_translation_row(response, page_with_translations.translations[language_code]))
 
-    return _translated_via
+    return _request_translated_via_cell
 
 
-def inspect_url(job):
+def get_inspect_url(job: Job) -> str:
     return reverse("wagtail_localize_smartling_jobs:inspect", args=[job.pk])
 
 
-def list_items(cell):
+def get_list_item_texts(cell: Tag) -> list[str]:
     return [item.get_text(strip=True) for item in cell.select("li")]
 
 
-def links(cell):
+def get_links(cell: Tag) -> dict[str, str]:
     """The cell's links as {href: text}."""
     return {link["href"]: link.get_text(strip=True) for link in cell.select("a")}
 
 
-def pending_job_link_text(job):
+def get_pending_job_link_text(job: Job) -> str:
     return f"Smartling: {JobStatus(job.status).label}"
 
 
 # Counts
 
 
-def no_job(translated, smartling_job):
+def create_no_job(translated_page: TranslatedPage) -> None:
     pass
 
 
 @pytest.mark.parametrize(
-    ("add_fr_job", "labels"),
+    ("create_fr_job", "labels"),
     [
-        pytest.param(no_job, ["Manual (1)", "Other tool (1)", "PO File (1)"], id="no_job"),
-        pytest.param(add_job("fr", JobStatus.COMPLETED), ["Manual (1)", "PO File (1)", "Smartling (1)"], id="completed_job"),
+        pytest.param(create_no_job, ["Manual (1)", "Other tool (1)", "PO File (1)"], id="no_job"),
+        pytest.param(build_job_creator("fr", JobStatus.COMPLETED), ["Manual (1)", "PO File (1)", "Smartling (1)"], id="completed_job"),
     ],
 )
-def test_translated_via_lists_string_counts_by_tool_alphabetically(
-    add_fr_job, labels, page_with_translations, smartling_job, translate_segments, translated_via
-):
+def test_translated_via_lists_string_counts_by_tool_alphabetically(create_fr_job, labels, page_with_translations, request_translated_via_cell):
     fr = page_with_translations.translations["fr"]
-    translate_segments(fr, 1, tool_name="PO File")
-    translate_segments(fr, 1, user=WagtailUserFactory(username="translator"), offset=1)
-    translate_segments(fr, 1, offset=2)
-    add_fr_job(page_with_translations, smartling_job)
+    create_segment_translations(fr, 1, tool_name="PO File")
+    create_segment_translations(fr, 1, user=WagtailUserFactory(username="translator"), offset=1)
+    create_segment_translations(fr, 1, offset=2)
+    create_fr_job(page_with_translations)
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
-    assert list_items(cell) == labels
+    assert get_list_item_texts(cell) == labels
 
 
 @pytest.mark.parametrize("status", [JobStatus.COMPLETED, JobStatus.CLOSED])
 def test_strings_without_tool_or_translator_counted_as_smartling_with_completed_or_closed_job(
-    page_with_translations, smartling_job, status, translate_segments, translated_via
+    page_with_translations, request_translated_via_cell, status
 ):
     fr = page_with_translations.translations["fr"]
-    translate_segments(fr, 2)
-    smartling_job(fr, status, content_hash=current_hash(page_with_translations.source))
+    create_segment_translations(fr, 2)
+    create_smartling_job(fr, status, content_hash=get_current_content_hash(page_with_translations.source))
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
-    assert "Smartling (2)" in list_items(cell)
+    assert "Smartling (2)" in get_list_item_texts(cell)
     assert "Other tool" not in cell.get_text()
 
 
 @pytest.mark.parametrize(
-    "add_some_job",
+    "create_some_job",
     [
-        pytest.param(add_job("fr", JobStatus.IN_PROGRESS), id="in_progress_job"),
-        pytest.param(add_job("fr", JobStatus.CANCELLED), id="cancelled_job"),
-        pytest.param(add_job("fr", JobStatus.DELETED), id="deleted_job"),
-        pytest.param(add_job("de", JobStatus.COMPLETED), id="completed_job_for_other_locale"),
-        pytest.param(add_job("fr", JobStatus.COMPLETED, on_other_page=True), id="completed_job_for_other_page"),
+        pytest.param(build_job_creator("fr", JobStatus.IN_PROGRESS), id="in_progress_job"),
+        pytest.param(build_job_creator("fr", JobStatus.CANCELLED), id="cancelled_job"),
+        pytest.param(build_job_creator("fr", JobStatus.DELETED), id="deleted_job"),
+        pytest.param(build_job_creator("de", JobStatus.COMPLETED), id="completed_job_for_other_locale"),
+        pytest.param(build_job_creator("fr", JobStatus.COMPLETED, on_other_page=True), id="completed_job_for_other_page"),
     ],
 )
 def test_strings_without_tool_or_translator_counted_as_other_tool_without_completed_or_closed_job_for_translation(
-    add_some_job, other_page_with_translations, page_with_translations, smartling_job, translate_segments, translated_via
+    create_some_job, other_page_with_translations, page_with_translations, request_translated_via_cell
 ):
-    translate_segments(page_with_translations.translations["fr"], 1)
-    add_some_job(page_with_translations, smartling_job, other_page_with_translations)
+    create_segment_translations(page_with_translations.translations["fr"], 1)
+    create_some_job(page_with_translations, other_page_with_translations)
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
-    assert "Other tool (1)" in list_items(cell)
+    assert "Other tool (1)" in get_list_item_texts(cell)
     assert "Smartling (" not in cell.get_text()
 
 
-def has_error(translated, translate_segments, translate_stale_segment):
-    translate_segments(translated.translations["fr"], 1, has_error=True)
+def translate_fr_segment_with_error(translated_page: TranslatedPage) -> None:
+    create_segment_translations(translated_page.translations["fr"], 1, has_error=True)
 
 
-def stale_segment(translated, translate_segments, translate_stale_segment):
-    translate_stale_segment(translated.translations["fr"])
+def translate_fr_stale_segment(translated_page: TranslatedPage) -> None:
+    create_stale_segment_translation(translated_page.translations["fr"])
 
 
-def other_locale(translated, translate_segments, translate_stale_segment):
-    translate_segments(translated.translations["de"], 1)
+def translate_de_segment(translated_page: TranslatedPage) -> None:
+    create_segment_translations(translated_page.translations["de"], 1)
 
 
-@pytest.mark.parametrize("add_string", [has_error, stale_segment, other_locale], ids=lambda add_string: add_string.__name__)
-def test_translated_via_ignores_errored_stale_and_other_locale_strings(
-    add_string, page_with_translations, smartling_job, translate_segments, translate_stale_segment, translated_via
-):
-    smartling_job(page_with_translations.translations["fr"], JobStatus.COMPLETED, content_hash=current_hash(page_with_translations.source))
-    add_string(page_with_translations, translate_segments, translate_stale_segment)
+@pytest.mark.parametrize(
+    "translate_ignored_string",
+    [translate_fr_segment_with_error, translate_fr_stale_segment, translate_de_segment],
+    ids=lambda translate_ignored_string: translate_ignored_string.__name__,
+)
+def test_translated_via_ignores_errored_stale_and_other_locale_strings(page_with_translations, request_translated_via_cell, translate_ignored_string):
+    fr = page_with_translations.translations["fr"]
+    create_smartling_job(fr, JobStatus.COMPLETED, content_hash=get_current_content_hash(page_with_translations.source))
+    translate_ignored_string(page_with_translations)
 
-    assert NOT_TRANSLATED_YET in translated_via("fr").get_text()
+    assert NOT_TRANSLATED_YET in request_translated_via_cell("fr").get_text()
 
 
-def test_untranslated_row_without_jobs_shows_not_translated_yet(translated_via):
-    assert NOT_TRANSLATED_YET in translated_via("fr").get_text()
+def test_untranslated_row_without_jobs_shows_not_translated_yet(request_translated_via_cell):
+    assert NOT_TRANSLATED_YET in request_translated_via_cell("fr").get_text()
 
 
-def test_untracked_page_row_shows_dash(admin_client, manage_url, page_with_translations):
-    add_untracked_page(page_with_translations.page, "es-AR")
+def test_untracked_page_row_shows_dash(admin_client, page_with_translations):
+    create_untracked_page(page_with_translations.page, "es-AR")
 
-    response = admin_client.get(manage_url(page_with_translations.page))
+    response = admin_client.get(get_manage_url(page_with_translations.page))
 
-    cell = translated_via_cell(locale_row(response, Locale.objects.get(language_code="es-AR").get_display_name()))
-    assert cell.get_text(strip=True) == "-"
+    es_ar_row = get_locale_row(response, Locale.objects.get(language_code="es-AR").get_display_name())
+    assert get_translated_via_cell(es_ar_row).get_text(strip=True) == "-"
 
 
 # Pending job links
 
 
 @pytest.mark.parametrize("status", PENDING_STATUSES)
-def test_pending_job_links_to_inspect_view(page_with_translations, smartling_job, status, translated_via):
-    job = smartling_job(page_with_translations.translations["fr"], status, content_hash=current_hash(page_with_translations.source))
+def test_pending_job_links_to_inspect_view(page_with_translations, request_translated_via_cell, status):
+    fr = page_with_translations.translations["fr"]
+    job = create_smartling_job(fr, status, content_hash=get_current_content_hash(page_with_translations.source))
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
-    assert links(cell) == {inspect_url(job): pending_job_link_text(job)}
+    expected_links = {get_inspect_url(job): get_pending_job_link_text(job)}
+    assert get_links(cell) == expected_links
     assert NOT_TRANSLATED_YET not in cell.get_text()
 
 
 @pytest.mark.parametrize("status", FINISHED_STATUSES)
-def test_finished_job_has_no_pending_job_link(page_with_translations, smartling_job, status, translated_via):
-    job = smartling_job(page_with_translations.translations["fr"], status, content_hash=current_hash(page_with_translations.source))
+def test_finished_job_has_no_pending_job_link(page_with_translations, request_translated_via_cell, status):
+    fr = page_with_translations.translations["fr"]
+    job = create_smartling_job(fr, status, content_hash=get_current_content_hash(page_with_translations.source))
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
-    assert inspect_url(job) not in links(cell)
+    assert get_inspect_url(job) not in get_links(cell)
     assert "Smartling: " not in cell.get_text()
 
 
-def test_every_pending_job_is_linked(page_with_translations, smartling_job, translated_via):
+def test_every_pending_job_is_linked(page_with_translations, request_translated_via_cell):
     fr = page_with_translations.translations["fr"]
-    jobs = [
-        smartling_job(fr, JobStatus.IN_PROGRESS, content_hash="older-content-hash"),
-        smartling_job(fr, JobStatus.UNSYNCED, content_hash=current_hash(page_with_translations.source)),
-    ]
+    in_progress_job = create_smartling_job(fr, JobStatus.IN_PROGRESS, content_hash=OLDER_CONTENT_HASH)
+    unsynced_job = create_smartling_job(fr, JobStatus.UNSYNCED, content_hash=get_current_content_hash(page_with_translations.source))
 
-    cell = translated_via("fr")
+    links = get_links(request_translated_via_cell("fr"))
 
-    assert [inspect_url(job) in links(cell) for job in jobs] == [True, True]
+    assert get_inspect_url(in_progress_job) in links
+    assert get_inspect_url(unsynced_job) in links
 
 
-def test_pending_job_link_shown_below_counts(page_with_translations, smartling_job, translate_segments, translated_via):
+def test_pending_job_link_shown_below_counts(page_with_translations, request_translated_via_cell):
     fr = page_with_translations.translations["fr"]
-    translate_segments(fr, 1, tool_name="PO File")
-    job = smartling_job(fr, JobStatus.IN_PROGRESS, content_hash=current_hash(page_with_translations.source))
+    create_segment_translations(fr, 1, tool_name="PO File")
+    job = create_smartling_job(fr, JobStatus.IN_PROGRESS, content_hash=get_current_content_hash(page_with_translations.source))
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
     counts_and_links = [element.get_text(strip=True) for element in cell.select("li, a")]
-    assert counts_and_links == ["PO File (1)", pending_job_link_text(job)]
+    assert counts_and_links == ["PO File (1)", get_pending_job_link_text(job)]
 
 
-def test_pending_job_link_shows_only_on_its_translation_row(page_with_translations, smartling_job, translated_via):
-    job = smartling_job(page_with_translations.translations["de"], JobStatus.IN_PROGRESS, content_hash=current_hash(page_with_translations.source))
+def test_pending_job_link_shows_only_on_its_translation_row(page_with_translations, request_translated_via_cell):
+    de = page_with_translations.translations["de"]
+    job = create_smartling_job(de, JobStatus.IN_PROGRESS, content_hash=get_current_content_hash(page_with_translations.source))
 
-    assert inspect_url(job) not in links(translated_via("fr"))
-    assert inspect_url(job) in links(translated_via("de"))
+    assert get_inspect_url(job) not in get_links(request_translated_via_cell("fr"))
+    assert get_inspect_url(job) in get_links(request_translated_via_cell("de"))
 
 
 # Outdated job
 
 
 @pytest.mark.parametrize("status", FINISHED_STATUSES)
-def test_outdated_job_links_to_inspect_view(page_with_translations, smartling_job, status, translate_segments, translated_via):
+def test_outdated_job_links_to_inspect_view(page_with_translations, request_translated_via_cell, status):
     fr = page_with_translations.translations["fr"]
-    translate_segments(fr, 1, tool_name="PO File")
-    job = smartling_job(fr, status, content_hash="older-content-hash")
+    create_segment_translations(fr, 1, tool_name="PO File")
+    job = create_smartling_job(fr, status, content_hash=OLDER_CONTENT_HASH)
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
-    assert links(cell) == {inspect_url(job): OUTDATED}
+    assert get_links(cell) == {get_inspect_url(job): OUTDATED}
 
 
-def test_outdated_link_replaces_not_translated_yet(page_with_translations, smartling_job, translated_via):
-    smartling_job(page_with_translations.translations["fr"], JobStatus.COMPLETED, content_hash="older-content-hash")
+def test_outdated_link_replaces_not_translated_yet(page_with_translations, request_translated_via_cell):
+    create_smartling_job(page_with_translations.translations["fr"], JobStatus.COMPLETED, content_hash=OLDER_CONTENT_HASH)
 
-    cell = translated_via("fr")
+    cell = request_translated_via_cell("fr")
 
     assert OUTDATED in cell.get_text()
     assert NOT_TRANSLATED_YET not in cell.get_text()
 
 
-@pytest.mark.parametrize(
-    ("hashes", "flagged"),
-    [(["current", "older"], True), (["older", "current"], False)],
-    ids=["newer_job_stale", "newer_job_current"],
-)
-def test_outdated_job_judged_by_latest_job(flagged, hashes, page_with_translations, smartling_job, translated_via):
+def test_outdated_newer_job_is_flagged_and_older_job_is_not_linked(page_with_translations, request_translated_via_cell):
     fr = page_with_translations.translations["fr"]
-    content_hashes = {"current": current_hash(page_with_translations.source), "older": "older-content-hash"}
-    older_job, newer_job = (smartling_job(fr, JobStatus.COMPLETED, content_hash=content_hashes[key]) for key in hashes)
+    older_job = create_smartling_job(fr, JobStatus.COMPLETED, content_hash=get_current_content_hash(page_with_translations.source))
+    newer_job = create_smartling_job(fr, JobStatus.COMPLETED, content_hash=OLDER_CONTENT_HASH)
 
-    cell = translated_via("fr")
+    links = get_links(request_translated_via_cell("fr"))
 
-    has_outdated_text = links(cell).get(inspect_url(newer_job)) == OUTDATED
-    assert has_outdated_text is flagged
-    assert inspect_url(older_job) not in links(cell)
+    assert links.get(get_inspect_url(newer_job)) == OUTDATED
+    assert get_inspect_url(older_job) not in links
+
+
+def test_current_newer_job_hides_outdated_older_job(page_with_translations, request_translated_via_cell):
+    fr = page_with_translations.translations["fr"]
+    older_job = create_smartling_job(fr, JobStatus.COMPLETED, content_hash=OLDER_CONTENT_HASH)
+    newer_job = create_smartling_job(fr, JobStatus.COMPLETED, content_hash=get_current_content_hash(page_with_translations.source))
+
+    links = get_links(request_translated_via_cell("fr"))
+
+    assert get_inspect_url(newer_job) not in links
+    assert get_inspect_url(older_job) not in links
 
 
 @pytest.mark.parametrize(
-    "add_some_job",
+    "create_some_job",
     [
-        pytest.param(add_job("fr", JobStatus.COMPLETED), id="hash_matches_source"),
-        pytest.param(add_job("fr", JobStatus.COMPLETED, content_hash=""), id="empty_hash"),
-        pytest.param(add_job("fr", JobStatus.IN_PROGRESS, content_hash="older-content-hash"), id="in_progress_job_with_stale_hash"),
-        pytest.param(add_job("de", JobStatus.COMPLETED, content_hash="older-content-hash"), id="stale_job_on_other_translation"),
+        pytest.param(build_job_creator("fr", JobStatus.COMPLETED), id="hash_matches_source"),
+        pytest.param(build_job_creator("fr", JobStatus.COMPLETED, content_hash=""), id="empty_hash"),
+        pytest.param(build_job_creator("fr", JobStatus.IN_PROGRESS, content_hash=OLDER_CONTENT_HASH), id="in_progress_job_with_stale_hash"),
+        pytest.param(build_job_creator("de", JobStatus.COMPLETED, content_hash=OLDER_CONTENT_HASH), id="stale_job_on_other_translation"),
     ],
 )
-def test_outdated_job_link_not_shown(add_some_job, page_with_translations, smartling_job, translated_via):
-    add_some_job(page_with_translations, smartling_job)
+def test_outdated_job_link_not_shown(create_some_job, page_with_translations, request_translated_via_cell):
+    create_some_job(page_with_translations)
 
-    assert OUTDATED not in translated_via("fr").get_text()
+    assert OUTDATED not in request_translated_via_cell("fr").get_text()
