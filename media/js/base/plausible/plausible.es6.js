@@ -28,6 +28,34 @@ Plausible.defineQueueStub = () => {
         function () {
             (window.plausible.q = window.plausible.q || []).push(arguments);
         };
+    window.plausible.init =
+        window.plausible.init ||
+        function (options) {
+            window.plausible.o = options || {};
+        };
+};
+
+// Vanity URL labels such as mozilla-org or getfirefox-com: letters, digits,
+// hyphens and underscores only. Anything else is dropped so arbitrary query
+// string content is never stored.
+const REDIRECT_SOURCE_PATTERN = /^[a-z0-9_-]{1,50}$/i;
+
+/**
+ * Builds the custom properties Plausible's tracker merges into each event.
+ * @param {String} eventName - the event the tracker is about to send
+ * @returns {Object}
+ */
+Plausible.getCustomProperties = (eventName) => {
+    if (eventName !== 'pageview') {
+        return {};
+    }
+
+    const redirectSource = new URLSearchParams(window.location.search).get(
+        'redirect_source'
+    );
+    return redirectSource && REDIRECT_SOURCE_PATTERN.test(redirectSource)
+        ? { redirect_source: redirectSource }
+        : {};
 };
 
 Plausible.loadScript = () => {
@@ -39,12 +67,32 @@ Plausible.loadScript = () => {
         return;
     }
 
+    // The tracker throws if init() is called twice, so do nothing if this
+    // bundle already ran on the page.
+    if (
+        Array.from(document.scripts).some(
+            (script) => script.getAttribute('src') === src
+        )
+    ) {
+        return;
+    }
+
+    // Post events to the origin the script is served from (our custom domain)
+    // rather than the plausible.io default.
+    const endpoint = new URL('/api/event', src).href;
+
+    // Read by the per-site pa-<ID>.js tracker. The legacy script.js ignores
+    // it and uses the data-domain and data-api attributes below instead, so
+    // both must keep the same endpoint.
+    window.plausible.init({
+        endpoint: endpoint,
+        customProperties: Plausible.getCustomProperties
+    });
+
     const script = document.createElement('script');
     script.defer = true;
     script.setAttribute('data-domain', domain);
-    // Post events to the origin the script is served from (our custom domain)
-    // rather than the plausible.io default.
-    script.setAttribute('data-api', new URL('/api/event', src).href);
+    script.setAttribute('data-api', endpoint);
     script.src = src;
     document.head.appendChild(script);
 };
