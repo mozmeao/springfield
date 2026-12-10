@@ -33,6 +33,7 @@ Read and change files, including `tmp/token-renames.json`, with the Read, Edit a
   - `flare-light-theme.css` / `flare-dark-theme.css`, regions `light` / `dark`: Firefox Classic theme variables that differ by mode, or that point at another theme variable, which has to be declared again in every mode block.
   - `flare-theme.css`, region `shared`: theme variables that are the same in both modes, and the base breakpoint values; region `type-scales`: `:root, .fl-scale-regular` and `.fl-scale-compact`; region `breakpoints`: one media query per breakpoint.
   - `themes/enterprise.css`, region `enterprise`: Enterprise values that differ from Firefox Classic light.
+  - In every region and rule, variables are grouped by Figma section, the first step of the path (`color`, `button`, `shadow`), under a `/* <section> */` comment, in the order Figma first lists each section.
 - **Hand-written, outside the regions:** gradients, code-only variables (logos, dark-mode toggles, heading settings such as `--fl-theme-heading-tracking`), light/dark aliases such as `--subtle-box-shadow`, and deliberate Enterprise overrides.
 - **Which theme variables are written:** only those some CSS, JS or template reads, plus the theme variables they point at. Tokens are always written. The generator lists the theme variables it skipped.
 

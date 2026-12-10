@@ -193,12 +193,21 @@ def get_needed_names(declared, read_names):
     return needed
 
 
+def add_section_comments(lines):
+    """Group declarations by Figma section, in the order Figma first lists each, each after a blank line and its name."""
+    sections = {}
+    for line in lines:
+        sections.setdefault(line.split(":")[0].split("__")[1], []).append(line)
+    return [entry for section, members in sections.items() for entry in ("", f"/* {section} */", *members)]
+
+
 def format_rules(lines_by_rule, indent):
     rules = []
     for rule, lines in lines_by_rule.items():
         if lines:
             selectors = f",\n{indent}".join(RULE_SELECTORS[rule])
-            body = "".join(f"{indent}    {line}\n" for line in lines)
+            # Stylelint wants no blank line before the first comment of a block.
+            body = "".join(f"{indent}    {line}\n" if line else "\n" for line in add_section_comments(lines)[1:])
             rules.append(f"{indent}{selectors} {{\n{body}{indent}}}")
     return "\n\n".join(rules)
 
@@ -280,7 +289,7 @@ def build_regions(variables, shadows, read_names):
             type_scale_lines[type_scale].append(f"{name}: {values[0]};")
             add_breakpoint_changes(media, type_scale, name, values)
 
-    rendered = {name: "\n".join(lines) for name, lines in regions.items()}
+    rendered = {name: "\n".join(add_section_comments(lines)) for name, lines in regions.items()}
     rendered["type-scales"] = format_rules(type_scale_lines, "")
     rendered["breakpoints"] = format_media_blocks(media)
     return rendered, sorted(set(declared) - needed)
