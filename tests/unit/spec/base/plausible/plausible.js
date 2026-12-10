@@ -110,6 +110,7 @@ describe('plausible.es6.js', function () {
         let appendChildSpy;
 
         beforeEach(function () {
+            Plausible.defineQueueStub();
             appendChildSpy = spyOn(document.head, 'appendChild');
         });
 
@@ -150,6 +151,106 @@ describe('plausible.es6.js', function () {
                 'https://pa.firefox.com/api/event'
             );
             expect(script.src).toBe('https://pa.firefox.com/js/script.js');
+        });
+
+        it('should pass the endpoint and customProperties to plausible.init', function () {
+            html.setAttribute('data-plausible-domain', 'firefox.com');
+            html.setAttribute(
+                'data-plausible-src',
+                'https://pa.firefox.com/js/pa-example.js'
+            );
+
+            Plausible.loadScript();
+
+            expect(window.plausible.o).toEqual({
+                endpoint: 'https://pa.firefox.com/api/event',
+                customProperties: Plausible.getCustomProperties
+            });
+        });
+
+        it('should not call plausible.init when data attributes are missing', function () {
+            Plausible.loadScript();
+            expect(window.plausible.o).toBeUndefined();
+        });
+
+        it('should do nothing if the Plausible script is already on the page', function () {
+            const src = 'https://pa.firefox.com/js/pa-example.js';
+            const existing = document.createElement('script');
+            existing.setAttribute('src', src);
+            existing.type = 'text/plain';
+            document.body.insertBefore(existing, null);
+            html.setAttribute('data-plausible-domain', 'firefox.com');
+            html.setAttribute('data-plausible-src', src);
+            const initSpy = spyOn(window.plausible, 'init');
+
+            Plausible.loadScript();
+
+            expect(initSpy).not.toHaveBeenCalled();
+            expect(appendChildSpy).not.toHaveBeenCalled();
+            existing.remove();
+        });
+    });
+
+    describe('getCustomProperties', function () {
+        const originalUrl = window.location.href;
+
+        afterEach(function () {
+            window.history.replaceState(null, '', originalUrl);
+        });
+
+        function setSearch(search) {
+            window.history.replaceState(
+                null,
+                '',
+                window.location.pathname + search
+            );
+        }
+
+        it('should include redirect_source on pageviews when present', function () {
+            setSearch('?redirect_source=mozilla-org');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({
+                redirect_source: 'mozilla-org'
+            });
+        });
+
+        it('should forward only redirect_source and no other query parameters', function () {
+            setSearch('?foo=bar&redirect_source=getfirefox-com&email=a%40b.c');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({
+                redirect_source: 'getfirefox-com'
+            });
+        });
+
+        it('should omit the key when the parameter is absent', function () {
+            setSearch('?foo=bar');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({});
+        });
+
+        it('should omit the key when the parameter is empty', function () {
+            setSearch('?redirect_source=');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({});
+        });
+
+        it('should omit the key when the value is not a vanity URL label', function () {
+            setSearch('?redirect_source=jane.doe%40example.com');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({});
+
+            setSearch('?redirect_source=mozilla%20org');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({});
+
+            setSearch('?redirect_source=' + 'a'.repeat(51));
+            expect(Plausible.getCustomProperties('pageview')).toEqual({});
+        });
+
+        it('should send mixed-case and underscored labels unchanged', function () {
+            setSearch('?redirect_source=Mozilla_Org');
+            expect(Plausible.getCustomProperties('pageview')).toEqual({
+                redirect_source: 'Mozilla_Org'
+            });
+        });
+
+        it('should not add redirect_source to custom events', function () {
+            setSearch('?redirect_source=mozilla-org');
+            expect(Plausible.getCustomProperties('cta_click')).toEqual({});
         });
     });
 
@@ -218,12 +319,29 @@ describe('plausible.es6.js', function () {
             expect(window.plausible.q.length).toBe(1);
         });
 
+        it('should create a plausible.init stub that stores its options', function () {
+            Plausible.defineQueueStub();
+            window.plausible.init({ endpoint: 'https://example.com/api/event' });
+            expect(window.plausible.o).toEqual({
+                endpoint: 'https://example.com/api/event'
+            });
+        });
+
         it('should not overwrite an existing window.plausible', function () {
             const existing = sinon.stub();
             window.plausible = existing;
 
             Plausible.defineQueueStub();
             expect(window.plausible).toBe(existing);
+        });
+
+        it('should not overwrite an existing window.plausible.init', function () {
+            const existingInit = sinon.stub();
+            window.plausible = sinon.stub();
+            window.plausible.init = existingInit;
+
+            Plausible.defineQueueStub();
+            expect(window.plausible.init).toBe(existingInit);
         });
     });
 });
