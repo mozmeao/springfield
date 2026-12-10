@@ -3,6 +3,8 @@ name: sync-figma-tokens
 description: Sync the Flare design token CSS with the variables in the Firefox.com Design System Figma file, including the first migration of CSS that predates the --token__/--theme__ names. Use when asked to update, import, sync or migrate design tokens, colors, spacing, typography or theme variables from Figma.
 ---
 
+Read and change files, including `tmp/token-renames.json`, with the Read, Edit and Write tools. Use Bash only to run the scripts, git, npm and pytest.
+
 ## How tokens work here
 
 - The Figma file `Nrc7P5ujiRpcHUkSmAS9tr` (Firefox.com Design System) holds the variables. Each collection becomes one group of the export:
