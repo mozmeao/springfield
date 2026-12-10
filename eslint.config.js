@@ -85,6 +85,8 @@ module.exports = [
     {
         ignores: [
             'venv/**/*',
+            // A use_figma function body: top-level await and return together parse in no ESLint mode.
+            '.claude/skills/sync-figma-tokens/export.js',
             'media/js/ie/libs/**/*.js',
             'media/js/libs/**/*.js',
             'static/**/*.js',
