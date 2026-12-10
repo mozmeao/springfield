@@ -1,0 +1,12 @@
+{
+  "themes": {
+    "font-family/headline": {
+      "reason": "Figma binds text to the bare family name; CSS needs the token's full stack with its fallbacks.",
+      "values": { "Firefox Classic": "@font-family/mozilla-headline", "Enterprise": "@font-family/mozilla-headline" }
+    },
+    "font-family/body": {
+      "reason": "Figma binds text to the bare family name; CSS needs the token's full stack with its fallbacks.",
+      "values": { "Firefox Classic": "@font-family/mozilla-text", "Enterprise": "@font-family/mozilla-text" }
+    }
+  }
+}
