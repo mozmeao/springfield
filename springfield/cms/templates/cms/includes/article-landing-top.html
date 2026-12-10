@@ -15,9 +15,8 @@
     {% set block_position = "hero-block-" ~ loop.index ~ "-" ~ block.block_type %}
     {% set block_level = 1 %}
 
-    {% if block.value.heading and block.value.heading.heading_text %}
-      {% set show_to = block.value.settings and block.value.settings.show_to %}
-      {% set block_has_display_conditions = show_to and show_to.has_conditions %}
+    {% if block.value.has_heading %}
+      {% set block_has_display_conditions = block.value.has_display_conditions %}
       {% set block_level = 1 if heading_state.headings == 0 or (heading_state.leading_conditional_run and block_has_display_conditions) else 2 %}
       {% set heading_state.headings = heading_state.headings + 1 %}
       {% if not block_has_display_conditions %}
@@ -33,7 +32,7 @@
   <div class="fl-split-page-upper has-gradient-bottom no-gap fl-article-landing">
     {% for block in page.landing_content %}
       {% set block_position = "landing-block-" ~ loop.index ~ "-" ~ block.block_type %}
-      {% set block_level = 2 if (block.value.heading and block.value.heading.heading_text) or block.value.headline else 1 %}
+      {% set block_level = 2 if block.value.has_heading else 1 %}
       {% include_block block %}
     {% endfor %}
   </div>
