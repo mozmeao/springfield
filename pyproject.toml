@@ -118,10 +118,8 @@ exclude-newer = "7 days"
 # Temporary: these security releases are younger than the cooldown, so skip it for them.
 # Django 5.2.20 was uploaded on 2026-12-02: remove `django = false` on or after 2026-12-09.
 # Wagtail 8.1.1 was uploaded on 2026-12-07: remove `wagtail = false` on or after 2026-12-14.
-# wagtail-localize-dashboard 0.7.0 was uploaded on 2026-12-02; remove `wagtail-localize-dashboard = false`
-# on or after 2026-12-09.
 # After removing either, run `uv lock` and check the pinned version is unchanged.
-exclude-newer-package = { django = false, wagtail = false, wagtail-localize-dashboard = false }
+exclude-newer-package = { django = false, wagtail = false }
 
 [tool.ruff]
 line-length = 150

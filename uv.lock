@@ -9,7 +9,6 @@ exclude-newer-span = "P7D"
 [options.exclude-newer-package]
 django = false
 wagtail = false
-wagtail-localize-dashboard = false
 
 [[package]]
 name = "annotated-types"
