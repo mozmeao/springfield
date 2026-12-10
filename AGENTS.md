@@ -119,6 +119,16 @@ When the work comes from a Jira ticket instead, prefix the branch with the ticke
 
 Always offer to run the tests after the work appears to be complete.
 
+## Writing Prose
+
+Applies to everything written for a person: replies, PR descriptions and comments, tickets, team-context pages, docstrings. A reader should understand each sentence on the first pass.
+
+**Don't stack possessives or relative clauses on one subject.** "Wagtail's page chooser's own form, which the listing reuses, rejects it" makes the reader unwind three layers before reaching the verb. Name the thing, then say what it does, one fact per sentence: "The listing reuses Wagtail's page chooser form. That form rejects it." Never use "own" to tell two things apart ("the intro's own element", "Wagtail's own Usage count"); name the specific thing instead ("the `.fl-intro` element", "the Usage count Wagtail shows on the image").
+
+**Say what changes, objectively.** Describe what the code now does differently ("blog pages without translations no longer get hreflang links"), not the qualities of the change ("cleaner hreflang handling").
+
+**The comment states facts about this code, not abstract intentions.** A comment that could come from a design document ("A choice the editor makes is theirs to keep") may not specify anything a reader can act on or infer about the rules on the code. Replace it with what the code does, or what breaks without it — "Once the editor has made a choice, unticking the subtree box must not revert it."
+
 ## Commit & Pull Request Guidelines
 
 Keep commit titles short, imperative, and linked to issues when available (e.g., `Tighten hero metrics (#16595)`). Focus diffs and note migrations, toggles, or telemetry changes. Flag rollout considerations when touching configuration under `docker/`, `**/migrations/` or monitoring.
