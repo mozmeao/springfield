@@ -2,17 +2,19 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import re
 from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.test import override_settings
 
 import pytest
 from PIL import Image as PillowImage
-from wagtail.models import Collection, GroupCollectionPermission, Page
+from wagtail.models import Collection, GroupCollectionPermission, Page, ReferenceIndex
 
 from springfield.cms.models.images import SpringfieldImage
 
@@ -57,3 +59,22 @@ def uploader_client(client):
         uploader.groups.add(uploaders)
         client.force_login(uploader, backend="django.contrib.auth.backends.ModelBackend")
         yield client
+
+
+@pytest.fixture
+def make_reference():
+    """Create a ReferenceIndex row from `source` to `image` at `content_path`, without going through a page's fields."""
+
+    def create(image, source, content_path):
+        return ReferenceIndex.objects.create(
+            content_type=ContentType.objects.get_for_model(source),
+            base_content_type=source.get_base_content_type(),
+            object_id=str(source.pk),
+            to_content_type=ContentType.objects.get_for_model(SpringfieldImage),
+            to_object_id=str(image.pk),
+            model_path=re.sub(r"[0-9a-f]{4,}(-[0-9a-f]{4,})*", "block", content_path),
+            content_path=content_path,
+            content_path_hash=ReferenceIndex._get_content_path_hash(content_path),
+        )
+
+    return create

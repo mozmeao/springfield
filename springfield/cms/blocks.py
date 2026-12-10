@@ -715,6 +715,39 @@ class ConditionalDisplayValue(blocks.StructValue):
         return any(self.values())
 
 
+class SpringfieldStructValue(blocks.StructValue):
+    @property
+    def has_heading(self) -> bool:
+        """True when the block takes a level (h1 or h2) from the page's heading count.
+
+        A rich-text `heading` doesn't count: the block sets that heading's level in its own template.
+        """
+        heading = self.get("heading")
+        return bool((isinstance(heading, blocks.StructValue) and heading.get("heading_text")) or self.get("headline"))
+
+    @property
+    def has_display_conditions(self) -> bool:
+        """True when the block is shown only to some visitors."""
+        block_settings = self.get("settings")
+        settings_show_to = block_settings.get("show_to") if block_settings else None
+        if settings_show_to and settings_show_to.has_conditions:
+            return True
+        show_to = self.get("show_to")
+        return bool(show_to and show_to.has_conditions)
+
+
+class NotificationValue(SpringfieldStructValue):
+    @property
+    def has_heading(self) -> bool:
+        """A notification renders its headline as plain text, never as a heading element."""
+        return False
+
+
+class SpringfieldStructBlock(blocks.StructBlock):
+    class Meta:
+        value_class = SpringfieldStructValue
+
+
 def ConditionalDisplayBlock(include_sample_rate=True, *args, **kwargs):
     """Factory function to create ConditionalDisplayBlock with an optional sample rate.
 
@@ -2598,7 +2631,7 @@ def MediaContentBlock(allow_uitour=False, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _MediaContentBlock(blocks.StructBlock):
+    class _MediaContentBlock(SpringfieldStructBlock):
         settings = MediaContentSettings()
         media = MediaBlock(max_num=1)
         heading = HeadingBlock(required=False)
@@ -3510,7 +3543,7 @@ class NotificationSettings(blocks.StructBlock):
         value_class = IconStructValue
 
 
-class NotificationBlock(blocks.StructBlock):
+class NotificationBlock(SpringfieldStructBlock):
     settings = NotificationSettings()
     headline = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
     message = RichTextBlock(features=HEADING_TEXT_FEATURES)
@@ -3520,6 +3553,7 @@ class NotificationBlock(blocks.StructBlock):
         label = "Notification"
         label_format = "{message}"
         form_classname = "compact-form struct-block"
+        value_class = NotificationValue
 
 
 class IntroBlockSettings(blocks.StructBlock):
@@ -3573,7 +3607,7 @@ def IntroBlock(allow_uitour=False, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _IntroBlock(blocks.StructBlock):
+    class _IntroBlock(SpringfieldStructBlock):
         settings = IntroBlockSettings()
         media = MediaBlock(max_num=1, min_num=0, required=False)
         heading = HeadingBlock()
@@ -3613,7 +3647,7 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _SectionBlock(blocks.StructBlock):
+    class _SectionBlock(SpringfieldStructBlock):
         settings = SectionBlockSettings()
         pictogram = ImageChooserBlock(
             required=False,
@@ -3661,7 +3695,7 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
 
 
 def FeaturedImageSectionBlock(allow_uitour=False, *args, **kwargs):
-    class _FeaturedImageSectionBlock(blocks.StructBlock):
+    class _FeaturedImageSectionBlock(SpringfieldStructBlock):
         scroll_to_see_more_snippet = LocalizedLiveSnippetChooserBlock(
             "cms.ScrollToSeeMoreSnippet", label="Scroll To See More Snippet", required=False
         )
@@ -3799,7 +3833,7 @@ class BannerSettings(blocks.StructBlock):
 def BannerBlock(allow_uitour=False, *args, **kwargs):
     """Factory function to create BannerBlock with appropriate button types."""
 
-    class _BannerBlock(blocks.StructBlock):
+    class _BannerBlock(SpringfieldStructBlock):
         settings = BannerSettings()
         media = MediaBlock(max_num=1, min_num=0, required=False)
         heading = HeadingBlock()
@@ -3851,7 +3885,7 @@ class KitBannerSettings(blocks.StructBlock):
 def KitBannerBlock(allow_uitour=False, button_themes=BUTTON_THEMES, *args, **kwargs):
     """Factory function to create KitBannerBlock with appropriate button types."""
 
-    class _KitBannerBlock(blocks.StructBlock):
+    class _KitBannerBlock(SpringfieldStructBlock):
         settings = KitBannerSettings()
         heading = HeadingBlock()
         content = BaseContentBlock(allow_uitour=allow_uitour, required=False)
@@ -3909,7 +3943,7 @@ def KitIntroBlock(allow_uitour=False, allow_referral_download=False, allow_media
             )
         )
 
-    class _KitIntroBlock(blocks.StructBlock):
+    class _KitIntroBlock(SpringfieldStructBlock):
         settings = KitBlockSettings()
         scroll_to_see_more_snippet = LocalizedLiveSnippetChooserBlock(
             "cms.ScrollToSeeMoreSnippet",
@@ -3976,7 +4010,7 @@ class CarouselSettings(blocks.StructBlock):
         form_classname = "compact-form struct-block"
 
 
-class CarouselBlock(blocks.StructBlock):
+class CarouselBlock(SpringfieldStructBlock):
     settings = CarouselSettings()
     heading = HeadingBlock()
     buttons = MixedButtonsBlock(
@@ -4032,7 +4066,7 @@ class ShowcaseSettings(blocks.StructBlock):
 
 
 def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
-    class _ShowcaseBlock(blocks.StructBlock):
+    class _ShowcaseBlock(SpringfieldStructBlock):
         settings = ShowcaseSettings()
         headline = RichTextBlock(features=HEADING_TEXT_FEATURES)
         description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
@@ -4078,7 +4112,7 @@ class CardGalleryCallout(blocks.StructBlock):
     description = RichTextBlock(features=EXPANDED_TEXT_FEATURES)
 
 
-class CardGalleryBlock(blocks.StructBlock):
+class CardGalleryBlock(SpringfieldStructBlock):
     heading = HeadingBlock()
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
@@ -4117,7 +4151,7 @@ class HomeKitBannerSettings(blocks.StructBlock):
 def HomeKitBannerBlock(allow_uitour=False, *args, **kwargs):
     """Factory function to create KitBannerBlock with appropriate button types."""
 
-    class _HomeKitBannerBlock(blocks.StructBlock):
+    class _HomeKitBannerBlock(SpringfieldStructBlock):
         settings = HomeKitBannerSettings()
         heading = HeadingBlock()
         qr_code = QRCodeURLBlock(required=False)
@@ -4139,7 +4173,7 @@ def HomeKitBannerBlock(allow_uitour=False, *args, **kwargs):
 # Mobile
 
 
-class MobileStoreQRCodeBlock(RequireAltTextMixin, blocks.StructBlock):
+class MobileStoreQRCodeBlock(RequireAltTextMixin, SpringfieldStructBlock):
     """Block for displaying mobile app store buttons with a QR code."""
 
     alt_text_fields = ("mobile_image",)
@@ -4267,12 +4301,12 @@ class RoadmapItemBlock(blocks.StructBlock):
         )
 
 
-class RoadmapListSectionValue(blocks.StructValue):
+class RoadmapListSectionValue(SpringfieldStructValue):
     def get_tag_settings(self):
         return [{"value": tag, "label": ROADMAP_TAG_LABELS.get(tag, ""), "icon": ROADMAP_TAG_ICONS.get(tag, "")} for tag in ROADMAP_TAG_LABELS.keys()]
 
 
-class RoadmapListSectionBlock(blocks.StructBlock):
+class RoadmapListSectionBlock(SpringfieldStructBlock):
     headline = blocks.CharBlock(label="Headline")
     subheadline = blocks.CharBlock(required=False, label="Subheadline")
     list_items = blocks.ListBlock(RoadmapItemBlock())
@@ -4293,7 +4327,7 @@ class DownloadSupportBlock(blocks.StaticBlock):
         label = "Download Support Message"
 
 
-class EnterpriseDownloadBlock(blocks.StructBlock):
+class EnterpriseDownloadBlock(SpringfieldStructBlock):
     """Enterprise download section."""
 
     section_heading = RichTextBlock(
@@ -4725,7 +4759,7 @@ class ContactFormBlock(blocks.StructBlock):
         return context
 
 
-class FormContentBlock(blocks.StructBlock):
+class FormContentBlock(SpringfieldStructBlock):
     """A contact page's form beside a heading and content. On mobile the form always follows the content."""
 
     form_before = blocks.BooleanBlock(

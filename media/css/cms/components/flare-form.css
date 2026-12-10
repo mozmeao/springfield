@@ -167,8 +167,11 @@ fieldset.fl-field-wrap {
     margin-block-end: 0;
 }
 
+.fl-intro:has(+ .fl-section .fl-contact-form-wrapper) {
+    padding-block-end: var(--token-spacing-2xl);
+}
+
 .fl-intro + .fl-section:has(.fl-contact-form-wrapper) {
-    margin-block-start: calc(var(--token-layout-sm) * -1);
     padding-block-start: 0;
 }
 

@@ -1056,17 +1056,28 @@ def test_editor_is_warned_when_a_page_leads_with_conditional_blocks(free_form_pa
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("notification_headline", ["", "<p>Your Firefox is up to date.</p>"], ids=["message_only", "with_headline"])
-def test_editor_is_warned_when_a_notification_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, notification_headline, rf):
-    notification = {
-        "type": "notification",
-        "value": {"headline": notification_headline, "message": "<p>Firefox has been updated.</p>"},
-    }
-
+@pytest.mark.parametrize(
+    "leading_block",
+    [
+        pytest.param(
+            {"type": "notification", "value": {"headline": "", "message": "<p>Firefox has been updated.</p>"}},
+            id="notification_message_only",
+        ),
+        pytest.param(
+            {
+                "type": "notification",
+                "value": {"headline": "<p>Your Firefox is up to date.</p>", "message": "<p>Firefox has been updated.</p>"},
+            },
+            id="notification_with_headline",
+        ),
+        pytest.param({"type": "rich_text", "value": "<p>Firefox has been updated.</p>"}, id="rich_text"),
+    ],
+)
+def test_editor_is_warned_when_a_block_without_a_heading_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, leading_block, rf):
     warnings = save_page_and_collect_warnings(
         free_form_page,
         [
-            notification,
+            leading_block,
             conditional_intro_block("Firefox for Windows", ["windows"]),
             conditional_intro_block("Firefox for macOS", ["osx"]),
         ],

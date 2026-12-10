@@ -181,7 +181,7 @@
         {% set block_type = block.block_type %}
         {% set block_position = "block-" ~ block_index ~ "-" ~ block_type %}
 
-        {% if (block.value.heading and block.value.heading.heading_text) or block.value.headline %}
+        {% if block.value.has_heading %}
           {% set block_level = 2 if ns.headings == 0 else 3 %}
           {% set ns.headings = ns.headings + 1 %}
         {% endif %}

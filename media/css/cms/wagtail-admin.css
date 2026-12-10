@@ -164,3 +164,37 @@
 .syncable-stream-block-offer p {
     margin-bottom: 0;
 }
+
+/* Wagtail sizes select fields to their widest option, which overflows the fixed-width filters dropdown. */
+.w-drilldown__submenu .w-field--select {
+    display: block;
+}
+
+/* Lines up the image chooser's search input, filters button and layout toggle under their labels,
+   stretching the buttons to the height of the input. */
+.image-chooser-search-row {
+    column-gap: 1rem;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+}
+
+.image-chooser-search-row > .w-field__wrapper {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+}
+
+.image-chooser-search-row #chooser-filters-drilldown,
+.image-chooser-search-row
+    #chooser-filters-drilldown
+    > [data-controller='w-dropdown'] {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.image-chooser-search-row .w-slim-header-action-button,
+.image-chooser-search-row .w-layout-switch-control {
+    flex-grow: 1;
+    height: 100%;
+}
