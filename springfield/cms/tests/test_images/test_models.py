@@ -15,6 +15,7 @@ import pytest
 from bs4 import BeautifulSoup
 from markupsafe import escape
 from PIL import Image as PillowImage
+from wagtail.images.fields import WagtailImageField
 from wagtail.images.forms import get_image_form
 from wagtail.images.jinja2tags import (
     image as render_image,
@@ -234,6 +235,14 @@ def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap()
 
     form.is_valid()
     assert "file" not in form.errors
+
+
+def test_image_upload_help_text_adds_gif_advice_to_wagtails():
+    wagtail_help_text = WagtailImageField().help_text
+    help_text = get_image_form(SpringfieldImage)().fields["file"].help_text
+
+    assert help_text.startswith(wagtail_help_text)
+    assert len(help_text) > len(wagtail_help_text)
 
 
 def find_img(rendered):

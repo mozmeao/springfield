@@ -9,6 +9,7 @@ import re
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.template.defaultfilters import filesizeformat
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 import defusedxml.ElementTree as ET
@@ -166,6 +167,12 @@ class SanitizingWagtailImageField(WagtailImageField):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        self.help_text = format_lazy(
+            "{} {}",
+            self.help_text,
+            _("Avoid animated GIFs: use a WebM video in an Animation block instead, which respects reduced-motion settings."),
+        )
 
         # Add custom error messages for SVG sanitization
         self.error_messages["svg_dangerous_content"] = _(
