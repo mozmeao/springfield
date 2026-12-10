@@ -6,7 +6,9 @@
 
 'use strict';
 
+const path = require('path');
 const js = require('@eslint/js');
+const { includeIgnoreFile } = require('eslint/config');
 const globals = require('globals');
 const eslintConfigPrettier = require('eslint-config-prettier');
 
@@ -80,17 +82,15 @@ const testingGlobals = {
 };
 
 module.exports = [
+    includeIgnoreFile(path.join(__dirname, '.gitignore')),
     js.configs.recommended,
     eslintConfigPrettier,
     {
         ignores: [
-            'venv/**/*',
             // A use_figma function body: top-level await and return together parse in no ESLint mode.
             '.claude/skills/sync-figma-tokens/export.js',
             'media/js/ie/libs/**/*.js',
             'media/js/libs/**/*.js',
-            'static/**/*.js',
-            'tests/unit/dist/**/*.js',
             'webpack/**/*.js'
         ]
     },
