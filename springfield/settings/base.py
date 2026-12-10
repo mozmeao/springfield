@@ -1627,6 +1627,10 @@ WAGTAILIMAGES_EXTENSIONS = [
     "svg",
 ]
 
+# Larger originals run a Prod pod out of memory while building renditions. Wagtail counts
+# width × height × frames, so this also limits animated GIFs.
+WAGTAILIMAGES_MAX_IMAGE_PIXELS = 20_000_000
+
 WAGTAILIMAGES_FORMAT_CONVERSIONS = {
     "png": "webp",
     "jpg": "webp",

@@ -2,16 +2,19 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from io import BytesIO
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 import pytest
 from bs4 import BeautifulSoup
 from markupsafe import escape
+from PIL import Image as PillowImage
 from wagtail.images.forms import get_image_form
 from wagtail.images.jinja2tags import (
     image as render_image,
@@ -192,6 +195,45 @@ def test_image_form_does_not_fill_the_title_from_the_file_name():
     assert "data-controller" not in file_attrs
     assert form.fields["title"].required
     assert not form["title"].value()
+
+
+def make_animated_gif(frame_count):
+    """A 10×10 GIF of `frame_count` frames: 100 pixels per frame towards Wagtail's pixel cap."""
+    # Frames alternate colour so Pillow doesn't merge identical ones when saving.
+    frames = [PillowImage.new("RGB", (10, 10), color="red" if index % 2 else "blue") for index in range(frame_count)]
+    gif_bytes = BytesIO()
+    frames[0].save(gif_bytes, format="GIF", save_all=True, append_images=frames[1:])
+    return SimpleUploadedFile("animation.gif", gif_bytes.getvalue(), content_type="image/gif")
+
+
+# A small cap keeps the GIFs tiny: one at the real 20 MP cap costs ~360 MB to validate.
+@override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
+def test_image_upload_refuses_a_gif_whose_frames_exceed_the_pixel_cap():
+    form = get_image_form(SpringfieldImage)(data={}, files={"file": make_animated_gif(frame_count=11)})
+
+    assert not form.is_valid()
+    assert form.has_error("file", code="file_too_many_pixels")
+
+
+@override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
+def test_image_upload_accepts_a_gif_under_the_pixel_cap():
+    form = get_image_form(SpringfieldImage)(data={}, files={"file": make_animated_gif(frame_count=9)})
+
+    form.is_valid()
+    assert "file" not in form.errors
+
+
+def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap():
+    # SVG renditions stay vector, so a large viewBox costs no raster memory.
+    svg_file = SimpleUploadedFile(
+        "illustration.svg",
+        b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6000 4000"><rect width="10" height="10"/></svg>',
+        content_type="image/svg+xml",
+    )
+    form = get_image_form(SpringfieldImage)(data={}, files={"file": svg_file})
+
+    form.is_valid()
+    assert "file" not in form.errors
 
 
 def find_img(rendered):

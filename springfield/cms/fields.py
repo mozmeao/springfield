@@ -179,6 +179,13 @@ class SanitizingWagtailImageField(WagtailImageField):
             "This SVG file is too large after sanitization (%(file_size)s). Maximum filesize is %(max_filesize)s."
         )
 
+    def check_image_pixel_size(self, f):
+        # The pixel cap guards rendition memory. SVG renditions stay vector, so a large
+        # declared size costs nothing to render.
+        if self._is_svg_file(f):
+            return
+        super().check_image_pixel_size(f)
+
     def _is_svg_file(self, f) -> bool:
         """
         Determine if the uploaded file is an SVG.
