@@ -321,7 +321,9 @@ describe('plausible.es6.js', function () {
 
         it('should create a plausible.init stub that stores its options', function () {
             Plausible.defineQueueStub();
-            window.plausible.init({ endpoint: 'https://example.com/api/event' });
+            window.plausible.init({
+                endpoint: 'https://example.com/api/event'
+            });
             expect(window.plausible.o).toEqual({
                 endpoint: 'https://example.com/api/event'
             });
