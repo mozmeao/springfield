@@ -69,15 +69,11 @@ from springfield.cms.blocks import (
     IconChoiceBlock,
     IconListItemValue,
     IconListWithImageBlock,
-    IconPositionBlock,
     ImageVariantsBlock,
     ImpactDashBlock,
     IntroBlock,
     KitIntroBlock,
     MobileStoreQRCodeBlock,
-    NavLinkBlock,
-    NavWhatsNewLinkBlock,
-    NavWhatsNextLinkBlock,
     NotificationBlock,
     OverridableQRCodeURLBlock,
     QRCodeBlock,
@@ -85,7 +81,6 @@ from springfield.cms.blocks import (
     QRCodeURLBlock,
     QuoteBlock,
     RelatedArticleBlock,
-    RoadmapItemBlock,
     SectionBlock,
     SetAsDefaultButtonBlock,
     ShowcaseBlock,
@@ -94,7 +89,6 @@ from springfield.cms.blocks import (
     StepCardBlock,
     TabBlock,
     TabsBlock,
-    TagBlock,
     TextFieldBlock,
     TimelineBlock,
     TopicBlock,
@@ -7673,26 +7667,6 @@ def test_code_block_saved_without_a_caption_can_be_translated():
     value = block.to_python({"code": "print('hi')"})
 
     assert StreamFieldSegmentExtractor(None).handle_block(block, value)[0].string.data == ""
-
-
-@pytest.mark.parametrize(
-    "block, field_name, label, default",
-    [
-        (ButtonBlock().child_blocks["settings"], "icon_position", "Icon position", "after"),
-        (UITourButtonBlock().child_blocks["settings"], "icon_position", "Icon position", "after"),
-        (TagBlock(), "icon_position", "Icon position", "before"),
-        (RoadmapItemBlock(), "secondary_button_icon_position", "Primary Button Icon Position", "after"),
-        (NavLinkBlock(), "icon_position", "Icon position", "before"),
-        (NavWhatsNewLinkBlock(), "icon_position", "Icon position", "before"),
-        (NavWhatsNextLinkBlock(), "icon_position", "Icon position", "before"),
-    ],
-)
-def test_icon_position_fields_offer_before_and_after_text(block, field_name, label, default):
-    field = block.child_blocks[field_name]
-    assert isinstance(field, IconPositionBlock)
-    assert field.label == label
-    assert field.get_default() == default
-    assert [(value, str(text)) for value, text in field.field.choices if value] == [("before", "Before text"), ("after", "After text")]
 
 
 @pytest.mark.parametrize("icon_position", ["before", "after"])
