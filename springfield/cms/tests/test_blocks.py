@@ -139,11 +139,7 @@ from springfield.cms.fixtures.cards_fixtures import (
 from springfield.cms.fixtures.carousel_fixtures import get_carousel_test_page, get_carousel_variants
 from springfield.cms.fixtures.comparison_table_fixtures import get_comparison_table_test_page, get_comparison_table_variants
 from springfield.cms.fixtures.contact_page_fixtures import get_contact_test_page
-from springfield.cms.fixtures.enterprise_download_fixtures import (
-    get_enterprise_download,
-    get_enterprise_download_intro,
-    get_enterprise_download_test_page,
-)
+from springfield.cms.fixtures.enterprise_download_fixtures import get_enterprise_download, get_enterprise_download_test_page
 from springfield.cms.fixtures.featured_image_section_fixtures import (
     get_featured_image_section_test_page,
     get_featured_image_section_variants,
@@ -2540,10 +2536,7 @@ def test_enterprise_download_block(index_page, rf):
 
 def test_enterprise_download_block_hides_empty_resources(index_page, rf):
     page = get_enterprise_download_test_page()
-    page.upper_content = [
-        get_enterprise_download_intro(),
-        get_enterprise_download(block_id="ed000003-0000-0000-0000-000000000003", heading="", rich_text=""),
-    ]
+    page.upper_content = [get_enterprise_download(block_id="ed000003-0000-0000-0000-000000000003", heading="", rich_text="")]
     page.save_revision().publish()
 
     request = rf.get(page.get_full_url())
@@ -2561,7 +2554,7 @@ def test_enterprise_download_block_hides_empty_resources(index_page, rf):
 
 def test_enterprise_download_block_renders_heading_without_resources(index_page, rf):
     page = get_enterprise_download_test_page()
-    page.upper_content = [get_enterprise_download_intro(), get_enterprise_download(block_id="ed000004-0000-0000-0000-000000000004", rich_text="")]
+    page.upper_content = [get_enterprise_download(block_id="ed000004-0000-0000-0000-000000000004", rich_text="")]
     page.save_revision().publish()
 
     request = rf.get(page.get_full_url())
@@ -7289,8 +7282,7 @@ def test_form_content_block_hides_when_its_contact_page_is_unpublished(contact_p
         slug="form-content-block-unpublished",
         parent=index_page,
         content=[
-            # A page can't start with a block without a heading.
-            {"type": "form_content", "value": {**form_content_block["value"], "heading": {"heading_text": "<p>Contact us</p>"}}},
+            form_content_block,
             {"type": "section", "value": {"content": [form_content_block]}},
         ],
     )

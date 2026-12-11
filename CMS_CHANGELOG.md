@@ -1,7 +1,7 @@
 
 ## 2026-12-11
 
-- Free Form 2026 and What's New 2026 pages must start with a block that has a heading, so the page's main heading comes first. Saving is refused when the first block is a Sliding Carousel, Cards List, Topic List, Line Cards, Resources, Banner Snippet, or Rich Text with headings in it, or a block whose heading is left blank (for example an Intro or Section without a heading). A Notification or Rich Text without headings can still come first. Put a block with a heading, such as an Intro, before it. On a split layout this applies to the upper content; otherwise to the main content.
+- On Free Form 2026 and What's New 2026 pages, the page's main heading must come before any other heading. Only blocks that show no headings, such as a Notification, Rich Text without headings or a Button Row, can go above the first block with a heading. Saving is refused when a Sliding Carousel, Cards List, Topic List, Line Cards, Resources, Banner Snippet, Rich Text with headings, or a block whose heading is left blank sits above it. The check runs when you publish, not when you save a draft. The check runs from the upper content into the main content.
 
 ## 2026-12-08
 

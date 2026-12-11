@@ -737,11 +737,20 @@ class SpringfieldStructValue(blocks.StructValue):
 
     @property
     def can_start_page(self) -> bool:
-        """True when the block may be the first on a page, which takes its h1 from its first heading block.
+        """True when the block may come before the page's h1, which is the heading of its first block with a heading.
 
-        Without its own heading, the block would open the page on its inner headings, a level below.
+        A block without its own heading skips a level: its inner headings sit a level below the block, so above the
+        h1 they would be h2s with no h1 before them.
         """
         return self.has_heading
+
+    @property
+    def has_blank_heading(self) -> bool:
+        """True when the block has a heading the editor left blank."""
+        heading = self.get("heading")
+        if isinstance(heading, blocks.StructValue):
+            return not heading.get("heading_text")
+        return "headline" in self and not self.get("headline")
 
 
 class NotificationValue(SpringfieldStructValue):

@@ -46,13 +46,13 @@ class PageRichText(RichText):
 class PageRichTextBlock(RichTextBlock):
     """A rich text block placed straight in a page's stream, whose values carry can_start_page."""
 
-    def to_python(self, value):
+    def to_python(self, value: str) -> PageRichText:
         return PageRichText(super().to_python(value).source)
 
-    def normalize(self, value):
+    def normalize(self, value: str | RichText | None) -> PageRichText:
         return PageRichText(super().normalize(value).source)
 
-    def value_from_form(self, value):
+    def value_from_form(self, value: str) -> PageRichText:
         return PageRichText(super().value_from_form(value).source)
 
 

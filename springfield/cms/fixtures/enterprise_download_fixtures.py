@@ -46,18 +46,6 @@ def get_enterprise_download(
     }
 
 
-def get_enterprise_download_intro() -> dict:
-    """An intro to put before the block: the block's own heading is an h2, so the intro gives the page its h1."""
-    return intro(
-        "ed000000-0000-0000-0000-000000000000",
-        heading_text="Enterprise Download",
-        subheading_text="",
-        content_blocks=[],
-        media=[],
-        layout="vertical",
-    )
-
-
 def get_enterprise_download_test_page() -> FreeFormPage2026:
     index_page = get_flare_blocks_docs_page()
 
@@ -70,7 +58,18 @@ def get_enterprise_download_test_page() -> FreeFormPage2026:
         },
     )
 
-    page.upper_content = [get_enterprise_download_intro(), get_enterprise_download(center_content=False)]
+    # The block's own heading is an h2, so an intro gives the page its h1.
+    page.upper_content = [
+        intro(
+            "ed000000-0000-0000-0000-000000000000",
+            heading_text="Enterprise Download",
+            subheading_text="",
+            content_blocks=[],
+            media=[],
+            layout="vertical",
+        ),
+        get_enterprise_download(center_content=False),
+    ]
     page.content = [
         get_enterprise_download(
             block_id="ed000002-0000-0000-0000-000000000002",

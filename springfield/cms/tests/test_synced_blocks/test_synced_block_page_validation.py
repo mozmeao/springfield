@@ -4,12 +4,12 @@
 
 from django.contrib import messages
 from django.contrib.messages import get_messages
-from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 import pytest
 from wagtail.test.utils.form_data import inline_formset, nested_form_data, rich_text, streamfield
 
+from springfield.cms.block_helpers import page_start_errors
 from springfield.cms.fixtures.block_factories import show_to_value
 from springfield.cms.tests.test_pages import build_page_save_request
 from springfield.cms.tests.test_synced_blocks.conftest import cards_list_item, get_locale, section_item, synced_block_item
@@ -35,9 +35,9 @@ def synced_block_form_data(snippet):
     return ("synced_block", snippet.pk)
 
 
-def save_draft(admin_client, page, *, upper_content=(), content=()):
-    """Save ``page`` as a draft through the admin edit view with the given stream areas."""
-    data = {
+def build_edit_form_data(page, upper_content, content):
+    """The admin edit form's data for ``page`` with the given stream areas."""
+    return {
         "title": page.title,
         "slug": page.slug,
         "pre_footer_image": "kit",
@@ -45,6 +45,18 @@ def save_draft(admin_client, page, *, upper_content=(), content=()):
         "content": streamfield(list(content)),
         "pencil_banner_placements": inline_formset([]),
     }
+
+
+def save_draft(admin_client, page, *, upper_content=(), content=()):
+    """Save ``page`` as a draft through the admin edit view with the given stream areas."""
+    data = build_edit_form_data(page, upper_content, content)
+    return admin_client.post(reverse("wagtailadmin_pages:edit", args=[page.id]), nested_form_data(data))
+
+
+def publish(admin_client, page, *, upper_content=(), content=()):
+    """Publish ``page`` through the admin edit view with the given stream areas."""
+    # Publishing checks the required fields that saving a draft defers.
+    data = {**build_edit_form_data(page, upper_content, content), "type_scale": "regular", "action-publish": "action-publish"}
     return admin_client.post(reverse("wagtailadmin_pages:edit", args=[page.id]), nested_form_data(data))
 
 
@@ -180,10 +192,27 @@ def test_editor_is_not_warned_when_an_unconditional_synced_block_leads(freeform_
     assert warnings == []
 
 
-def test_page_refuses_to_start_with_a_synced_cards_list(freeform_page_factory, synced_block_factory):
-    page = freeform_page_factory(content=[section_item()], publish=False)
-    page.content = [synced_block_item(synced_block_factory(cards_list_item()))]
+def test_page_start_errors_look_inside_a_synced_block(freeform_page_factory, synced_block_factory):
+    page = freeform_page_factory(publish=False)
+    page.content = [synced_block_item(synced_block_factory(cards_list_item())), section_item()]
 
-    with pytest.raises(ValidationError) as excinfo:
-        page.clean()
-    assert list(excinfo.value.error_dict) == ["content"]
+    errors = page_start_errors(page.upper_content, page.content)
+
+    assert list(errors) == ["content"]
+    assert list(errors["content"]) == [0]
+
+
+def test_draft_saves_with_headings_above_the_main_heading(admin_client, freeform_page_factory):
+    page = freeform_page_factory(publish=False)
+
+    response = save_draft(admin_client, page, content=[("rich_text", rich_text("<h2>Rich text heading</h2>")), section_form_data("Main heading")])
+
+    assert response.status_code == 302
+
+
+def test_publish_refuses_headings_above_the_main_heading(admin_client, freeform_page_factory):
+    page = freeform_page_factory(publish=False)
+
+    response = publish(admin_client, page, content=[("rich_text", rich_text("<h2>Rich text heading</h2>")), section_form_data("Main heading")])
+
+    assert_page_rejects(response, "would show headings above the page's main heading")
