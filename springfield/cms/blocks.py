@@ -282,7 +282,7 @@ BUTTON_THEMES = [BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_GHOST, BUTTON_GOLD, BU
 
 def validate_animation_url(value):
     if value and "assets.mozilla.net" not in value:
-        raise ValidationError("Please provide a valid assets.mozilla.net URL for the animation.")
+        raise ValidationError("Please provide a valid assets.mozilla.net URL.")
     return value
 
 
@@ -642,6 +642,86 @@ class UploadedVideoChooserBlock(VideoChooserBlock):
 
     def get_translatable_segments(self, value: Media | None) -> list:
         return []
+
+
+VIDEO_POSTER_HELP = "Shown before the video plays."
+ALPHA_WEBM_HELP = "A file whose name ends in -alpha.webm renders with transparency."
+
+
+class YouTubeSourceBlock(blocks.StructBlock):
+    video_url = blocks.URLBlock(
+        label="YouTube URL",
+        help_text="A link such as https://www.youtube.com/watch?v=VIDEO_ID.",
+        validators=[validate_youtube_url],
+    )
+    poster = ImageChooserBlock(
+        required=False,
+        label="Poster image",
+        help_text=(
+            f"Optional. {VIDEO_POSTER_HELP} Leave this empty to use YouTube's own thumbnail, "
+            "which is added to the YouTube Thumbnails collection when you save."
+        ),
+    )
+
+    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
+        """
+        Validate the link and fill an empty poster with the video's YouTube thumbnail.
+
+        A draft saves without a poster. Publishing reports an error when the thumbnail can't be stored.
+        """
+        cleaned = super().clean(value)
+        try:
+            cleaned["poster"] = self.get_or_create_poster(cleaned)
+        except YouTubeThumbnailUnavailable as exc:
+            cleaned["poster"] = None
+            if not self.is_deferred_validation:
+                raise StructBlockValidationError(block_errors={"poster": ValidationError(str(exc))}) from exc
+        return cleaned
+
+    @staticmethod
+    def get_or_create_poster(value: blocks.StructValue) -> SpringfieldImage | None:
+        """Return the poster to show: the editor's own image, or else the YouTube video's thumbnail."""
+        poster = value["poster"]
+        if poster and get_stored_thumbnail_video_id(poster) is None:
+            return poster
+        video_id = get_youtube_video_id(value["video_url"])
+        # Titled after the video id, because alt text is on the parent block,
+        # and is unavailable here.
+        # Note: a downloaded thumbnail is stored before this returns, so a save
+        # that fails on another field doesn't download it again.
+        return get_or_create_youtube_poster(video_id, "") if video_id else None
+
+    class Meta:
+        label = "YouTube"
+        icon = "media"
+        form_classname = "compact-form struct-block"
+
+
+class AssetLinkSourceBlock(blocks.StructBlock):
+    video_url = blocks.URLBlock(
+        label="Video URL",
+        help_text=f"A link to a WebM video on assets.mozilla.net. {ALPHA_WEBM_HELP}",
+        validators=[validate_animation_url],
+    )
+    poster = ImageChooserBlock(label="Poster image", help_text=VIDEO_POSTER_HELP)
+
+    class Meta:
+        label = "assets.mozilla.net link"
+        icon = "link"
+        form_classname = "compact-form struct-block"
+
+
+class UploadedVideoSourceBlock(blocks.StructBlock):
+    video_file = UploadedVideoChooserBlock(
+        label="Video file",
+        help_text=f"Choose a WebM video from Media, or upload a new one. {ALPHA_WEBM_HELP}",
+    )
+    poster = ImageChooserBlock(label="Poster image", help_text=VIDEO_POSTER_HELP)
+
+    class Meta:
+        label = "Video upload"
+        icon = "upload"
+        form_classname = "compact-form struct-block"
 
 
 class VideoSourceMixin(blocks.StructBlock):

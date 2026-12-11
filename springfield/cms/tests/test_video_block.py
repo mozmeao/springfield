@@ -22,7 +22,15 @@ from wagtail_localize.segments.extract import StreamFieldSegmentExtractor
 from wagtailmedia.models import Media, MediaType
 
 from springfield.blog.models import BlogArticlePage
-from springfield.cms.blocks import YOUTUBE_THUMBNAIL_COLLECTION_NAME, AnimationBlock, VideoBlock, get_or_create_youtube_thumbnail_collection
+from springfield.cms.blocks import (
+    YOUTUBE_THUMBNAIL_COLLECTION_NAME,
+    AnimationBlock,
+    AssetLinkSourceBlock,
+    UploadedVideoSourceBlock,
+    VideoBlock,
+    YouTubeSourceBlock,
+    get_or_create_youtube_thumbnail_collection,
+)
 from springfield.cms.models import SpringfieldImage
 from springfield.cms.tests.test_blocks import assert_video_attributes
 from springfield.cms.utils import current_request
@@ -73,6 +81,10 @@ def build_video_value(**kwargs):
     return VideoBlock().to_python(build_video_data(**kwargs))
 
 
+def build_youtube_source(video_url=YOUTUBE_URL, poster=None):
+    return YouTubeSourceBlock().to_python({"video_url": video_url, "poster": poster.pk if poster else None})
+
+
 def get_error_fields(exc_info):
     return set(exc_info.value.block_errors)
 
@@ -107,54 +119,45 @@ def frozen_clock():
 # Filling an empty poster with the YouTube thumbnail
 
 
-def test_empty_poster_gets_the_youtube_thumbnail(editor_request):
+def test_youtubesourceblock_empty_poster_gets_the_youtube_thumbnail(editor_request):
     mock_thumbnail(MAXRES_URL)
 
-    poster = VideoBlock().clean(build_video_value())["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source())["poster"]
 
     assert poster.collection.name == YOUTUBE_THUMBNAIL_COLLECTION_NAME
-    assert poster.title == "YouTube thumbnail: A Firefox demo"
+    assert poster.title == f"YouTube thumbnail: {VIDEO_ID}"
     assert poster.filename.startswith(f"{VIDEO_ID}-maxresdefault")
     assert poster.is_decorative
     assert poster.uploaded_by_user == editor_request.user
     assert [call.request.url for call in responses.calls] == [MAXRES_URL]
 
 
-def test_thumbnail_falls_back_to_hqdefault():
+def test_youtubesourceblock_thumbnail_falls_back_to_hqdefault():
     responses.add(responses.GET, MAXRES_URL, status=404)
     mock_thumbnail(HQ_URL)
 
-    poster = VideoBlock().clean(build_video_value())["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source())["poster"]
 
     assert poster.filename.startswith(f"{VIDEO_ID}-hqdefault")
     assert [call.request.url for call in responses.calls] == [MAXRES_URL, HQ_URL]
-
-
-def test_thumbnail_is_titled_with_the_video_id_without_alt_text():
-    mock_thumbnail(MAXRES_URL)
-
-    # A draft, because publishing needs alt text.
-    poster = VideoBlock().clean_deferred(build_video_value(alt=""))["poster"]
-
-    assert poster.title == f"YouTube thumbnail: {VIDEO_ID}"
 
 
 @pytest.mark.parametrize(
     "video_url",
     [f"https://youtu.be/{VIDEO_ID}#t=42", f"https://www.youtube.com/shorts/{VIDEO_ID}", f"https://www.youtube-nocookie.com/embed/{VIDEO_ID}"],
 )
-def test_thumbnail_for_other_youtube_links(video_url):
+def test_youtubesourceblock_thumbnail_for_other_youtube_links(video_url):
     mock_thumbnail(MAXRES_URL)
 
-    poster = VideoBlock().clean(build_video_value(video_url=video_url))["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source(video_url=video_url))["poster"]
 
     assert poster.filename.startswith(f"{VIDEO_ID}-maxresdefault")
 
 
-def test_stored_thumbnail_is_reused_without_downloading():
+def test_youtubesourceblock_stored_thumbnail_is_reused_without_downloading():
     stored_thumbnail = create_stored_thumbnail(VIDEO_ID)
 
-    poster = VideoBlock().clean(build_video_value())["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source())["poster"]
 
     assert poster == stored_thumbnail
     assert len(responses.calls) == 0
@@ -163,73 +166,103 @@ def test_stored_thumbnail_is_reused_without_downloading():
 # Keeping or replacing a poster that is already set
 
 
-@pytest.mark.parametrize("video_url", [YOUTUBE_URL, SELF_HOSTED_URL])
-def test_editors_poster_is_kept(video_url, editor_poster):
-    poster = VideoBlock().clean(build_video_value(video_url=video_url, poster=editor_poster))["poster"]
+def test_youtubesourceblock_keeps_the_editors_poster(editor_poster):
+    poster = YouTubeSourceBlock().clean(build_youtube_source(poster=editor_poster))["poster"]
 
     assert poster == editor_poster
     assert len(responses.calls) == 0
 
 
-def test_image_named_like_a_thumbnail_outside_the_collection_is_kept():
+@pytest.mark.parametrize(("block_class", "source_field"), [(AssetLinkSourceBlock, "video_url"), (UploadedVideoSourceBlock, "video_file")])
+def test_video_blocks_that_require_a_poster_keep_the_editors_poster(block_class, source_field, editor_poster, uploaded_video):
+    block = block_class()
+    sources = {"video_url": SELF_HOSTED_URL, "video_file": uploaded_video.pk}
+
+    value = block.clean(block.to_python({source_field: sources[source_field], "poster": editor_poster.pk}))
+
+    assert value["poster"] == editor_poster
+
+
+def test_youtubesourceblock_image_named_like_a_thumbnail_outside_the_collection_is_kept():
     imported_poster = create_image(f"{OTHER_VIDEO_ID}-maxresdefault.jpg")
 
-    poster = VideoBlock().clean(build_video_value(poster=imported_poster))["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source(poster=imported_poster))["poster"]
 
     assert poster == imported_poster
     assert len(responses.calls) == 0
 
 
-def test_thumbnail_of_the_current_video_is_kept():
+def test_youtubesourceblock_thumbnail_of_the_current_video_is_kept():
     stored_thumbnail = create_stored_thumbnail(VIDEO_ID)
 
-    poster = VideoBlock().clean(build_video_value(poster=stored_thumbnail))["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source(poster=stored_thumbnail))["poster"]
 
     assert poster == stored_thumbnail
     assert len(responses.calls) == 0
 
 
-def test_changing_the_youtube_video_changes_its_thumbnail():
+def test_youtubesourceblock_changing_the_youtube_video_changes_its_thumbnail():
     old_thumbnail = create_stored_thumbnail(OTHER_VIDEO_ID)
     mock_thumbnail(MAXRES_URL)
 
-    poster = VideoBlock().clean(build_video_value(poster=old_thumbnail))["poster"]
+    poster = YouTubeSourceBlock().clean(build_youtube_source(poster=old_thumbnail))["poster"]
 
     assert poster.filename.startswith(f"{VIDEO_ID}-maxresdefault")
 
 
-@pytest.mark.parametrize("video_url", [SELF_HOSTED_URL, YOUTUBE_CHANNEL_URL])
-def test_changing_to_a_video_without_a_thumbnail_clears_the_old_one(video_url):
-    old_thumbnail = create_stored_thumbnail(VIDEO_ID)
+def test_youtubesourceblock_clearing_the_youtube_url_on_a_draft_clears_its_thumbnail():
+    stored_thumbnail = create_stored_thumbnail(VIDEO_ID)
 
-    poster = VideoBlock().clean_deferred(build_video_value(video_url=video_url, poster=old_thumbnail))["poster"]
+    value = YouTubeSourceBlock().clean_deferred(build_youtube_source(video_url="", poster=stored_thumbnail))
 
-    assert poster is None
-
-
-# Publishing needs a poster; a draft doesn't
+    assert value["poster"] is None
 
 
-def test_publishing_a_self_hosted_video_needs_a_poster():
+# Each source takes only the kind of link it can play
+
+
+def test_youtubesourceblock_rejects_youtube_channel_link_without_fetching():
     with pytest.raises(StructBlockValidationError) as exc_info:
-        VideoBlock().clean(build_video_value(video_url=SELF_HOSTED_URL, alt=""))
-
-    assert get_error_fields(exc_info) == {"alt", "poster"}
-
-
-def test_publishing_a_youtube_link_without_a_video_reports_the_link():
-    with pytest.raises(StructBlockValidationError) as exc_info:
-        VideoBlock().clean(build_video_value(video_url=YOUTUBE_CHANNEL_URL))
+        YouTubeSourceBlock().clean(build_youtube_source(video_url=YOUTUBE_CHANNEL_URL))
 
     assert get_error_fields(exc_info) == {"video_url"}
     assert len(responses.calls) == 0
 
 
-@pytest.mark.parametrize("video_url", ["", SELF_HOSTED_URL, YOUTUBE_CHANNEL_URL])
-def test_draft_saves_without_a_poster(video_url):
-    value = VideoBlock().clean_deferred(build_video_value(video_url=video_url, alt=""))
+def test_youtubesourceblock_rejects_an_assets_url():
+    with pytest.raises(StructBlockValidationError) as exc_info:
+        YouTubeSourceBlock().clean(build_youtube_source(video_url=SELF_HOSTED_URL))
 
-    assert value["poster"] is None
+    assert get_error_fields(exc_info) == {"video_url"}
+
+
+def test_assetlinksourceblock_rejects_youtube_url(editor_poster):
+    block = AssetLinkSourceBlock()
+
+    with pytest.raises(StructBlockValidationError) as exc_info:
+        block.clean(block.to_python({"video_url": YOUTUBE_URL, "poster": editor_poster.pk}))
+
+    assert get_error_fields(exc_info) == {"video_url"}
+
+
+# Publishing needs a poster; a draft doesn't
+
+
+@pytest.mark.parametrize(("block_class", "source_field"), [(AssetLinkSourceBlock, "video_url"), (UploadedVideoSourceBlock, "video_file")])
+def test_video_blocks_that_require_a_poster(block_class, source_field):
+    block = block_class()
+
+    with pytest.raises(StructBlockValidationError) as exc_info:
+        block.clean(block.to_python({}))
+
+    assert get_error_fields(exc_info) == {source_field, "poster"}
+
+
+@pytest.mark.parametrize("block_class", [AssetLinkSourceBlock, UploadedVideoSourceBlock])
+def test_video_blocks_that_require_a_poster_can_save_draft_without_a_poster(block_class):
+    block = block_class()
+
+    assert block.clean_deferred(block.to_python({}))["poster"] is None
 
 
 def test_blog_hero_video_gets_the_youtube_thumbnail():
@@ -244,34 +277,34 @@ def test_blog_hero_video_gets_the_youtube_thumbnail():
 # When the thumbnail can't be stored, publishing reports it on the poster and a draft saves without one
 
 
-def test_youtube_without_a_thumbnail():
+def test_youtubesourceblock_without_a_thumbnail():
     responses.add(responses.GET, MAXRES_URL, status=404)
     responses.add(responses.GET, HQ_URL, status=404)
 
     with pytest.raises(StructBlockValidationError) as exc_info:
-        VideoBlock().clean(build_video_value())
-    draft_value = VideoBlock().clean_deferred(build_video_value())
+        YouTubeSourceBlock().clean(build_youtube_source())
+    draft_value = YouTubeSourceBlock().clean_deferred(build_youtube_source())
 
     assert get_error_fields(exc_info) == {"poster"}
     assert draft_value["poster"] is None
 
 
-def test_youtube_unreachable_is_tried_once():
+def test_youtubesourceblock_youtube_unreachable_is_tried_once():
     responses.add(responses.GET, MAXRES_URL, body=requests.ConnectionError("down"))
 
     with pytest.raises(StructBlockValidationError) as exc_info:
-        VideoBlock().clean(build_video_value())
+        YouTubeSourceBlock().clean(build_youtube_source())
 
     assert get_error_fields(exc_info) == {"poster"}
     assert [call.request.url for call in responses.calls] == [MAXRES_URL]
 
 
-def test_storage_failure():
+def test_youtubesourceblock_storage_failure():
     mock_thumbnail(MAXRES_URL)
 
     with mock.patch.object(SpringfieldImage.objects, "create", side_effect=OSError("storage down")):
         with pytest.raises(StructBlockValidationError) as exc_info:
-            VideoBlock().clean(build_video_value())
+            YouTubeSourceBlock().clean(build_youtube_source())
 
     assert get_error_fields(exc_info) == {"poster"}
 
@@ -279,7 +312,7 @@ def test_storage_failure():
 # One save gets a limited time for all of its thumbnail downloads
 
 
-def test_downloads_stop_once_a_save_runs_out_of_time(editor_request, frozen_clock):
+def test_youtubesourceblock_downloads_stop_once_a_save_runs_out_of_time(editor_request, frozen_clock):
     def slow_not_found(request):
         frozen_clock.tick(11)
         return 404, {}, ""
@@ -287,16 +320,16 @@ def test_downloads_stop_once_a_save_runs_out_of_time(editor_request, frozen_cloc
     responses.add_callback(responses.GET, MAXRES_URL, callback=slow_not_found)
 
     with pytest.raises(StructBlockValidationError) as first_video_errors:
-        VideoBlock().clean(build_video_value())
+        YouTubeSourceBlock().clean(build_youtube_source())
     with pytest.raises(StructBlockValidationError) as second_video_errors:
-        VideoBlock().clean(build_video_value(video_url=OTHER_YOUTUBE_URL))
+        YouTubeSourceBlock().clean(build_youtube_source(video_url=OTHER_YOUTUBE_URL))
 
     assert get_error_fields(first_video_errors) == {"poster"}
     assert get_error_fields(second_video_errors) == {"poster"}
     assert [call.request.url for call in responses.calls] == [MAXRES_URL]
 
 
-def test_download_stops_when_the_body_runs_out_of_time(editor_request, frozen_clock):
+def test_youtubesourceblock_download_stops_when_the_body_runs_out_of_time(editor_request, frozen_clock):
     def slow_body(request):
         frozen_clock.tick(11)
         return 200, {"Content-Type": "image/jpeg"}, build_jpeg_bytes()
@@ -304,7 +337,7 @@ def test_download_stops_when_the_body_runs_out_of_time(editor_request, frozen_cl
     responses.add_callback(responses.GET, MAXRES_URL, callback=slow_body)
 
     with pytest.raises(StructBlockValidationError) as exc_info:
-        VideoBlock().clean(build_video_value())
+        YouTubeSourceBlock().clean(build_youtube_source())
 
     assert get_error_fields(exc_info) == {"poster"}
     assert not SpringfieldImage.objects.filter(collection__name=YOUTUBE_THUMBNAIL_COLLECTION_NAME).exists()
