@@ -4,11 +4,15 @@
 
 """Rules for which rows of each model go into the public SQLite export."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 from django.apps import apps
+from django.contrib.auth import get_user_model
+from django.core import serializers
 from django.db import models
+
+from wagtail.models import Revision
 
 
 @dataclass
@@ -173,3 +177,20 @@ EXCLUDED_MODELS: dict[str, str] = {
     "waffle.Flag": UNREVIEWED_MODEL_REASON,
     "django_rq.Dashboard": "Irrelevant to local use and not a real DB table: data lives in Redis",
 }
+
+
+def null_excluded_relations(obj: models.Model, context: ExportContext) -> None:
+    """Set foreign keys to users and revisions to None, because neither is exported."""
+    excluded_related_models = (get_user_model(), Revision)
+    for field in obj._meta.concrete_fields:
+        if field.is_relation and field.null and field.related_model in excluded_related_models:
+            setattr(obj, field.attname, None)
+
+
+def iter_export_objects(context: ExportContext) -> Iterator[models.Model]:
+    """Yield the objects of every model with an export rule, models in dependency order."""
+    rule_models = [apps.get_model(model_label) for model_label in EXPORT_RULES]
+    for model in serializers.sort_dependencies([(None, rule_models)], allow_cycles=True):
+        for obj in EXPORT_RULES[model._meta.label](context):
+            null_excluded_relations(obj, context)
+            yield obj
