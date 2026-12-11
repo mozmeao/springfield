@@ -58,6 +58,7 @@ from springfield.blog.models import (
     BlogTopic,
     HeroStyle,
 )
+from springfield.cms.blocks import VideoBlock, build_video_block_value
 from springfield.cms.models import SpringfieldImage
 from springfield.cms.models.images import looks_like_filename
 
@@ -960,12 +961,14 @@ class Command(BaseCommand):
                 alt = value["alt"] or title
                 poster = self.get_or_create_youtube_poster(youtube_video_id(value["url"]), alt)
                 if poster is None:
-                    # The block requires a poster, and YouTube serves no thumbnail at all for a
-                    # video that has since been deleted. Keep the reference as a link so the video
-                    # does not disappear from the post.
+                    # YouTube serves no thumbnail for a deleted video, and the import never runs the
+                    # block's clean. Keep a link rather than a video block with an empty poster.
                     blocks.append(("text", video_link(value["url"])))
                     continue
-                blocks.append(("media", [("video", {"video_url": value["url"], "alt": alt, "poster": poster})]))
+                video_value = build_video_block_value(
+                    VideoBlock(), source_type="youtube", source_fields={"video_url": value["url"], "poster": poster}, block_fields={"alt": alt}
+                )
+                blocks.append(("media", [("video", video_value)]))
             else:
                 blocks.append((block_type, value))
         return blocks

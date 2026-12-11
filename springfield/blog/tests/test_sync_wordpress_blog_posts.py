@@ -24,6 +24,7 @@ from wagtailmedia.models import Media, MediaType
 from springfield.blog.management.commands import fix_imported_blog_posts, import_wordpress_blog_posts, import_wordpress_blog_translations
 from springfield.blog.management.commands.fix_imported_blog_posts import TAGS, TOPICS
 from springfield.blog.models import BlogArticlePage, BlogAuthor, BlogIndexPage, BlogTag, BlogTopic
+from springfield.cms.blocks import get_raw_video_source_fields
 from springfield.cms.models import SpringfieldImage
 
 pytestmark = [pytest.mark.django_db]
@@ -194,6 +195,11 @@ def body_values(page, block_type):
         if block["type"] == "media":
             values += [child["value"] for child in block["value"] if child["type"] == block_type]
     return values
+
+
+def body_source_fields(page, block_type: str) -> list[dict]:
+    """The chosen source's stored fields for each body video or animation, which hold the URL and the poster."""
+    return [get_raw_video_source_fields(value) for value in body_values(page, block_type)]
 
 
 # -------------------------------------------------------------------------
@@ -540,8 +546,9 @@ def test_a_video_hero_moves_the_first_youtube_video_into_the_header_with_its_rev
 
     page = created_page()
     video = page.hero_video.raw_data[0]["value"]
-    assert (page.hero_style, video["video_url"], video["alt"]) == ("video", "https://www.youtube.com/watch?v=abc123", "The launch film")
-    assert SpringfieldImage.objects.get(pk=video["poster"]).title == "Launch film"
+    video_source = get_raw_video_source_fields(video)
+    assert (page.hero_style, video_source["video_url"], video["alt"]) == ("video", "https://www.youtube.com/watch?v=abc123", "The launch film")
+    assert SpringfieldImage.objects.get(pk=video_source["poster"]).title == "Launch film"
     assert body_values(page, "video") == []
     assert page.image.file_hash == file_hash(HERO)
 
@@ -575,8 +582,10 @@ def test_a_self_hosted_video_becomes_a_placeholder_animation_with_a_hand_step(tm
 
     run = run_sync(tmp_path, sync_data(post), export_post(content=content))
 
-    animation = body_values(created_page(), "animation")[0]
-    assert (animation["video_url"], animation["alt"]) == (PLACEHOLDER["webm_url"], "Firefox sounds playing")
+    page = created_page()
+    [animation] = body_values(page, "animation")
+    [animation_source] = body_source_fields(page, "animation")
+    assert (animation_source["video_url"], animation["alt"]) == (PLACEHOLDER["webm_url"], "Firefox sounds playing")
     assert f"## first-post\n\n- [ ] Block 2 (“Listen”): replace the placeholder animation with a webm of [sounds.mp4]({clip})" in run.text(
         "hand-steps.md"
     )
@@ -596,7 +605,8 @@ def test_a_gif_needing_a_webm_is_never_downloaded_and_shares_the_placeholder_pos
     page = created_page()
     animations = body_values(page, "animation")
     assert [animation["alt"] for animation in animations] == ["A big animation", "A clip"]
-    assert animations[0]["poster"] == animations[1]["poster"]
+    gif_source, clip_source = body_source_fields(page, "animation")
+    assert gif_source["poster"] == clip_source["poster"]
     assert not any(call.request.url == gif for call in responses.calls)
     page.full_clean()
     assert "placeholder.webm" in str(page.content)
@@ -612,7 +622,7 @@ def test_a_placeholder_poster_can_be_an_image_file_beside_the_sync_file(tmp_path
 
     run_sync(tmp_path, data, export_post(content="".join(f'<video src="{clip}"></video>' for clip in clips)))
 
-    posters = [animation["poster"] for animation in body_values(created_page(), "animation")]
+    posters = [source["poster"] for source in body_source_fields(created_page(), "animation")]
     assert len(set(posters)) == 1
     assert SpringfieldImage.objects.get(pk=posters[0]).file_hash == file_hash(POSTER)
 
@@ -651,7 +661,7 @@ def test_media_with_its_own_webm_becomes_an_animation_with_no_hand_step(tmp_path
 
     run = run_sync(tmp_path, sync_data(post), export_post(content=f'<video src="{clip}"></video>'))
 
-    assert body_values(created_page(), "animation")[0]["video_url"] == f"{ASSETS}/clip.webm"
+    assert body_source_fields(created_page(), "animation")[0]["video_url"] == f"{ASSETS}/clip.webm"
     assert "placeholder" not in run.text("hand-steps.md")
 
 
@@ -818,8 +828,8 @@ def test_a_translation_gets_its_own_youtube_video_when_the_review_gives_no_image
 
     run = run_sync(tmp_path, sync_data(post), export_post(content=f"{export_body}<p>Hello world.</p>"))
 
-    [video] = body_values(translation_of(created_page()), "video")
-    assert video["video_url"] == "https://www.youtube.com/watch?v=germanvid01"
+    [video_source] = body_source_fields(translation_of(created_page()), "video")
+    assert video_source["video_url"] == "https://www.youtube.com/watch?v=germanvid01"
     assert check_results(run)[("de", "translation youtube")]["result"] == "pass"
 
 
@@ -1199,7 +1209,8 @@ def test_an_uploaded_hero_video_fails_the_youtube_check(tmp_path, blog, language
     data = sync_data(sync_post(translations=[translated_post()]))
     run_sync(tmp_path / "run", data, export_post())
     uploaded_video = Media.objects.create(title="Demo", type=MediaType.VIDEO, file=ContentFile(content=b"WebM video", name="demo.webm"))
-    hero_video = [{"type": "video", "value": {"video_file": uploaded_video.pk, "alt": "Demo"}}]
+    hero_source = [{"type": "upload", "value": {"video_file": uploaded_video.pk}, "id": "hero-source"}]
+    hero_video = [{"type": "video", "value": {"source": hero_source, "alt": "Demo"}}]
     page = created_page() if language == "en-US" else translation_of(created_page())
     publish_change(page, lambda draft: setattr(draft, "hero_video", hero_video))
 
@@ -1252,7 +1263,7 @@ def test_a_placeholder_is_a_warning_and_a_hand_step_until_it_is_replaced(tmp_pat
     page = created_page()
 
     def replace(draft):
-        draft.content[0].value[0].value["video_url"] = f"{ASSETS}/clip.webm"
+        draft.content[0].value[0].value.chosen_source_fields["video_url"] = f"{ASSETS}/clip.webm"
 
     publish_change(page, replace)
     after = run_sync(tmp_path / "after", data, export_post(content=f'<video src="{clip}"></video>'), check_only=True)

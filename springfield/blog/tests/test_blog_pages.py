@@ -1731,9 +1731,14 @@ def test_blog_article_video_hero_renders_video_before_title(make_article, real_i
             {
                 "type": "video",
                 "value": {
-                    "video_url": "https://www.youtube.com/watch?v=firefox123",
+                    "source": [
+                        {
+                            "type": "youtube",
+                            "value": {"video_url": "https://www.youtube.com/watch?v=firefox123", "poster": poster_image.pk},
+                            "id": "hero-source",
+                        }
+                    ],
                     "alt": "A Firefox demo",
-                    "poster": poster_image.pk,
                 },
             }
         ],
@@ -1762,7 +1767,15 @@ def test_blog_article_video_hero_shows_the_image_when_its_uploaded_video_is_dele
     article = make_article(
         image=featured_image,
         hero_style=HeroStyle.VIDEO,
-        hero_video=[{"type": "video", "value": {"video_file": uploaded_video.pk, "alt": "A Firefox demo", "poster": poster_image.pk}}],
+        hero_video=[
+            {
+                "type": "video",
+                "value": {
+                    "source": [{"type": "upload", "value": {"video_file": uploaded_video.pk, "poster": poster_image.pk}, "id": "hero-source"}],
+                    "alt": "A Firefox demo",
+                },
+            }
+        ],
     )
     uploaded_video.delete()
     article.refresh_from_db()

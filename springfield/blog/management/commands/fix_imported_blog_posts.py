@@ -69,11 +69,7 @@ from wagtail.rich_text import RichText
 from wagtail.search import index as search_index
 from wagtail.utils.file import hash_filelike
 
-from springfield.blog.management.commands.import_wordpress_blog_posts import (
-    DOWNLOAD_TIMEOUT_SECONDS,
-    youtube_video_id,
-    youtube_watch_url,
-)
+from springfield.blog.management.commands.import_wordpress_blog_posts import DOWNLOAD_TIMEOUT_SECONDS, youtube_watch_url
 from springfield.blog.models import BlogArticlePage, BlogAuthor, BlogIndexPage, BlogTag, BlogTopic, BlogTopicPage, TaggedBlogArticle
 from springfield.cms.models import SpringfieldImage
 
@@ -495,9 +491,9 @@ class Command(BaseCommand):
                 if child.block_type != "video":
                     continue
                 video = child.value
-                old_poster = video.get("poster")
-                video_id = youtube_video_id(video.get("video_url") or "")
-                if video_id is None or not is_hqdefault_poster(old_poster):
+                old_poster = video.poster
+                video_id = video.get_video_id()
+                if not video_id or not is_hqdefault_poster(old_poster):
                     continue
 
                 row = {"fix": FIX_YOUTUBE_POSTERS, "old": f"image {old_poster.pk} ({Path(old_poster.file.name).name})"}
@@ -517,7 +513,7 @@ class Command(BaseCommand):
                 row["detail"] = f"{video_id}: {plan.note}"
                 rows.append({**row, "action": CHANGED})
                 if plan.image is not None:
-                    video["poster"] = plan.image
+                    video.chosen_source_fields["poster"] = plan.image
         return rows
 
     def fix_mozilla_byline(self, draft):
@@ -534,13 +530,16 @@ class Command(BaseCommand):
             if block.block_type != "media":
                 continue
             for child in block.value:
+                if child.block_type != "video":
+                    continue
                 video = child.value
-                if child.block_type != "video" or video.get("video_url") not in wanted:
+                video_url = video.source_url
+                if video_url not in wanted:
                     continue
-                alt = wanted[video["video_url"]]
-                if video.get("alt") == alt:
+                alt = wanted[video_url]
+                if video["alt"] == alt:
                     continue
-                rows.append({"fix": FIX_VIDEO_ALT, "action": CHANGED, "detail": video["video_url"], "old": video.get("alt", ""), "new": alt})
+                rows.append({"fix": FIX_VIDEO_ALT, "action": CHANGED, "detail": video_url, "old": video["alt"], "new": alt})
                 video["alt"] = alt
         return rows
 

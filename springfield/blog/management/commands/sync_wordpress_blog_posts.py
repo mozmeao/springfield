@@ -31,6 +31,7 @@ from springfield.blog.management.commands import (
 )
 from springfield.blog.models import BlogArticleAuthor, BlogArticlePage, BlogAuthor, BlogIndexPage, BlogTag, BlogTopic, HeroStyle
 from springfield.blog.wordpress_sync import SyncFileError, imported_posts, is_local_image, read_sync_file, text
+from springfield.cms.blocks import AnimationBlock, build_video_block_value
 from springfield.cms.models import SpringfieldImage
 
 PUBLIC_HOST = "https://www.firefox.com"
@@ -200,7 +201,12 @@ class SyncImporter(importer.Command):
                     poster = self.get_or_create_image(value["poster_url"], value["alt"], description=value["alt"])
                 if poster is None:
                     raise ValueError(f"could not download the animation poster {value['poster_url']}")
-                animation = {"video_url": value["video_url"], "poster": poster, "alt": value["alt"], "playback": "autoplay_loop"}
+                animation = build_video_block_value(
+                    AnimationBlock(),
+                    source_type="asset_link",
+                    source_fields={"video_url": value["video_url"], "poster": poster},
+                    block_fields={"alt": value["alt"], "playback": "autoplay_loop"},
+                )
                 blocks.append(("media", [("animation", animation)]))
             else:
                 blocks += super().materialize_content([(block_type, value)], title)
@@ -801,7 +807,7 @@ class Command(BaseCommand):
         self.fixer.fix_video_alt(page)
         if page.hero_video:
             for block in page.hero_video:
-                block.value["alt"] = self.fixer.video_decisions[post["slug"]].get(block.value["video_url"], block.value["alt"])
+                block.value["alt"] = self.fixer.video_decisions[post["slug"]].get(block.value.source_url, block.value["alt"])
         self.fixer.fix_links(page)
 
         page.article_authors = [BlogArticleAuthor(author=author, sort_order=order) for order, author in enumerate(self.byline(post))]

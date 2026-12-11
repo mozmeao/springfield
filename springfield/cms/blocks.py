@@ -628,6 +628,16 @@ class VideoSourceValue(blocks.StructValue):
         return source[0] if len(source) else None
 
     @property
+    def chosen_source_fields(self) -> blocks.StructValue | None:
+        """
+        Return the chosen source's own fields by reference, or None when no source is chosen.
+
+        Assigning to the fields returned here writes through to the block.
+        """
+        source = self.chosen_source
+        return source.value if source else None
+
+    @property
     def source_url(self) -> str:
         """The URL the video plays from, or an empty string when there is nothing to play."""
         source = self.chosen_source
@@ -651,12 +661,24 @@ class VideoSourceValue(blocks.StructValue):
         source = self.chosen_source
         return source is not None and source.block_type == "upload"
 
+    @property
+    def is_youtube(self) -> bool:
+        """Whether the video plays in YouTube's embedded player rather than the browser's."""
+        source = self.chosen_source
+        return source is not None and source.block_type == "youtube"
+
     def get_video_id(self) -> str:
         """The id YouTube's embedded player needs, or an empty string for any other source."""
         source = self.chosen_source
         if source is None or source.block_type != "youtube":
             return ""
         return get_youtube_video_id(source.value["video_url"]) or ""
+
+
+def get_raw_video_source_fields(value: dict) -> dict:
+    """The chosen source's stored fields in a raw Video or Animation block value, or an empty dict when no source is chosen."""
+    source = value.get("source") or []
+    return source[0]["value"] if source else {}
 
 
 class UploadedVideoChooserBlock(VideoChooserBlock):
@@ -776,6 +798,18 @@ class AnimationSourceBlock(blocks.StreamBlock):
         label = "Where the animation lives"
         max_num = 1
         form_classname = "video-source-selector"
+
+
+def build_video_block_value(block: blocks.StructBlock, source_type: str, source_fields: dict, block_fields: dict) -> VideoSourceValue:
+    """
+    A Video or Animation block value holding one chosen source.
+
+    This function is meant for code that builds blocks outside the admin, where
+    to_python is not helpful, because the fields are images and files, rather
+    than their ids. Children left out of block_fields take their defaults.
+    """
+    source = StreamValue(block.child_blocks["source"], [(source_type, source_fields, str(uuid4()))])
+    return block.normalize({**block.get_default(), "source": source, **block_fields})
 
 
 class IconChoiceBlock(ThumbnailChoiceBlock):

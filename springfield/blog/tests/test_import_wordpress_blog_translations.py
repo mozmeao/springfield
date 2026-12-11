@@ -21,6 +21,7 @@ from wagtail.utils.file import hash_filelike
 from springfield.blog.management.commands import import_wordpress_blog_translations
 from springfield.blog.management.commands.fix_imported_blog_posts import youtube_thumbnail_url
 from springfield.blog.models import BlogArticlePage, BlogIndexPage, BlogTopic, HeroStyle
+from springfield.cms.blocks import get_raw_video_source_fields
 from springfield.cms.fixtures.base_fixtures import get_placeholder_images
 from springfield.cms.models import PretranslatedPhrase, SpringfieldImage
 
@@ -815,9 +816,14 @@ def test_localized_youtube_video_gets_the_translated_video_and_its_thumbnail_as_
             {
                 "type": "video",
                 "value": {
-                    "video_url": "https://www.youtube.com/watch?v=AAAAAAAAAAA",
+                    "source": [
+                        {
+                            "type": "youtube",
+                            "value": {"video_url": "https://www.youtube.com/watch?v=AAAAAAAAAAA", "poster": placeholder_image.pk},
+                            "id": "00000000-0000-0000-0000-000000000006",
+                        }
+                    ],
                     "alt": "A tour of Firefox 130",
-                    "poster": placeholder_image.pk,
                     "aspect_ratio": "",
                 },
                 "id": "00000000-0000-0000-0000-000000000005",
@@ -837,10 +843,11 @@ def test_localized_youtube_video_gets_the_translated_video_and_its_thumbnail_as_
 
     _, _, rows = run(tmp_path, "firefox-130")
 
-    german_video = next(block for block in german_page(english).content.raw_data if block["type"] == "media")["value"][0]["value"]
-    assert german_video["video_url"] == "https://www.youtube.com/watch?v=BBBBBBBBBBB"
-    assert german_video["poster"] != placeholder_image.pk
-    assert SpringfieldImage.objects.get(pk=german_video["poster"]).title == "BBBBBBBBBBB-maxresdefault"
+    german_media = next(block for block in german_page(english).content.raw_data if block["type"] == "media")
+    german_source = get_raw_video_source_fields(german_media["value"][0]["value"])
+    assert german_source["video_url"] == "https://www.youtube.com/watch?v=BBBBBBBBBBB"
+    assert german_source["poster"] != placeholder_image.pk
+    assert SpringfieldImage.objects.get(pk=german_source["poster"]).title == "BBBBBBBBBBB-maxresdefault"
     assert rows[0]["videos_swapped"] == "1"
     assert rows[0]["videos_missing"] == "0"
     # The video's alt text has no WordPress counterpart and can't be removed, so it is reported.
