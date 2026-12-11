@@ -94,11 +94,19 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **Assertions are explicit.** Expected values come from the fixture data, never hardcoded content text (headings, labels, URLs); only strings the code itself generates (CSS classes, analytics-ID suffixes) are written literally. Don't rebuild expected values with the same logic as the code under test. Call `assert_*` helpers with keyword arguments.
 
+**Values being asserted are explicit.** Keep `assert` statements relatively simple. If the expected or actual value involves a long or complex calculation, then extract it into a variable above the assertion. There must be enough context to easily understand what an expected value represents. Prefer multiple assertions over a single assertion on an iterable, except for iterables with simple elements, like literals or well named variables.
+
 **Extend before adding.** Prefer adding a case to an existing fixture and updating its tests over creating new fixtures and test functions for the same component.
 
 **Tests go where the code's tests already are.** Look for test files that already exist for that code. Don't start a per-feature test file. Before adding an end-to-end test, check whether an existing unit test already covers it.
 
 **A test that something is left out first shows it exists.** Assert the precondition (the page exists and is live, or is listed before the change) before asserting it's excluded, so the test can't pass on an empty fixture.
+
+**Follow instructions on "Writing Code" for test helpers.** In particular, the rules about functions: function and method names start with a verb; functions should have simple and explicit contracts, perform specialized actions and return meaningful objects; a function should return a single value described by its name.
+
+**It must be obvious what use case a test parameter represents.** Do not fragment fixtures into small helpers if it obscures the end test entity. Fixtures and helper functions which represent objects must name that type of object, rather than just the state it is in.
+
+**Use BeautifulSoup for HTML parsing rather than regex.** When parsing HTML in tests, use the `BeautifulSoup` package rather than regex or basic string parsing (e.g. `rsplit`). Additionally, prefer `BeautifulSoup`'s `select_one` and `select` functions over `find`.
 
 **Mark query-count tests that render placeholder images.** In tests, the shared placeholder images from `get_placeholder_images()` skip the rendition pre-generation `SpringfieldImage.save()` does, so rendering one inserts its renditions during the render. A `django_assert_num_queries` or `django_assert_max_num_queries` block that renders a placeholder would count those inserts, which production never makes. Mark such tests `@pytest.mark.pregenerated_renditions` to keep pre-generation on.
 
