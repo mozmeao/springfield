@@ -15,7 +15,7 @@ import responses
 from bs4 import BeautifulSoup
 from freezegun import freeze_time
 from PIL import Image
-from wagtail.blocks import StructBlockValidationError
+from wagtail.blocks import StructBlock, StructBlockValidationError, StructValue
 from wagtail.utils.file import hash_filelike
 from wagtail_localize.segments import OverridableSegmentValue
 from wagtail_localize.segments.extract import StreamFieldSegmentExtractor
@@ -29,6 +29,7 @@ from springfield.cms.blocks import (
     AssetLinkSourceBlock,
     UploadedVideoSourceBlock,
     VideoBlock,
+    VideoSourceValue,
     YouTubeSourceBlock,
     get_or_create_youtube_thumbnail_collection,
 )
@@ -47,6 +48,8 @@ SELF_HOSTED_URL = "https://assets.mozilla.net/video/firefox-demo.webm"
 OTHER_SELF_HOSTED_URL = "https://assets.mozilla.net/video/firefox-demo-fr.webm"
 MAXRES_URL = f"https://img.youtube.com/vi/{VIDEO_ID}/maxresdefault.jpg"
 HQ_URL = f"https://img.youtube.com/vi/{VIDEO_ID}/hqdefault.jpg"
+ALT_TEXT = "Red pandas playing"
+SOURCE_BLOCK_ID = "source-0001"
 
 
 def build_jpeg_bytes():
@@ -75,16 +78,30 @@ def create_stored_thumbnail(video_id):
     return create_image(f"{video_id}-maxresdefault.jpg", collection=get_or_create_youtube_thumbnail_collection())
 
 
-def build_video_data(source_type, alt="Red pandas playing", **source_fields):
+def build_video_data(
+    source_type: str,
+    alt: str = ALT_TEXT,
+    video_url: str | None = None,
+    video_file: int | None = None,
+    poster: int | None = None,
+) -> dict:
     """The stored shape of a Video or Animation block: one source in its selector, and the fields outside it."""
-    return {"source": [{"type": source_type, "value": source_fields, "id": "source-0001"}], "alt": alt}
+    source_fields = {"video_url": video_url, "video_file": video_file, "poster": poster}
+    return {"source": [{"type": source_type, "value": source_fields, "id": SOURCE_BLOCK_ID}], "alt": alt}
 
 
-def build_block_value(block, source_type, **source_fields):
-    return block.to_python(build_video_data(source_type, **source_fields))
+def build_block_value(
+    block: StructBlock,
+    source_type: str,
+    video_url: str | None = None,
+    video_file: int | None = None,
+    poster: int | None = None,
+) -> VideoSourceValue:
+    """A Video or Animation block value holding one source of `source_type`."""
+    return block.to_python(build_video_data(source_type, video_url=video_url, video_file=video_file, poster=poster))
 
 
-def build_youtube_source(video_url=YOUTUBE_URL, poster=None):
+def build_youtube_source(video_url: str = YOUTUBE_URL, poster: SpringfieldImage | None = None) -> StructValue:
     return YouTubeSourceBlock().to_python({"video_url": video_url, "poster": poster.pk if poster else None})
 
 
@@ -185,12 +202,18 @@ def test_youtubesourceblock_keeps_the_editors_poster(editor_poster):
     assert len(responses.calls) == 0
 
 
-@pytest.mark.parametrize(("block_class", "source_field"), [(AssetLinkSourceBlock, "video_url"), (UploadedVideoSourceBlock, "video_file")])
-def test_video_blocks_that_require_a_poster_keep_the_editors_poster(block_class, source_field, editor_poster, uploaded_video):
-    block = block_class()
-    sources = {"video_url": SELF_HOSTED_URL, "video_file": uploaded_video.pk}
+def test_assetlinksourceblock_keeps_the_editors_poster(editor_poster):
+    block = AssetLinkSourceBlock()
 
-    value = block.clean(block.to_python({source_field: sources[source_field], "poster": editor_poster.pk}))
+    value = block.clean(block.to_python({"video_url": SELF_HOSTED_URL, "poster": editor_poster.pk}))
+
+    assert value["poster"] == editor_poster
+
+
+def test_uploadedvideosourceblock_keeps_the_editors_poster(uploaded_video, editor_poster):
+    block = UploadedVideoSourceBlock()
+
+    value = block.clean(block.to_python({"video_file": uploaded_video.pk, "poster": editor_poster.pk}))
 
     assert value["poster"] == editor_poster
 
@@ -261,7 +284,7 @@ def test_assetlinksourceblock_rejects_youtube_url(editor_poster):
 
 
 @pytest.mark.parametrize(("block_class", "source_field"), [(AssetLinkSourceBlock, "video_url"), (UploadedVideoSourceBlock, "video_file")])
-def test_video_blocks_that_require_a_poster(block_class, source_field):
+def test_publishing_an_empty_source_shows_error_for_poster(block_class, source_field):
     block = block_class()
 
     with pytest.raises(StructBlockValidationError) as exc_info:
@@ -271,10 +294,12 @@ def test_video_blocks_that_require_a_poster(block_class, source_field):
 
 
 @pytest.mark.parametrize("block_class", [AssetLinkSourceBlock, UploadedVideoSourceBlock])
-def test_video_blocks_that_require_a_poster_can_save_draft_without_a_poster(block_class):
+def test_a_draft_saves_an_empty_source_without_a_poster(block_class):
     block = block_class()
 
-    assert block.clean_deferred(block.to_python({}))["poster"] is None
+    draft_value = block.clean_deferred(block.to_python({}))
+
+    assert draft_value["poster"] is None
 
 
 def test_blog_hero_video_gets_the_youtube_thumbnail():
@@ -282,24 +307,33 @@ def test_blog_hero_video_gets_the_youtube_thumbnail():
     stream_block = BlogArticlePage._meta.get_field("hero_video").stream_block
 
     value = stream_block.clean(
-        stream_block.to_python([{"type": "video", "value": build_video_data("youtube", video_url=YOUTUBE_URL), "id": "hero-0001"}])
+        stream_block.to_python([{"type": "video", "value": build_video_data(source_type="youtube", video_url=YOUTUBE_URL), "id": "hero-0001"}])
     )
 
-    assert value[0].value.poster.filename.startswith(f"{VIDEO_ID}-maxresdefault")
+    hero_poster = value[0].value.poster
+
+    assert hero_poster.filename.startswith(f"{VIDEO_ID}-maxresdefault")
 
 
 # When the thumbnail can't be stored, publishing reports it on the poster and a draft saves without one
 
 
-def test_youtubesourceblock_without_a_thumbnail():
+def test_youtubesourceblock_publishing_is_rejected_when_no_thumbnail_can_be_downloaded():
     responses.add(responses.GET, MAXRES_URL, status=404)
     responses.add(responses.GET, HQ_URL, status=404)
 
     with pytest.raises(StructBlockValidationError) as exc_info:
         YouTubeSourceBlock().clean(build_youtube_source())
-    draft_value = YouTubeSourceBlock().clean_deferred(build_youtube_source())
 
     assert get_error_fields(exc_info) == {"poster"}
+
+
+def test_youtubesourceblock_a_draft_saves_when_no_thumbnail_can_be_downloaded():
+    responses.add(responses.GET, MAXRES_URL, status=404)
+    responses.add(responses.GET, HQ_URL, status=404)
+
+    draft_value = YouTubeSourceBlock().clean_deferred(build_youtube_source())
+
     assert draft_value["poster"] is None
 
 
@@ -313,7 +347,7 @@ def test_youtubesourceblock_youtube_unreachable_is_tried_once():
     assert [call.request.url for call in responses.calls] == [MAXRES_URL]
 
 
-def test_youtubesourceblock_storage_failure():
+def test_youtubesourceblock_reports_a_storage_failure_on_the_poster():
     mock_thumbnail(MAXRES_URL)
 
     with mock.patch.object(SpringfieldImage.objects, "create", side_effect=OSError("storage down")):
@@ -370,31 +404,34 @@ def test_youtubesourceblock_download_stops_when_the_body_runs_out_of_time(editor
     ],
 )
 def test_render_with_poster(source_type, video_url, editor_poster):
-    data = build_video_data(source_type, video_url=video_url, poster=editor_poster.pk)
+    data = build_video_data(source_type=source_type, video_url=video_url, poster=editor_poster.pk)
 
     soup = BeautifulSoup(VideoBlock().render(VideoBlock().to_python(data)), "html.parser")
 
-    assert_video_attributes(soup.find("div", class_="fl-video"), {"value": data}, expected_video_id=VIDEO_ID)
+    assert_video_attributes(video_element=soup.select_one("div.fl-video"), video_data={"value": data}, expected_video_id=VIDEO_ID)
 
 
 @pytest.mark.parametrize(("source_type", "video_url"), [("youtube", YOUTUBE_URL), ("asset_link", SELF_HOSTED_URL)])
 def test_render_without_poster(source_type, video_url):
-    data = build_video_data(source_type, video_url=video_url, poster=None)
+    data = build_video_data(source_type=source_type, video_url=video_url, poster=None)
 
     soup = BeautifulSoup(VideoBlock().render(VideoBlock().to_python(data)), "html.parser")
 
-    video_element = soup.find("div", class_="fl-video")
-    assert_video_attributes(video_element, {"value": data}, expected_video_id=VIDEO_ID)
-    assert not video_element.find("button", class_="fl-video-play").has_attr("data-video-poster")
-    assert video_element.find("img", class_="fl-video-poster") is None
+    video_element = soup.select_one("div.fl-video")
+    assert_video_attributes(video_element=video_element, video_data={"value": data}, expected_video_id=VIDEO_ID)
+    assert not video_element.select_one("button.fl-video-play").has_attr("data-video-poster")
+    assert video_element.select_one("img.fl-video-poster") is None
 
 
 # Choosing where the video lives
 
 
 def test_the_video_selector_offers_youtube_and_the_animation_selector_does_not():
-    assert set(VideoBlock().child_blocks["source"].child_blocks) == {"youtube", "asset_link", "upload"}
-    assert set(AnimationBlock().child_blocks["source"].child_blocks) == {"asset_link", "upload"}
+    video_source_types = set(VideoBlock().child_blocks["source"].child_blocks)
+    animation_source_types = set(AnimationBlock().child_blocks["source"].child_blocks)
+
+    assert video_source_types == {"youtube", "asset_link", "upload"}
+    assert animation_source_types == {"asset_link", "upload"}
 
 
 @pytest.mark.parametrize("build_block", [VideoBlock, AnimationBlock], ids=["video", "animation"])
@@ -402,7 +439,7 @@ def test_publishing_without_a_source_is_rejected(build_block):
     block = build_block()
 
     with pytest.raises(StructBlockValidationError) as exc_info:
-        block.clean(block.to_python({"source": [], "alt": "Red pandas playing"}))
+        block.clean(block.to_python({"source": [], "alt": ALT_TEXT}))
 
     assert get_error_fields(exc_info) == {"source"}
 
@@ -438,7 +475,7 @@ def test_video_block_reports_a_missing_poster_error_on_the_source_field():
     block = VideoBlock()
 
     with pytest.raises(StructBlockValidationError) as exc_info:
-        block.clean(build_block_value(block, "asset_link", video_url=SELF_HOSTED_URL))
+        block.clean(build_block_value(block, source_type="asset_link", video_url=SELF_HOSTED_URL))
 
     assert get_error_fields(exc_info) == {"source"}
 
@@ -460,9 +497,9 @@ def test_video_block_plays_an_uploaded_file(editor_poster):
     block = VideoBlock()
     # The file is named like a YouTube link. It plays as an uploaded file, not in the YouTube player.
     recap = create_video(file_name="recap.youtube.com.webm")
-    value = block.clean(build_block_value(block, "upload", video_file=recap.id, poster=editor_poster.pk))
+    value = block.clean(build_block_value(block, source_type="upload", video_file=recap.id, poster=editor_poster.pk))
 
-    button = BeautifulSoup(block.render(value), "html.parser").find("button", class_="js-video-play")
+    button = BeautifulSoup(block.render(value), "html.parser").select_one("button.js-video-play")
 
     assert button["data-video-type"] == "cdn"
     assert button["data-video-url"] == recap.file.url
@@ -471,21 +508,22 @@ def test_video_block_plays_an_uploaded_file(editor_poster):
 
 def test_animation_block_plays_an_uploaded_file(uploaded_video, editor_poster):
     block = AnimationBlock()
-    value = block.clean(build_block_value(block, "upload", video_file=uploaded_video.id, poster=editor_poster.pk))
+    value = block.clean(build_block_value(block, source_type="upload", video_file=uploaded_video.id, poster=editor_poster.pk))
 
-    source = BeautifulSoup(block.render(value), "html.parser").find("source")
+    source_element = BeautifulSoup(block.render(value), "html.parser").select_one("source")
 
-    assert source["src"] == uploaded_video.file.url
+    assert source_element["src"] == uploaded_video.file.url
 
 
 def test_video_block_renders_nothing_after_its_uploaded_video_is_deleted(uploaded_video, editor_poster):
     block = VideoBlock()
-    value = build_block_value(block, "upload", video_file=uploaded_video.id, poster=editor_poster.pk)
-    assert BeautifulSoup(block.render(value), "html.parser").find("button", class_="js-video-play") is not None
+    value = build_block_value(block, source_type="upload", video_file=uploaded_video.id, poster=editor_poster.pk)
+    soup = BeautifulSoup(block.render(value), "html.parser")
+    assert soup.select_one("button.js-video-play") is not None
     video_id = uploaded_video.id
     uploaded_video.delete()
 
-    rendered = block.render(build_block_value(block, "upload", video_file=video_id, poster=editor_poster.pk))
+    rendered = block.render(build_block_value(block, source_type="upload", video_file=video_id, poster=editor_poster.pk))
 
     assert rendered.strip() == ""
 
@@ -493,13 +531,14 @@ def test_video_block_renders_nothing_after_its_uploaded_video_is_deleted(uploade
 def test_animation_block_with_a_poster_and_no_video_shows_the_poster(editor_poster):
     block = AnimationBlock(required=False)
 
-    soup = BeautifulSoup(block.render(build_block_value(block, "asset_link", video_url="", poster=editor_poster.pk)), "html.parser")
+    soup = BeautifulSoup(block.render(build_block_value(block, source_type="asset_link", video_url="", poster=editor_poster.pk)), "html.parser")
 
-    assert soup.find("video") is None
-    assert soup.find("button") is None
-    poster = soup.find("img", class_="fl-video-poster")
-    assert poster["src"] == editor_poster.get_rendition("width-800").url
-    assert poster["alt"] == "Red pandas playing"
+    assert soup.select_one("video") is None
+    assert soup.select_one("button") is None
+    poster = soup.select_one("img.fl-video-poster")
+    expected_poster_url = editor_poster.get_rendition("width-800").url
+    assert poster["src"] == expected_poster_url
+    assert poster["alt"] == ALT_TEXT
 
 
 # Translation
@@ -507,21 +546,22 @@ def test_animation_block_with_a_poster_and_no_video_shows_the_poster(editor_post
 
 def test_video_block_translated_video_url_lands_on_the_source_child(editor_poster):
     block = VideoBlock()
-    value = build_block_value(block, "asset_link", video_url=SELF_HOSTED_URL, poster=editor_poster.pk)
+    value = build_block_value(block, source_type="asset_link", video_url=SELF_HOSTED_URL, poster=editor_poster.pk)
     writer = StreamFieldSegmentsWriter(field=None, src_locale=None, tgt_locale=None)
 
     # The path is the one StreamFieldSegmentExtractor emits for a field inside the chosen source.
-    translated = writer.handle_struct_block(value, [OverridableSegmentValue("source.source-0001.video_url", OTHER_SELF_HOSTED_URL)])
+    translated_url = OverridableSegmentValue(f"source.{SOURCE_BLOCK_ID}.video_url", OTHER_SELF_HOSTED_URL)
+
+    translated = writer.handle_struct_block(value, [translated_url])
 
     assert translated.chosen_source.value["video_url"] == OTHER_SELF_HOSTED_URL
 
 
 def test_video_block_translators_get_no_segment_for_the_uploaded_video(uploaded_video, editor_poster):
     block = VideoBlock()
-    value = build_block_value(block, "upload", video_file=uploaded_video.id, poster=editor_poster.pk)
+    value = build_block_value(block, source_type="upload", video_file=uploaded_video.id, poster=editor_poster.pk)
 
     segments = StreamFieldSegmentExtractor(field=None, include_overridables=True).handle_struct_block(value)
 
     segment_paths = {segment.path for segment in segments}
-    assert "alt" in segment_paths
-    assert not any(path.endswith("video_file") for path in segment_paths)
+    assert segment_paths == {"alt", f"source.{SOURCE_BLOCK_ID}.poster"}

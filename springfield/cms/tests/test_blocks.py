@@ -712,8 +712,8 @@ FIXTURE_YOUTUBE_VIDEO_IDS = {
 }
 
 
-def get_chosen_source(block_data: dict) -> dict:
-    """The stored fields of the source a Video or Animation block holds."""
+def get_chosen_source_fields(block_data: dict) -> dict:
+    """The stored fields of the single source in a Video or Animation block's selector."""
     return block_data["value"]["source"][0]["value"]
 
 
@@ -723,10 +723,10 @@ def assert_video_attributes(video_element: BeautifulSoup, video_data: dict, expe
 
     A YouTube video's ID is `expected_video_id`, or else looked up in FIXTURE_YOUTUBE_VIDEO_IDS.
     """
-    chosen_source = get_chosen_source(video_data)
-    video_url = chosen_source["video_url"]
+    chosen_source_fields = get_chosen_source_fields(video_data)
+    video_url = chosen_source_fields["video_url"]
     alt = video_data["value"]["alt"]
-    poster = chosen_source["poster"]
+    poster = chosen_source_fields["poster"]
 
     button = video_element.find("button", class_="fl-video-play")
     assert button and button["aria-label"] == alt
@@ -748,10 +748,10 @@ def assert_animation_attributes(animation_element: BeautifulSoup, animation_data
     """
     Compares the rendered animation element with the expected animation data.
     """
-    chosen_source = get_chosen_source(animation_data)
-    video_url = chosen_source["video_url"]
+    chosen_source_fields = get_chosen_source_fields(animation_data)
+    video_url = chosen_source_fields["video_url"]
     alt = animation_data["value"]["alt"]
-    poster_id = chosen_source["poster"]
+    poster_id = chosen_source_fields["poster"]
     playback = animation_data["value"].get("playback", "autoplay_loop")
 
     image_obj = SpringfieldImage.objects.get(id=poster_id)
