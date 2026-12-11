@@ -108,7 +108,7 @@ def get_mobile_browsers_cards():
                     {"type": "content", "value": content, "id": f"{card_id[:8]}-0000-0000-0000-000000000003"},
                     {
                         "type": "buttons",
-                        "value": {"orientation": "horizontal", "spacing": "", "buttons": [button], "help_text": ""},
+                        "value": {"orientation": "horizontal", "spacing": "", "buttons": [button], "supporting_text": ""},
                         "id": f"{card_id[:8]}-0000-0000-0000-000000000004",
                     },
                 ],
