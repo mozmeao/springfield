@@ -2487,7 +2487,9 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
                 TOO_MANY_REQUESTS = 429  # Rate limiting
                 if api_response.status_code not in (UNPROCESSABLE_CONTENT, TOO_MANY_REQUESTS) and 400 <= api_response.status_code < 500:
                     with new_scope() as scope:
-                        scope.set_extra("post_data", form_data)
+                        # Which form failed, not what was sent: the values are the submitter's PII.
+                        scope.set_extra("page_id", self.pk)
+                        scope.set_extra("basket_form_id", self.basket_form_id)
                         scope.set_extra("basket_path", self.basket_api_path)
                         scope.set_extra("status_code", api_response.status_code)
                         capture_message(
