@@ -3,7 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from springfield.cms.fixtures.base_fixtures import get_flare_blocks_docs_page, get_or_create_page
-from springfield.cms.fixtures.block_factories import rich_text
+from springfield.cms.fixtures.block_factories import intro, rich_text
 from springfield.cms.models import FreeFormPage2026
 
 SAMPLE_RICH_TEXT = (
@@ -35,7 +35,18 @@ def get_rich_text_test_page() -> FreeFormPage2026:
         defaults={"title": "Rich Text"},
     )
 
-    page.content = get_rich_text_variants()
+    # The sample's headings start at h2, so an intro gives the page its h1.
+    page.content = [
+        intro(
+            "2026rt01-0000-0000-0000-000000000000",
+            heading_text="Rich Text",
+            subheading_text="",
+            content_blocks=[],
+            media=[],
+            layout="vertical",
+        ),
+        *get_rich_text_variants(),
+    ]
     page.docs = (
         "<p>The Rich Text block is a plain prose block: headings, paragraphs, bold and italic, links, and bulleted "
         "or numbered lists. Use it for copy that has no media or layout of its own.</p>"

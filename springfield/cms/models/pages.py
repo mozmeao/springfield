@@ -48,7 +48,7 @@ from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.geo import get_country_from_request
 from springfield.base.i18n import normalize_language
 from springfield.base.waffle import switch
-from springfield.cms.block_helpers import synced_block_anchor_errors
+from springfield.cms.block_helpers import page_start_errors, synced_block_anchor_errors
 from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
     UI_TOUR_CLASSES,
@@ -94,7 +94,7 @@ from springfield.cms.fields import QRCodeURLField, StreamField
 from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT
 from springfield.cms.rich_text import RichTextBlock, RichTextField
 from springfield.cms.routing.arming import OrganicArmingCondition, QueryParamValueArmingCondition
-from springfield.cms.routing.mixins import RoutingMixin
+from springfield.cms.routing.mixins import RoutingMixin, RoutingPageForm
 from springfield.cms.utils import mark_locale_fallback_exempt
 from springfield.firefox.firefox_details import firefox_desktop
 from springfield.firefox.referral import crypto
@@ -1244,7 +1244,8 @@ SYNCED_BLOCK = ("synced_block", SyncedBlockChooserBlock(label="Synced Block", gr
 
 
 class FreeFormPage2026Form(WagtailAdminPageForm):
-    """Admin form for FreeFormPage2026 that checks its synced blocks on every editor or API save."""
+    """Admin form for FreeFormPage2026 that checks its synced blocks and the blocks above the page's main heading on
+    every editor or API save."""
 
     STREAM_FIELDS = ("upper_content", "content")
 
@@ -1253,6 +1254,11 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
         # A partial API update leaves out the stream area it doesn't change, so check that area as saved.
         areas = {name: cleaned_data.get(name) if name in self.fields else getattr(self.instance, name) for name in self.STREAM_FIELDS}
         errors = synced_block_anchor_errors(areas["upper_content"], areas["content"])
+        # Saving a draft defers required fields, and with them the main heading check, so an editor can save unfinished work.
+        if not self.is_deferred_validation:
+            for field_name, block_errors in page_start_errors(areas["upper_content"], areas["content"]).items():
+                for block_index, messages in block_errors.items():
+                    errors.setdefault(field_name, {}).setdefault(block_index, []).extend(messages)
         for field_name, block_errors in errors.items():
             if field_name in self.fields:
                 # One error per field, because the StreamField widget shows only the first.
@@ -1263,16 +1269,12 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
         return cleaned_data
 
 
-class BlocksToRenderMixin:
-    """Gives a page with upper_content and content the blocks its template renders, and checks how they start."""
+class WhatsNewPage2026Form(RoutingPageForm, FreeFormPage2026Form):
+    """Admin form for WhatsNewPage2026, with the routing checks and the Free Form page's checks on its stream areas."""
 
-    def clean(self):
-        super().clean()
-        field_name = "upper_content" if self.upper_content else "content"
-        stream = getattr(self, field_name)
-        if stream and not getattr(stream[0].value, "can_start_page", True):
-            message = f"A {stream[0].block.label} can't be the first block on the page. Add a block with a heading, such as an Intro, before it."
-            raise ValidationError({field_name: StreamBlockValidationError(block_errors={0: ValidationError(message)})})
+
+class BlocksToRenderMixin:
+    """Gives a page with upper_content and content the blocks its template renders."""
 
     @cached_property
     def blocks_to_render(self):
@@ -1594,6 +1596,8 @@ class WhatsNewPage2026(
         LOWER_FREEFORM_PAGE_BLOCKS,
         use_json_field=True,
     )
+
+    base_form_class = WhatsNewPage2026Form
 
     content_panels = [
         FieldPanel("title"),

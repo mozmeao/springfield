@@ -16,6 +16,7 @@ from springfield.cms.fixtures.base_fixtures import (
     get_placeholder_images,
     with_fresh_ids,
 )
+from springfield.cms.fixtures.block_factories import intro
 from springfield.cms.fixtures.navigation_fixtures import get_navigation_snippet
 from springfield.cms.fixtures.snippet_fixtures import (
     get_banner_snippet,
@@ -374,7 +375,18 @@ def get_banner_snippet_test_page() -> FreeFormPage2026:
         "value": snippet.id,
         "id": "bs000001-0000-0000-0000-000000000001",
     }
-    page.content = [banner_snippet_block]
+    # The banner's heading is an h2, so an intro gives the page its h1.
+    page.content = [
+        intro(
+            "bs000000-0000-0000-0000-000000000000",
+            heading_text="Banner Snippet",
+            subheading_text="",
+            content_blocks=[],
+            media=[],
+            layout="vertical",
+        ),
+        banner_snippet_block,
+    ]
     page.docs = (
         "<p>The Banner Snippet is a reusable banner content unit &mdash; heading, copy, and optional QR code &mdash; that can be "
         "referenced from any page&rsquo;s content stream via the &lsquo;banner_snippet&rsquo; block. Editing the snippet updates "
