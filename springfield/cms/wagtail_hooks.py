@@ -51,6 +51,7 @@ from springfield.cms.admin_views import (
     WorkspaceView,
     create_translation_sharing_link,
 )
+from springfield.cms.admin_views.translation_management import SendToSmartlingBulkAction, SpringfieldPageTranslationsManageView
 from springfield.cms.block_helpers import resolve_synced_block
 from springfield.cms.blocks import SpringfieldStructValue, regenerate_analytics_ids
 from springfield.cms.images.chooser import SpringfieldImageChooseResultsView, SpringfieldImageChooseView
@@ -132,6 +133,19 @@ def register_image_listing_urls():
         path("images/<int:image_id>/inline-edit/", inline_edit_image, name="cms_image_inline_edit"),
         path("images/chooser/create/", image_chooser_viewset.construct_view(SpringfieldImageUploadView), name="cms_image_chooser_upload"),
     ]
+
+
+@hooks.register("register_admin_urls", order=-1)
+def register_manage_translations_url():
+    """Springfield's "Manage Translations" view.
+
+    Registered ahead of wagtail-localize-dashboard's URLs, so its path resolves to the subclass
+    while the package's `manage_translations` URL name still reverses to it.
+    """
+    return [path("translations/manage/pages/<int:pk>/", SpringfieldPageTranslationsManageView.as_view(), name="cms_manage_translations")]
+
+
+hooks.register("register_bulk_action", SendToSmartlingBulkAction)
 
 
 @hooks.register("register_admin_viewset")

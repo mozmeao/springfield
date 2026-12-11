@@ -26,6 +26,6 @@ newsletter-enterprise-form-consent-v3 = By submitting this form, you consent to 
 newsletter-enterprise-form-consent-details-v3 = These emails may include information about { -brand-name-firefox-enterprise }, { -brand-name-firefox-professional-support }, webinars, events, product updates, and feature updates for IT, security, and compliance topics. I can withdraw my consent at any time with effect for the future.
 
 # Privacy notice section below the enterprise newsletter form
-newsletter-enterprise-privacy-statement = { -brand-name-mozilla } will process the information you provide in order to send you the selected email communications and to document your consent. Further information is available in { -brand-name-mozilla }'s privacy notice.
+newsletter-enterprise-privacy-statement = { -brand-name-mozilla } will process the information you provide in order to send you the selected email communications and to document your consent. Further information is available in { -brand-name-mozilla }’s privacy notice.
 newsletter-enterprise-privacy-link = Privacy Notice
 newsletter-enterprise-legal-link = Legal Notice
