@@ -48,7 +48,7 @@ from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.geo import get_country_from_request
 from springfield.base.i18n import normalize_language
 from springfield.base.waffle import switch
-from springfield.cms.block_helpers import synced_block_anchor_errors
+from springfield.cms.block_helpers import resolve_synced_block, synced_block_anchor_errors
 from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
     UI_TOUR_CLASSES,
@@ -1270,8 +1270,12 @@ class BlocksToRenderMixin:
         super().clean()
         field_name = "upper_content" if self.upper_content else "content"
         stream = getattr(self, field_name)
-        if stream and not getattr(stream[0].value, "can_start_page", True):
-            message = f"A {stream[0].block.label} can't be the first block on the page. Add a block with a heading, such as an Intro, before it."
+        first_block = resolve_synced_block(stream[0]) if stream else None
+        if first_block and not getattr(first_block.value, "can_start_page", True):
+            message = (
+                f"The page must start with a heading, and this {first_block.block.label} has none. "
+                "Add a block with a heading, such as an Intro, before it."
+            )
             raise ValidationError({field_name: StreamBlockValidationError(block_errors={0: ValidationError(message)})})
 
     @cached_property

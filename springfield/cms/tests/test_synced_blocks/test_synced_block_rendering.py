@@ -159,7 +159,7 @@ def test_unpublished_or_deleted_synced_block_renders_nothing(freeform_page_facto
 
 def test_copy_page_keeps_synced_block_and_its_analytics_ids(admin_client, freeform_page_factory, serve_page, synced_block_factory):
     snippet = synced_block_factory(cards_list_item(button_analytics_id="stored-analytics-id"))
-    page = freeform_page_factory(content=[synced_block_item(snippet)])
+    page = freeform_page_factory(content=[section_item(), synced_block_item(snippet)])
 
     response = admin_client.post(
         reverse("wagtailadmin_pages:copy", args=[page.id]),
@@ -168,14 +168,14 @@ def test_copy_page_keeps_synced_block_and_its_analytics_ids(admin_client, freefo
 
     assert response.status_code == 302
     copied_page = FreeFormPage2026.objects.get(slug="synced-copy")
-    assert copied_page.content[0].block_type == "synced_block"
-    assert copied_page.content[0].value == snippet
+    assert copied_page.content[1].block_type == "synced_block"
+    assert copied_page.content[1].value == snippet
     assert cta_attribute_values(serve_page(copied_page), "data-cta-uid") == ["stored-analytics-id"]
 
 
 def test_html_ids_are_unique_when_synced_block_placed_twice(freeform_page_factory, serve_page, synced_block_factory):
     snippet = synced_block_factory(cards_list_item(button_analytics_id="stored-analytics-id", show_default_browser_checkbox=True))
-    page = freeform_page_factory(content=[synced_block_item(snippet), synced_block_item(snippet)])
+    page = freeform_page_factory(content=[section_item(), synced_block_item(snippet), synced_block_item(snippet)])
 
     response = serve_page(page)
 

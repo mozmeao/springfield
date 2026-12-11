@@ -139,7 +139,11 @@ from springfield.cms.fixtures.cards_fixtures import (
 from springfield.cms.fixtures.carousel_fixtures import get_carousel_test_page, get_carousel_variants
 from springfield.cms.fixtures.comparison_table_fixtures import get_comparison_table_test_page, get_comparison_table_variants
 from springfield.cms.fixtures.contact_page_fixtures import get_contact_test_page
-from springfield.cms.fixtures.enterprise_download_fixtures import get_enterprise_download, get_enterprise_download_test_page
+from springfield.cms.fixtures.enterprise_download_fixtures import (
+    get_enterprise_download,
+    get_enterprise_download_intro,
+    get_enterprise_download_test_page,
+)
 from springfield.cms.fixtures.featured_image_section_fixtures import (
     get_featured_image_section_test_page,
     get_featured_image_section_variants,
@@ -1761,7 +1765,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
 
-    for region_name, region, variants in [("upper", upper, upper_variants), ("lower", lower, lower_variants)]:
+    # The upper region opens with an intro, so its topic lists start at block 2.
+    for region_name, region, variants, first_block_number in [("upper", upper, upper_variants, 2), ("lower", lower, lower_variants, 1)]:
         topic_lists = region.find_all("div", class_="fl-topic-list")
         assert len(topic_lists) == len(variants)
 
@@ -1800,7 +1805,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
                 button_elements = section.find_all("a", class_="fl-button")
                 for button_index, button in enumerate(buttons):
                     button_element = button_elements[button_index]
-                    cta_position = f"{region_name}-block-{block_index + 1}-topic_list.topic-{topic_index + 1}.button-{button_index + 1}"
+                    block_position = f"{region_name}-block-{first_block_number + block_index}-topic_list"
+                    cta_position = f"{block_position}.topic-{topic_index + 1}.button-{button_index + 1}"
                     cta_text = f"{heading_text.strip()} - {button['value']['custom_label'].strip()}"
                     assert_button_attributes(
                         button_element=button_element,
@@ -2534,7 +2540,10 @@ def test_enterprise_download_block(index_page, rf):
 
 def test_enterprise_download_block_hides_empty_resources(index_page, rf):
     page = get_enterprise_download_test_page()
-    page.upper_content = [get_enterprise_download(block_id="ed000003-0000-0000-0000-000000000003", heading="", rich_text="")]
+    page.upper_content = [
+        get_enterprise_download_intro(),
+        get_enterprise_download(block_id="ed000003-0000-0000-0000-000000000003", heading="", rich_text=""),
+    ]
     page.save_revision().publish()
 
     request = rf.get(page.get_full_url())
@@ -2552,7 +2561,7 @@ def test_enterprise_download_block_hides_empty_resources(index_page, rf):
 
 def test_enterprise_download_block_renders_heading_without_resources(index_page, rf):
     page = get_enterprise_download_test_page()
-    page.upper_content = [get_enterprise_download(block_id="ed000004-0000-0000-0000-000000000004", rich_text="")]
+    page.upper_content = [get_enterprise_download_intro(), get_enterprise_download(block_id="ed000004-0000-0000-0000-000000000004", rich_text="")]
     page.save_revision().publish()
 
     request = rf.get(page.get_full_url())
@@ -7280,7 +7289,8 @@ def test_form_content_block_hides_when_its_contact_page_is_unpublished(contact_p
         slug="form-content-block-unpublished",
         parent=index_page,
         content=[
-            form_content_block,
+            # A page can't start with a block without a heading.
+            {"type": "form_content", "value": {**form_content_block["value"], "heading": {"heading_text": "<p>Contact us</p>"}}},
             {"type": "section", "value": {"content": [form_content_block]}},
         ],
     )

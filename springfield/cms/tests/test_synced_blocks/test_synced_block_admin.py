@@ -105,8 +105,9 @@ def test_listing_usage_count_counts_pages(admin_client, expected_usage, freeform
 def test_preview_renders_block_as_on_page(freeform_page_factory, make_block, rf, serve_page, synced_block_factory):
     block = make_block()
     snippet = synced_block_factory(block)
-    page = freeform_page_factory(content=[block])
-    block_html = BeautifulSoup(serve_page(page).content, "html.parser").find("div", class_="fl-main").find(recursive=False)
+    # A page can't start with a block without a heading. A notification may, and leaves the block its heading level.
+    page = freeform_page_factory(content=[{"type": "notification", "value": {"message": "<p>Notice</p>"}}, block])
+    block_html = BeautifulSoup(serve_page(page).content, "html.parser").find("div", class_="fl-main").find_all(recursive=False)[1]
 
     with translation.override("en-US"):
         preview_response = snippet.serve_preview(rf.get("/"), snippet.default_preview_mode)
@@ -116,7 +117,8 @@ def test_preview_renders_block_as_on_page(freeform_page_factory, make_block, rf,
     # Store links carry the page's campaign, but the preview has no page to take that campaign from.
     for store_link in [*block_html.select(".fl-store-button"), *preview_html.select(".fl-store-button")]:
         store_link.decompose()
-    assert collapse_whitespace(block_html) in collapse_whitespace(preview_html)
+    # The preview shows the block on its own, so it numbers the block 1 where the page, after the notification, numbers it 2.
+    assert collapse_whitespace(block_html).replace("block-2-", "block-1-") in collapse_whitespace(preview_html)
 
 
 def english_snippet_with_french_translation(synced_block_factory, synced_block_translation_factory):

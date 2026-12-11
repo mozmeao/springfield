@@ -4,6 +4,7 @@
 
 from django.contrib import messages
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 import pytest
@@ -11,7 +12,7 @@ from wagtail.test.utils.form_data import inline_formset, nested_form_data, rich_
 
 from springfield.cms.fixtures.block_factories import show_to_value
 from springfield.cms.tests.test_pages import build_page_save_request
-from springfield.cms.tests.test_synced_blocks.conftest import get_locale, section_item, synced_block_item
+from springfield.cms.tests.test_synced_blocks.conftest import cards_list_item, get_locale, section_item, synced_block_item
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
 
 pytestmark = [pytest.mark.django_db]
@@ -177,3 +178,12 @@ def test_editor_is_not_warned_when_an_unconditional_synced_block_leads(freeform_
     warnings = leading_warnings(freeform_page_factory(), [synced_block_item(snippet), conditional_section("Inline")], rf)
 
     assert warnings == []
+
+
+def test_page_refuses_to_start_with_a_synced_cards_list(freeform_page_factory, synced_block_factory):
+    page = freeform_page_factory(content=[section_item()], publish=False)
+    page.content = [synced_block_item(synced_block_factory(cards_list_item()))]
+
+    with pytest.raises(ValidationError) as excinfo:
+        page.clean()
+    assert list(excinfo.value.error_dict) == ["content"]

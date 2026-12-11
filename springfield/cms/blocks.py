@@ -56,7 +56,7 @@ from springfield.base.i18n import normalize_language, split_path_and_normalize_l
 from springfield.cms.icon_utils import icon_css_name, icon_value_fn
 from springfield.cms.models.locale import SpringfieldLocale
 from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT, QR_CODE_URL_LABEL, normalize_qr_code_url, validate_qr_code_url
-from springfield.cms.rich_text import RichTextBlock
+from springfield.cms.rich_text import PageRichTextBlock, RichTextBlock
 from springfield.cms.utils import current_request
 from springfield.cms.views import wagtail_serve_with_locale_fallback
 
@@ -737,14 +737,31 @@ class SpringfieldStructValue(blocks.StructValue):
 
     @property
     def can_start_page(self) -> bool:
-        """True when the block may be the first on a page, which takes its h1 from its first heading block."""
-        return True
+        """True when the block may be the first on a page, which takes its h1 from its first heading block.
+
+        Without its own heading, the block would open the page on its inner headings, a level below.
+        """
+        return self.has_heading
 
 
 class NotificationValue(SpringfieldStructValue):
     @property
     def has_heading(self) -> bool:
         """A notification renders its headline as plain text, never as a heading element."""
+        return False
+
+    @property
+    def can_start_page(self) -> bool:
+        """A notification renders no heading elements, so the page's first heading block still gets the h1."""
+        return True
+
+
+class InnerHeadingsValue(SpringfieldStructValue):
+    """A block with no heading of its own and that has items with headings, a level below the block."""
+
+    @property
+    def can_start_page(self) -> bool:
+        """The page would start with the items' headings (usually h2) instead of an h1."""
         return False
 
 
@@ -3071,6 +3088,7 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
         )
 
         class Meta:
+            value_class = InnerHeadingsValue
             template = "cms/blocks/cards-list.html"
             label = "Cards List"
             label_format = "Cards List"
@@ -3098,6 +3116,7 @@ class LineCardsBlock(blocks.StructBlock):
     cards = blocks.ListBlock(CardLineItemBlock())
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/line-cards.html"
         label = "Line Cards"
         label_format = "Line Cards"
@@ -3127,6 +3146,7 @@ class ResourcesBlock(blocks.StructBlock):
     columns = blocks.ListBlock(ResourcesColumnBlock(), min_num=1)
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/resources.html"
         icon = "list-ul"
         label = "Resources"
@@ -3780,6 +3800,7 @@ def TopicListBlock(allow_uitour=False, *args, **kwargs):
         topics = blocks.ListBlock(TopicBlock(allow_uitour=allow_uitour), min=1)
 
         class Meta:
+            value_class = InnerHeadingsValue
             template = "cms/blocks/sections/topic-list.html"
             label = "Topic List"
             label_format = "{heading}"
@@ -4041,19 +4062,12 @@ class SlidingCarouselItemBlock(blocks.StructBlock):
         label_format = "{heading}"
 
 
-class SlidingCarouselValue(SpringfieldStructValue):
-    @property
-    def can_start_page(self) -> bool:
-        """The carousel has no heading of its own, so a page starting with it would miss the h1."""
-        return False
-
-
 class SlidingCarouselBlock(blocks.StructBlock):
     settings = CarouselSettings()
     slides = blocks.ListBlock(SlidingCarouselItemBlock(), min_num=2, max_num=6)
 
     class Meta:
-        value_class = SlidingCarouselValue
+        value_class = InnerHeadingsValue
         template = "cms/blocks/sliding-carousel.html"
         label = "Sliding Carousel"
         label_format = "Sliding Carousel"
@@ -5040,7 +5054,7 @@ def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
         ("image_caption", ImageCaptionBlock(group="Media")),
         (
             "rich_text",
-            RichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL, group="Main", template="cms/blocks/sections/rich-text-section.html"),
+            PageRichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL, group="Main", template="cms/blocks/sections/rich-text-section.html"),
         ),
     ]
     if allow_kit_intro:
