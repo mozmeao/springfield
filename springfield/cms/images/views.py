@@ -2,6 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from django import forms
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -15,6 +16,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
+import django_filters
 from taggit.models import Tag
 from wagtail.admin.modal_workflow import render_modal_workflow
 from wagtail.admin.ui.tables import BaseColumn
@@ -23,10 +25,21 @@ from wagtail.images import get_image_model
 from wagtail.images.views.chooser import ImageUploadView
 from wagtail.images.views.images import ImagesFilterSet, IndexView
 from wagtail.log_actions import log
+from wagtail.models import Locale, Page
 from wagtail.permissions import policy_registry
 
 from springfield.cms.images.forms import InlineImageForm
 from springfield.cms.images.usage import NO_USAGE, get_image_usages
+from springfield.cms.images.usage_filters import (
+    LANGUAGE_HELP_TEXT,
+    MODE_CHOICES,
+    MODE_HELP_TEXT,
+    USED_UNDER_HELP_TEXT,
+    filter_images_by_locale,
+    filter_images_by_mode,
+    filter_images_under_pages,
+    get_non_default_locales,
+)
 
 
 @require_POST
@@ -95,10 +108,31 @@ class UsageListColumn(BaseColumn):
 
 class SpringfieldImagesFilterSet(ImagesFilterSet):
     """Wagtail's image filters, offering every image tag alphabetically instead of only the ten
-    most used."""
+    most used, plus filters on how the image is used: dark or light mode, language and page tree."""
+
+    mode = django_filters.ChoiceFilter(
+        label=gettext_lazy("Mode"),
+        help_text=MODE_HELP_TEXT,
+        choices=MODE_CHOICES,
+        method="filter_by_mode",
+    )
+    language = django_filters.ModelChoiceFilter(
+        label=gettext_lazy("Language"),
+        help_text=LANGUAGE_HELP_TEXT,
+        queryset=Locale.objects.none(),
+        method="filter_by_language",
+    )
+    used_under = django_filters.CharFilter(
+        label=gettext_lazy("Used under page"),
+        help_text=USED_UNDER_HELP_TEXT,
+        widget=forms.TextInput(attrs={"placeholder": gettext_lazy("Page title")}),
+        method="filter_by_page_tree",
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.filters["language"].queryset = get_non_default_locales()
+        self.filters["language"].field.label_from_instance = Locale.get_display_name
         if "tag" in self.filters:
             image_content_type = ContentType.objects.get_for_model(self._meta.model)
             tag_names = (
@@ -109,6 +143,15 @@ class SpringfieldImagesFilterSet(ImagesFilterSet):
             )
             self.filters["tag"].extra["choices"] = [(tag_name, tag_name) for tag_name in tag_names]
             self.filters["tag"].extra["help_text"] = gettext_lazy("Filter by tag.")
+
+    def filter_by_mode(self, images, name, mode):
+        return filter_images_by_mode(images, mode)
+
+    def filter_by_language(self, images, name, locale):
+        return filter_images_by_locale(images, locale)
+
+    def filter_by_page_tree(self, images, name, title):
+        return filter_images_under_pages(images, Page.objects.filter(title__icontains=title))
 
 
 class SpringfieldImageIndexView(IndexView):

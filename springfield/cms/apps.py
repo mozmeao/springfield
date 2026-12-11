@@ -86,34 +86,23 @@ class CmsConfig(AppConfig):
         from django import forms
         from django.conf import settings
         from django.db.models import Case, IntegerField, Value, When
-        from django.utils.html import format_html
         from django.utils.translation import gettext as _
 
         from wagtail_localize.views.submit_translations import SubmitTranslationForm
 
+        from springfield.cms.utils import get_locale_name_with_alias_badge, is_alias_locale
+
         original_init = SubmitTranslationForm.__init__
-
-        def is_alias(locale):
-            return locale.language_code in settings.FALLBACK_LOCALES
-
-        def label_locale(locale):
-            if not is_alias(locale):
-                return locale.get_display_name()
-            return format_html(
-                '{} <span class="w-status w-status--label locale-role-badge">alias → {}</span>',
-                locale.get_display_name(),
-                settings.FALLBACK_LOCALES[locale.language_code],
-            )
 
         def __init__(self, instance, *args, **kwargs):
             original_init(self, instance, *args, **kwargs)
 
             locales = self.fields["locales"]
-            locales.label_from_instance = label_locale
+            locales.label_from_instance = get_locale_name_with_alias_badge
 
             # Offered alongside "Select all" only when there are both aliases to leave out
             # and other locales to select. The script finds aliases by the badge in their label.
-            alias_flags = [is_alias(locale) for locale in locales.queryset]
+            alias_flags = [is_alias_locale(locale) for locale in locales.queryset]
             if not isinstance(self.fields["select_all"].widget, forms.HiddenInput) and any(alias_flags) and not all(alias_flags):
                 self.fields = {
                     "select_all": self.fields.pop("select_all"),

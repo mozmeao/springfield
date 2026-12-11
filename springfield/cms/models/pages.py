@@ -1264,7 +1264,15 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
 
 
 class BlocksToRenderMixin:
-    """Gives a page with upper_content and content the blocks its template renders."""
+    """Gives a page with upper_content and content the blocks its template renders, and checks how they start."""
+
+    def clean(self):
+        super().clean()
+        field_name = "upper_content" if self.upper_content else "content"
+        stream = getattr(self, field_name)
+        if stream and not getattr(stream[0].value, "can_start_page", True):
+            message = f"A {stream[0].block.label} can't be the first block on the page. Add a block with a heading, such as an Intro, before it."
+            raise ValidationError({field_name: StreamBlockValidationError(block_errors={0: ValidationError(message)})})
 
     @cached_property
     def blocks_to_render(self):
@@ -2487,7 +2495,9 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
                 TOO_MANY_REQUESTS = 429  # Rate limiting
                 if api_response.status_code not in (UNPROCESSABLE_CONTENT, TOO_MANY_REQUESTS) and 400 <= api_response.status_code < 500:
                     with new_scope() as scope:
-                        scope.set_extra("post_data", form_data)
+                        # Which form failed, not what was sent: the values are the submitter's PII.
+                        scope.set_extra("page_id", self.pk)
+                        scope.set_extra("basket_form_id", self.basket_form_id)
                         scope.set_extra("basket_path", self.basket_api_path)
                         scope.set_extra("status_code", api_response.status_code)
                         capture_message(

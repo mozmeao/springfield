@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Subquery
 from django.http import Http404
+from django.utils.html import format_html
 
 from wagtail.models import Locale, Page, Site
 
@@ -120,6 +121,21 @@ def get_locales_with_aliases(content_locales: list[str]) -> list[str]:
     fallback locale's content, so a page can be viewed in it too."""
     alias_locales = [alias for alias, fallback in getattr(settings, "FALLBACK_LOCALES", {}).items() if fallback in content_locales]
     return list(dict.fromkeys(content_locales + alias_locales))
+
+
+def is_alias_locale(locale: Locale) -> bool:
+    return locale.language_code in settings.FALLBACK_LOCALES
+
+
+def get_locale_name_with_alias_badge(locale: Locale) -> str:
+    """The locale's display name, with an "alias → X" badge for alias locales. Scripts find aliases by the badge."""
+    if not is_alias_locale(locale):
+        return locale.get_display_name()
+    return format_html(
+        '{} <span class="w-status w-status--label locale-role-badge">alias → {}</span>',
+        locale.get_display_name(),
+        settings.FALLBACK_LOCALES[locale.language_code],
+    )
 
 
 def get_locales_for_cms_page(page):
