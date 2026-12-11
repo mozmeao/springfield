@@ -1,6 +1,7 @@
 
 ## 2026-12-11
 
+- Image uploads are limited to 20 million pixels (width × height), so a 5000 × 4000 photo is the largest accepted. For an animated GIF every frame counts, so a 1000 × 1000 GIF can have at most 20 frames. SVGs have no pixel limit. The upload help text now suggests using a WebM video in an Animation block instead of an animated GIF.
 - Free Form 2026 and What's New 2026 pages can't start with a Sliding Carousel. The carousel has no heading of its own, so the page would have no main heading. Put a block with a heading, such as an Intro, before it. On a split layout this applies to the upper content; otherwise to the main content.
 
 ## 2026-12-08
