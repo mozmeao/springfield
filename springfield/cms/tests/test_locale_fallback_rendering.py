@@ -862,7 +862,7 @@ def test_alias_locale_request_renders_fallback_locale_download_button_label(clie
                                     "settings": {
                                         "theme": "",
                                         "icon": "downloads",
-                                        "icon_position": "right",
+                                        "icon_position": "after",
                                         "analytics_id": "00000000-0000-0000-0000-000000000001",
                                         "show_default_browser_checkbox": False,
                                     },

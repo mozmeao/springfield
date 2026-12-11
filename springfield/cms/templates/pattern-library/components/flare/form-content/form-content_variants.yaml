@@ -15,7 +15,7 @@ context:
           link: testurl
           external: false
           icon_name: forward
-          icon_position: right
+          icon_position: after
       fields:
         - {type: text, name: first-name, label: First name, required: true}
         - {type: text, name: last-name, label: Last name, required: true}

@@ -122,10 +122,10 @@ def assert_link_icon(element, value):
     contents = element.contents
     icon_index = contents.index(icon_span)
     label_index = next(index for index, node in enumerate(contents) if isinstance(node, str) and value["custom_label"] in node)
-    if value.get("icon_position") == "right":
-        assert label_index < icon_index, "right-positioned icon should follow the label"
+    if value.get("icon_position") == "after":
+        assert label_index < icon_index, "an after icon should follow the label"
     else:
-        assert icon_index < label_index, "left-positioned icon should precede the label"
+        assert icon_index < label_index, "a before icon should precede the label"
 
 
 def assert_external_and_target(element, value):
@@ -279,7 +279,7 @@ def build_hardcoded_page_link_block(block_type, label, icon="", has_button_style
             "pretranslated_label": None,
             "custom_label": label,
             "icon": icon,
-            "icon_position": "left",
+            "icon_position": "before",
             "has_button_style": has_button_style,
             "analytics_id": analytics_id,
         },

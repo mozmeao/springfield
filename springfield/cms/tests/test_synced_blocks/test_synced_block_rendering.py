@@ -193,7 +193,7 @@ def section_with_qr_code_modal_button(analytics_id):
         {
             "type": "qr_code_modal_button",
             "value": {
-                "settings": {"theme": "", "icon": "device-mobile", "icon_position": "left", "analytics_id": analytics_id},
+                "settings": {"theme": "", "icon": "device-mobile", "icon_position": "before", "analytics_id": analytics_id},
                 "pretranslated_label": None,
                 "custom_label": "Get Firefox on your phone",
                 "url": "https://www.mozilla.org/firefox/mobile/",
