@@ -39,7 +39,7 @@ from pygments.util import ClassNotFound
 from wagtail import blocks
 from wagtail.admin.telepath import register
 from wagtail.blocks import StructBlockValidationError
-from wagtail.blocks.stream_block import StreamBlockAdapter
+from wagtail.blocks.stream_block import StreamBlockAdapter, StreamValue
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.models import Collection
 from wagtail.snippets.blocks import SnippetChooserBlock
@@ -47,7 +47,6 @@ from wagtail.templatetags.wagtailcore_tags import richtext
 from wagtail.utils.file import hash_filelike
 from wagtail_link_block.blocks import LinkBlock, URLValue
 from wagtail_localize.segments import StringSegmentValue
-from wagtail_localize.segments.ingest import StreamFieldSegmentsWriter
 from wagtail_thumbnail_choice_block import ThumbnailChoiceBlock
 from wagtailmedia.blocks import VideoChooserBlock
 
@@ -283,12 +282,6 @@ BUTTON_THEMES = [BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_GHOST, BUTTON_GOLD, BU
 def validate_animation_url(value):
     if value and "assets.mozilla.net" not in value:
         raise ValidationError("Please provide a valid assets.mozilla.net URL.")
-    return value
-
-
-def validate_video_url(value):
-    if value and not is_youtube_url(value) and "assets.mozilla.net" not in value:
-        raise ValidationError("Please provide a valid YouTube or assets.mozilla.net URL for the video.")
     return value
 
 
@@ -627,11 +620,43 @@ class RequireAltTextMixin(blocks.StructBlock):
 
 
 class VideoSourceValue(blocks.StructValue):
+    """A Video or Animation block's value."""
+
+    @property
+    def chosen_source(self) -> StreamValue.StreamChild | None:
+        source = self["source"]
+        return source[0] if len(source) else None
+
     @property
     def source_url(self) -> str:
-        """The URL the video plays from: the uploaded file when there is one, otherwise the linked video."""
-        video_file = self.get("video_file")
-        return video_file.url if video_file else self.get("video_url")
+        """The URL the video plays from, or an empty string when there is nothing to play."""
+        source = self.chosen_source
+        if source is None:
+            return ""
+        if source.block_type == "upload":
+            video_file = source.value["video_file"]
+            # Deleting the video from Media leaves the chooser resolving to None.
+            return video_file.url if video_file else ""
+        return source.value["video_url"]
+
+    @property
+    def poster(self) -> SpringfieldImage | None:
+        """The image shown before the video plays."""
+        source = self.chosen_source
+        return source.value["poster"] if source else None
+
+    @property
+    def is_uploaded_file(self) -> bool:
+        """Whether the video is served from Media rather than linked from elsewhere."""
+        source = self.chosen_source
+        return source is not None and source.block_type == "upload"
+
+    def get_video_id(self) -> str:
+        """The id YouTube's embedded player needs, or an empty string for any other source."""
+        source = self.chosen_source
+        if source is None or source.block_type != "youtube":
+            return ""
+        return get_youtube_video_id(source.value["video_url"]) or ""
 
 
 class UploadedVideoChooserBlock(VideoChooserBlock):
@@ -724,49 +749,33 @@ class UploadedVideoSourceBlock(blocks.StructBlock):
         form_classname = "compact-form struct-block"
 
 
-class VideoSourceMixin(blocks.StructBlock):
-    """Requires the block's video to come from exactly one of its `video_file` and `video_url` fields.
-
-    `video_file` is a video from the media library, which only takes WebM videos. A block that may
-    be saved without a video sets `video_required` to False. A draft may be saved without a video.
-    """
-
-    video_required = True
-
-    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
-        try:
-            cleaned = super().clean(value)
-            errors = {}
-        except StructBlockValidationError as exc:
-            # Keep validating, so the editor sees every error at once.
-            cleaned = value
-            errors = dict(exc.block_errors)
-
-        video_file = cleaned.get("video_file")
-        video_url = cleaned.get("video_url")
-        message = None
-        if video_file and video_url:
-            message = "Use either an uploaded video or a video URL, not both."
-        elif self.video_required and not self.is_deferred_validation and not video_file and not video_url:
-            message = "Upload a video or enter a video URL."
-
-        if message:
-            errors.setdefault("video_file", ValidationError(message))
-        if errors:
-            raise StructBlockValidationError(block_errors=errors)
-        return cleaned
-
-    def restore_translated_segments(self, value: blocks.StructValue, segments: list) -> blocks.StructValue:
-        """Apply translated segments to a block, leaving out a `video_url` override when an uploaded video is set.
-
-        An override saved this way skips `clean()`, and would leave the block with both a file and a URL.
-        """
-        if value.get("video_file"):
-            segments = [segment for segment in segments if segment.path.split(".")[0] != "video_url"]
-        return StreamFieldSegmentsWriter(field=None, src_locale=None, tgt_locale=None).handle_struct_block(value, segments)
+class VideoSourceBlock(blocks.StreamBlock):
+    youtube = YouTubeSourceBlock()
+    asset_link = AssetLinkSourceBlock()
+    upload = UploadedVideoSourceBlock()
 
     class Meta:
-        value_class = VideoSourceValue
+        label = "Where the video lives"
+        # min_num is left off on purpose, because adding a min_num makes Wagtail
+        # render a "The minimum number of items is 1" message the moment the
+        # block is added, which is annoying. Instead, `required` reports an
+        # empty selector on save.
+        max_num = 1
+        form_classname = "video-source-selector"
+
+
+class AnimationSourceBlock(blocks.StreamBlock):
+    """The video selector without YouTube, whose embedded player can't be muted or looped."""
+
+    # Note: the AnimationSourceBlock does not have a YouTubeSourceBlock as a
+    # child, because the embedded youtube player can't be muted or looped
+    asset_link = AssetLinkSourceBlock()
+    upload = UploadedVideoSourceBlock()
+
+    class Meta:
+        label = "Where the animation lives"
+        max_num = 1
+        form_classname = "video-source-selector"
 
 
 class IconChoiceBlock(ThumbnailChoiceBlock):
@@ -2073,30 +2082,9 @@ class ImageCaptionBlock(blocks.StructBlock):
         )
 
 
-class VideoValue(VideoSourceValue):
-    def get_video_id(self):
-        return get_youtube_video_id(self.get("video_url")) or ""
-
-
-class VideoBlock(VideoSourceMixin, blocks.StructBlock):
-    video_file = UploadedVideoChooserBlock(
-        required=False,
-        label="Uploaded Video",
-        help_text="Choose a WebM video from Media or upload a new one. Use this or the Video URL.",
-    )
-    video_url = blocks.URLBlock(
-        required=False,
-        label="Video URL",
-        help_text="Link to a video from YouTube or assets.mozilla.net.",
-        validators=[validate_video_url],
-    )
+class VideoBlock(blocks.StructBlock):
+    source = VideoSourceBlock()
     alt = blocks.CharBlock(label="Alt Text", default="", help_text="Text for screen readers describing the video.")
-    poster = ImageChooserBlock(
-        required=False,
-        label="Poster image",
-        help_text="Displayed before the video is played. Leave empty on a YouTube video to use its thumbnail, "
-        "which is added to the YouTube Thumbnails collection when you save. Required for uploaded videos and assets.mozilla.net videos.",
-    )
     aspect_ratio = blocks.ChoiceBlock(
         choices=VIDEO_ASPECT_RATIO_CHOICES,
         default="",
@@ -2105,94 +2093,24 @@ class VideoBlock(VideoSourceMixin, blocks.StructBlock):
         help_text="Match this to the file's real dimensions so it isn't stretched or cropped. Leave as Default if already 16:9.",
     )
 
-    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
-        """Validate the video and fill in its poster: the editor's own image, or else the YouTube thumbnail.
-
-        A draft saves without a poster; one is required when the page is published.
-        """
-        errors = {}
-        try:
-            value = super().clean(value)
-        except StructBlockValidationError as exc:
-            errors.update(exc.block_errors)
-
-        if "video_url" not in errors and "video_file" not in errors:
-            try:
-                value["poster"] = self.get_or_create_poster(value)
-            except YouTubeThumbnailUnavailable as exc:
-                value["poster"] = None
-                poster_errors = {"poster": ValidationError(str(exc))}
-            else:
-                poster_errors = self.get_missing_poster_errors(value)
-            if not self.is_deferred_validation:
-                errors.update(poster_errors)
-
-        if errors:
-            raise StructBlockValidationError(block_errors=errors)
-        return value
-
-    @staticmethod
-    def get_or_create_poster(value):
-        """Return the poster to show: the editor's own image, or else the YouTube video's thumbnail, downloading and storing it if needed.
-
-        A thumbnail of the video the block used to show is swapped for the current video's. Returns
-        None when there's neither. The thumbnail is stored during validation, so if another field on
-        the page fails, the next save reuses it instead of downloading again.
-        Raises YouTubeThumbnailUnavailable when the thumbnail can't be stored.
-        """
-        poster = value["poster"]
-        if poster and get_stored_thumbnail_video_id(poster) is None:
-            return poster
-        video_id = get_youtube_video_id(value["video_url"])
-        return get_or_create_youtube_poster(video_id, value["alt"]) if video_id else None
-
-    @staticmethod
-    def get_missing_poster_errors(value: blocks.StructValue) -> dict[str, ValidationError]:
-        """Errors for a video that has no poster image."""
-        video_url = value["video_url"]
-        if value["poster"] or not (video_url or value["video_file"]):
-            return {}
-        if video_url and is_youtube_url(video_url):
-            return {
-                "video_url": ValidationError(
-                    "Couldn't find a video in this YouTube link, so there's no thumbnail to use. "
-                    "Use a link such as https://www.youtube.com/watch?v=VIDEO_ID, or choose a poster image."
-                )
-            }
-        return {"poster": ValidationError("Choose a poster image. Uploaded videos and videos from assets.mozilla.net need one.")}
-
     class Meta:
-        label = "Video"
-        label_format = "Video - {video_file}{video_url}"
+        label = "Video (with audio)"
+        # {source} reaches through the selector to the chosen source's first field, so a collapsed
+        # block still reads "Video - https://...".
+        label_format = "Video - {source}"
         template = "cms/blocks/video.html"
-        value_class = VideoValue
+        value_class = VideoSourceValue
+        form_layout = blocks.BlockGroup(children=["source", "alt"], settings=["aspect_ratio"])
 
 
 def AnimationBlock(required=True, *args, **kwargs):
-    class _AnimationBlock(VideoSourceMixin, blocks.StructBlock):
-        video_required = required
-
-        video_file = UploadedVideoChooserBlock(
-            required=False,
-            label="Uploaded Animation",
-            help_text="Choose a WebM video from Media or upload a new one. Use this or the Animation URL. "
-            "For transparent/alpha-channel webm, name the file with -alpha.webm",
-        )
-        video_url = blocks.URLBlock(
-            required=False,
-            label="Animation URL",
-            help_text="Link to a webm video from assets.mozilla.net. For transparent/alpha-channel webm, name the file with -alpha.webm",
-            validators=[validate_animation_url],
-        )
+    class _AnimationBlock(blocks.StructBlock):
+        source = AnimationSourceBlock(required=required)
         alt = blocks.CharBlock(
             required=required,
             default="",
             label="Alt Text",
             help_text="Text for screen readers describing the video.",
-        )
-        poster = ImageChooserBlock(
-            required=required,
-            help_text="Poster image displayed before the animation is played.",
         )
         playback = blocks.ChoiceBlock(
             choices=[
@@ -2214,9 +2132,14 @@ def AnimationBlock(required=True, *args, **kwargs):
         )
 
         class Meta:
-            label = "Animation"
-            label_format = "Animation - {video_file}{video_url}"
+            label = "Animation (no audio)"
+            label_format = "Animation - {source}"
             template = "cms/blocks/animation.html"
+            value_class = VideoSourceValue
+            form_layout = blocks.BlockGroup(
+                children=["source", "alt"],
+                settings=["playback", "show_pause_button", "aspect_ratio"],
+            )
 
     return _AnimationBlock(*args, **kwargs)
 
