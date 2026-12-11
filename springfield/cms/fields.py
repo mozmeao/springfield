@@ -7,6 +7,7 @@ import os
 import re
 
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import models
 from django.template.defaultfilters import filesizeformat
 from django.utils.text import format_lazy
@@ -186,12 +187,12 @@ class SanitizingWagtailImageField(WagtailImageField):
             "This SVG file is too large after sanitization (%(file_size)s). Maximum filesize is %(max_filesize)s."
         )
 
-    def check_image_pixel_size(self, f):
+    def check_image_pixel_size(self, uploaded_file: UploadedFile) -> None:
         # The pixel cap guards rendition memory. SVG renditions stay vector, so a large
         # declared size costs nothing to render.
-        if self._is_svg_file(f):
+        if self._is_svg_file(uploaded_file):
             return
-        super().check_image_pixel_size(f)
+        super().check_image_pixel_size(uploaded_file)
 
     def _is_svg_file(self, f) -> bool:
         """

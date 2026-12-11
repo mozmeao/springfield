@@ -1,4 +1,8 @@
 
+## 2026-12-11
+
+- Image uploads are limited to 20 million pixels (width × height), so a 5000 × 4000 photo is the largest accepted. For an animated GIF every frame counts, so a 1000 × 1000 GIF can have at most 20 frames. SVGs have no pixel limit. The upload help text now suggests using a WebM video in an Animation block instead of an animated GIF.
+
 ## 2026-12-08
 
 - On Free Form 2026 pages, a newly added Comparison Table, Cards List or Section shows a banner offering to reuse a Synced Block instead. The "Use a Synced …" button opens the Synced Block chooser showing only Synced Blocks of that type, and replaces the new block with the one you pick. The banner disappears once you start editing the block.

@@ -198,7 +198,7 @@ def test_image_form_does_not_fill_the_title_from_the_file_name():
     assert not form["title"].value()
 
 
-def make_animated_gif(frame_count):
+def make_animated_gif(frame_count: int) -> SimpleUploadedFile:
     """A 10×10 GIF of `frame_count` frames: 100 pixels per frame towards Wagtail's pixel cap."""
     # Frames alternate colour so Pillow doesn't merge identical ones when saving.
     frames = [PillowImage.new("RGB", (10, 10), color="red" if index % 2 else "blue") for index in range(frame_count)]
@@ -209,7 +209,7 @@ def make_animated_gif(frame_count):
 
 # A small cap keeps the GIFs tiny: one at the real 20 MP cap costs ~360 MB to validate.
 @override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
-def test_image_upload_refuses_a_gif_whose_frames_exceed_the_pixel_cap():
+def test_image_upload_refuses_a_gif_whose_frames_exceed_the_pixel_cap() -> None:
     form = get_image_form(SpringfieldImage)(data={}, files={"file": make_animated_gif(frame_count=11)})
 
     assert not form.is_valid()
@@ -217,14 +217,14 @@ def test_image_upload_refuses_a_gif_whose_frames_exceed_the_pixel_cap():
 
 
 @override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
-def test_image_upload_accepts_a_gif_under_the_pixel_cap():
+def test_image_upload_accepts_a_gif_under_the_pixel_cap() -> None:
     form = get_image_form(SpringfieldImage)(data={}, files={"file": make_animated_gif(frame_count=9)})
 
     form.is_valid()
     assert "file" not in form.errors
 
 
-def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap():
+def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap() -> None:
     # SVG renditions stay vector, so a large viewBox costs no raster memory.
     svg_file = SimpleUploadedFile(
         "illustration.svg",
@@ -237,7 +237,7 @@ def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap()
     assert "file" not in form.errors
 
 
-def test_image_upload_help_text_adds_gif_advice_to_wagtails():
+def test_image_upload_help_text_adds_gif_advice_to_wagtails() -> None:
     wagtail_help_text = WagtailImageField().help_text
     help_text = get_image_form(SpringfieldImage)().fields["file"].help_text
 
