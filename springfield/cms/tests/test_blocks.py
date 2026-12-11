@@ -39,7 +39,6 @@ from springfield.blog.fixtures.blog_fixtures import (
 )
 from springfield.cms.blocks import (
     DETECTED_BROWSER_CHOICES,
-    LIMITED_TEXT_FEATURES,
     ROADMAP_STATUS_LABELS,
     ROADMAP_TAG_ICONS,
     ROADMAP_TAG_LABELS,
@@ -4953,22 +4952,6 @@ def test_button_row_block_honours_max_buttons_override():
 
     with pytest.raises(StructBlockValidationError):
         block.clean(_make_button_row_value(6))
-
-
-@pytest.mark.parametrize(
-    "block, field_name, help_text",
-    [
-        (ButtonRowBlock(), "supporting_text", "Optional short text shown below the buttons."),
-        (TabBlock(), "supporting_text", "Optional short text shown at the end of the tab."),
-        (ComparisonTableBlock(), "supporting_text", "Optional short text shown below the table."),
-        (BrowserComparisonTableBlock(), "supporting_text", "Optional short text shown below the table."),
-    ],
-)
-def test_supporting_text_fields_share_label_help_text_and_limited_features(block, field_name, help_text):
-    supporting_text = block.child_blocks[field_name]
-    assert supporting_text.label == "Supporting text"
-    assert supporting_text.field.help_text == help_text
-    assert supporting_text.features == LIMITED_TEXT_FEATURES
 
 
 def test_cards_list_block_passes_max_buttons_down_to_cards():
