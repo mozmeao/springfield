@@ -289,7 +289,7 @@ def get_theme_page_illustration_cards_section():
                     "id": "b702075e-de54-4ec9-a397-3e8b993cc2e1",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "2281b654-40f3-419a-8578-b6d7720f5528",
     }
@@ -424,7 +424,7 @@ def get_theme_page_icon_cards_section():
                     "id": "20d28bc9-513a-4b66-b46b-c777ddb4637b",
                 }
             ],
-            "cta": [buttons["secondary"]],
+            "buttons": [buttons["secondary"]],
         },
         "id": "30d1681d-a653-44f5-bd28-697317ce2df5",
     }
@@ -533,7 +533,7 @@ def get_theme_page_pictogram_row_section():
                     "id": "641b7adb-7193-4087-a3d3-49742ea362ec",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "71f8168c-0ee7-4bf4-b12c-755b2670093f",
     }
@@ -655,7 +655,7 @@ def get_theme_hub_illustration_cards_section():
                     "id": "d3fba51d-1585-4b03-b107-be0fe5e4e61d",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "df30f806-68a2-4da2-9b84-0fc868f56940",
     }
@@ -763,7 +763,7 @@ def get_theme_hub_page_pictogram_row_section():
                     "id": "641b7adb-7193-4087-a3d3-49742ea362ec",
                 }
             ],
-            "cta": [buttons["secondary"]],
+            "buttons": [buttons["secondary"]],
         },
         "id": "23a1a6b7-2f1a-47cf-8e2c-b2977fc2d8e7",
     }

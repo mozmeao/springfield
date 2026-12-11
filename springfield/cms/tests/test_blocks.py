@@ -55,6 +55,7 @@ from springfield.cms.blocks import (
     ButtonBlock,
     ButtonRowBlock,
     CardBlock,
+    CardGalleryBlock,
     CardsListBlock,
     CarouselBlock,
     CarouselSettings,
@@ -73,6 +74,7 @@ from springfield.cms.blocks import (
     ImpactDashBlock,
     IntroBlock,
     KitIntroBlock,
+    MixedButtonsBlock,
     MobileStoreQRCodeBlock,
     NotificationBlock,
     OverridableQRCodeURLBlock,
@@ -87,6 +89,7 @@ from springfield.cms.blocks import (
     SlidingCarouselBlock,
     SpringfieldLinkBlock,
     StepCardBlock,
+    StepCardListBlock,
     TabBlock,
     TabsBlock,
     TextFieldBlock,
@@ -97,6 +100,7 @@ from springfield.cms.blocks import (
     UntranslatableCharBlock,
     UUIDBlock,
     VideoModalButtonBlock,
+    get_button_types,
     get_youtube_video_id,
     icon_display_label,
     validate_youtube_url,
@@ -3298,11 +3302,11 @@ def test_showcase_block(index_page, placeholder_images, rf):
                 caption_description_text = BeautifulSoup(variant["value"]["caption_description"], "html.parser").get_text()
                 assert caption_description_text in caption.get_text()
 
-            cta = showcase_el.find("div", class_="fl-showcase-cta")
-            if variant["value"].get("cta"):
-                assert cta, "Expected .fl-showcase-cta to be present when CTA buttons are set"
+            cta = showcase_el.find("div", class_="fl-showcase-buttons")
+            if variant["value"].get("buttons"):
+                assert cta, "Expected .fl-showcase-buttons to be present when CTA buttons are set"
             else:
-                assert not cta, "Expected .fl-showcase-cta to be absent when no CTA buttons are set"
+                assert not cta, "Expected .fl-showcase-buttons to be absent when no CTA buttons are set"
 
 
 def _render_showcase(media, allow_tabs=False):
@@ -3470,12 +3474,12 @@ def test_card_gallery_block(index_page, placeholder_images, rf):
                 assert callout_superheading_text in callout_card.get_text()
 
             # CTA button (optional)
-            if variant["value"].get("cta"):
-                cta_wrap = gallery.find("div", class_="fl-section-cta-wrap")
+            if variant["value"].get("buttons"):
+                cta_wrap = gallery.find("div", class_="fl-section-buttons-wrap")
                 assert cta_wrap
                 gallery_heading_text = BeautifulSoup(variant["value"]["heading"]["heading_text"], "html.parser").get_text()
                 cta_elements = cta_wrap.find_all("a", class_="fl-button")
-                for cta_index, button_data in enumerate(variant["value"]["cta"]):
+                for cta_index, button_data in enumerate(variant["value"]["buttons"]):
                     if button_data["type"] == "button":
                         button_el = cta_elements[cta_index]
                         cta_text = f"{gallery_heading_text.strip()} - {button_data['value']['custom_label'].strip()}"
@@ -5001,7 +5005,7 @@ def test_section_block_renders_decorative_svg_pictogram(index_page, rf):
                 "pictogram": pictogram.pk,
                 "heading": {"superheading_text": "", "heading_text": '<p data-block-key="pic1">Sovereignty</p>', "subheading_text": ""},
                 "content": [],
-                "cta": [],
+                "buttons": [],
             },
             "id": "pic00001-0000-0000-0000-000000000001",
         }
@@ -5030,7 +5034,7 @@ def test_section_block_without_pictogram_renders_no_wrapper(index_page, rf):
                 "settings": {"show_to": SHOW_TO_ALL, "anchor_id": ""},
                 "heading": {"superheading_text": "", "heading_text": '<p data-block-key="pic2">No pictogram</p>', "subheading_text": ""},
                 "content": [],
-                "cta": [],
+                "buttons": [],
             },
             "id": "pic00002-0000-0000-0000-000000000002",
         }
@@ -7680,3 +7684,30 @@ def test_button_renders_its_icon_before_or_after_the_label(rf, icon_position):
     assert f"fl-icon-{icon_position}" in icon["class"]
     html = soup.a.decode_contents()
     assert (html.index("fl-icon-forward") < html.index("Download")) == (icon_position == "before")
+
+
+@pytest.mark.parametrize(
+    "max_num, label, expected",
+    [(1, None, "Button"), (2, None, "Buttons"), (5, None, "Buttons"), (2, "Buttons below", "Buttons below")],
+)
+def test_mixed_buttons_label_follows_the_number_allowed(max_num, label, expected):
+    block = MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=max_num, label=label)
+    assert block.label == expected
+
+
+@pytest.mark.parametrize(
+    "block, label",
+    [
+        (SectionBlock(), "Button"),
+        (ShowcaseBlock(), "Buttons"),
+        (CardGalleryBlock(), "Button"),
+        (CardGalleryBlock().child_blocks["main_card"], "Button"),
+        (StepCardListBlock().child_blocks["cards"].child_block, "Button"),
+    ],
+)
+def test_buttons_fields_are_labelled_by_the_number_allowed(block, label):
+    assert block.child_blocks["buttons"].label == label
+
+
+def test_button_row_is_shown_as_buttons_with_layout():
+    assert ButtonRowBlock().meta.label == "Buttons with Layout"

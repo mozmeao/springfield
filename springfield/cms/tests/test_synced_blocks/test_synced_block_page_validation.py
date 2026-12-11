@@ -25,7 +25,7 @@ def section_form_data(heading_text, anchor_id=""):
             "settings": {"anchor_id": anchor_id},
             "heading": {"heading_text": rich_text(f"<p>{heading_text}</p>")},
             "content": streamfield([]),
-            "cta": streamfield([]),
+            "buttons": streamfield([]),
         },
     )
 

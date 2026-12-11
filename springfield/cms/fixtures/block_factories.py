@@ -178,7 +178,7 @@ def section(section_id, heading_text, content_blocks=None, subheading_text=""):
             "settings": {"show_to": SHOW_TO_ALL, "anchor_id": ""},
             "heading": heading_value(section_id, heading_text, subheading_text=subheading_text),
             "content": content_blocks or [],
-            "cta": [],
+            "buttons": [],
         },
         "id": section_id,
     }
