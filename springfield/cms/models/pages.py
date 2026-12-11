@@ -34,7 +34,8 @@ from django_htmx.http import HttpResponseClientRedirect
 from modelcluster.fields import ParentalKey
 from sentry_sdk import capture_message, new_scope
 from wagtail.admin.forms import WagtailAdminPageForm
-from wagtail.admin.panels import FieldPanel, FieldRowPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
+from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
+from wagtail.api import APIField
 from wagtail.blocks.stream_block import StreamBlockValidationError
 from wagtail.models import Orderable, Page as WagtailBasePage
 from wagtail.rich_text import RichText
@@ -47,7 +48,7 @@ from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.geo import get_country_from_request
 from springfield.base.i18n import normalize_language
 from springfield.base.waffle import switch
-from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, synced_block_anchor_errors
+from springfield.cms.block_helpers import synced_block_anchor_errors
 from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
     UI_TOUR_CLASSES,
@@ -81,6 +82,7 @@ from springfield.cms.blocks import (
     SectionBlock,
     SelectFieldBlock,
     ShowcaseBlock,
+    SyncableStreamBlock,
     SyncedBlockChooserBlock,
     TextAreaFieldBlock,
     TextFieldBlock,
@@ -99,7 +101,7 @@ from springfield.firefox.referral import crypto
 from springfield.firefox.referral.models import FirefoxReferralData
 from springfield.firefox.referral.utils import REFERRAL_ID_LENGTH, validate_referral_id
 
-from .base import AbstractSpringfieldCMSPage, ImageAltTextMixin, PromotedPageMixin, QROpenBehavior
+from .base import AbstractSpringfieldCMSPage, ImageAltTextMixin, PromotedPageMixin, QROpenBehavior, TypeScale
 
 if TYPE_CHECKING:
     from springfield.cms.models import Tag
@@ -278,6 +280,11 @@ class PageThemeMixin(models.Model):
 
     class Meta:
         abstract = True
+
+    def get_type_scale(self):
+        if self.theme == ENTERPRISE_THEME:
+            return TypeScale.COMPACT
+        return super().get_type_scale()
 
 
 PRE_FOOTER_IMAGE_KIT = "kit"
@@ -748,6 +755,8 @@ class ThanksPage(UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfield
 
 
 class ArticleIndexPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
+    default_type_scale = TypeScale.COMPACT
+
     subpage_types = ["cms.ArticleDetailPage", "cms.ArticleThemePage"]
 
     sub_title = models.CharField(
@@ -856,6 +865,8 @@ ARTICLE_LANDING_BLOCKS = [
 
 
 class ArticleDetailPage(ImageAltTextMixin, PreFooterImageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
+    default_type_scale = TypeScale.COMPACT
+
     parent_page_types = ["cms.ArticleThemePage", "cms.ArticleIndexPage"]
     image_alt_fields = ("featured_image", "image")
     base_form_class = ArticleDetailPageForm
@@ -1233,17 +1244,22 @@ SYNCED_BLOCK = ("synced_block", SyncedBlockChooserBlock(label="Synced Block", gr
 
 
 class FreeFormPage2026Form(WagtailAdminPageForm):
-    """Admin form for FreeFormPage2026 that checks its synced blocks on every editor save."""
+    """Admin form for FreeFormPage2026 that checks its synced blocks on every editor or API save."""
+
+    STREAM_FIELDS = ("upper_content", "content")
 
     def clean(self):
         cleaned_data = super().clean()
-        errors = synced_block_anchor_errors(cleaned_data.get("upper_content"), cleaned_data.get("content"))
+        # A partial API update leaves out the stream area it doesn't change, so check that area as saved.
+        areas = {name: cleaned_data.get(name) if name in self.fields else getattr(self.instance, name) for name in self.STREAM_FIELDS}
+        errors = synced_block_anchor_errors(areas["upper_content"], areas["content"])
         for field_name, block_errors in errors.items():
-            # One error per field, because the StreamField widget shows only the first.
-            self.add_error(
-                field_name,
-                StreamBlockValidationError(block_errors={block_index: ValidationError(messages) for block_index, messages in block_errors.items()}),
-            )
+            if field_name in self.fields:
+                # One error per field, because the StreamField widget shows only the first.
+                block_errors = {block_index: ValidationError(messages) for block_index, messages in block_errors.items()}
+                self.add_error(field_name, StreamBlockValidationError(block_errors=block_errors))
+            else:
+                self.add_error(None, [message for messages in block_errors.values() for message in messages])
         return cleaned_data
 
 
@@ -1283,8 +1299,8 @@ class BlocksToRenderMixin:
 
                 # Blocks without a heading keep the layout's default level.
                 block_level = 1 if split else None
-                if block_renders_a_heading(block):
-                    conditional = block_has_display_conditions(block)
+                if getattr(block.value, "has_heading", False):
+                    conditional = block.value.has_display_conditions
                     block_level = 1 if headings == 0 or (leading_conditional_run and conditional) else 2
                     headings += 1
                     leading_conditional_run = leading_conditional_run and conditional
@@ -1304,6 +1320,10 @@ class PencilBannerPlacement(Orderable):
 
     panels = [
         FieldPanel("snippet"),
+    ]
+
+    api_fields = [
+        APIField("snippet", writable=True),
     ]
 
     def __str__(self):
@@ -1372,14 +1392,14 @@ class FreeFormPage2026(
     base_form_class = FreeFormPage2026Form
 
     upper_content = StreamField(
-        [*UPPER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK],
+        SyncableStreamBlock([*UPPER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK]),
         use_json_field=True,
         blank=True,
         null=True,
         help_text="Optional upper content. If present, the page will use a split layout.",
     )
     content = StreamField(
-        [*LOWER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK],
+        SyncableStreamBlock([*LOWER_FREEFORM_PAGE_BLOCKS, SYNCED_BLOCK]),
         use_json_field=True,
         blank=True,
         null=True,
@@ -1401,6 +1421,16 @@ class FreeFormPage2026(
         verbose_name="Show Navigation",
         help_text="If true, the navigation menu will be displayed on this page's header bar.",
     )
+    type_scale = models.CharField(
+        max_length=20,
+        choices=TypeScale.choices,
+        default=TypeScale.REGULAR,
+        verbose_name="Type scale",
+        help_text=(
+            "Compact uses smaller page headings, for pages that are mostly text sections (privacy, policy, explainers) "
+            "or any page that should feel compact. Regular is for landing pages. Enterprise-themed pages always use Compact."
+        ),
+    )
     docs = RichTextField(
         blank=True,
         features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL,
@@ -1415,6 +1445,13 @@ class FreeFormPage2026(
         FieldPanel("content"),
     ]
 
+    api_fields = [
+        APIField("upper_content", writable=True),
+        APIField("content", writable=True),
+        APIField("show_pre_footer", writable=True),
+        APIField("pencil_banner_placements", writable=True),
+    ]
+
     promote_panels = UTMParamsMixin.promote_panels + [
         *PromotedPageMixin.promoted_panels,
     ]
@@ -1423,6 +1460,7 @@ class FreeFormPage2026(
         MultiFieldPanel(
             [
                 *PageThemeMixin.theme_panels,
+                FieldPanel("type_scale"),
             ],
             heading="Appearance",
         ),
@@ -1467,6 +1505,11 @@ class FreeFormPage2026(
         snippets = [placement.snippet.get_localized() for placement in placements]
         # get_localized() can return None if the snippet isn't translated and published
         return [snippet for snippet in snippets if snippet]
+
+    def get_type_scale(self):
+        if self.type_scale == TypeScale.COMPACT:
+            return TypeScale.COMPACT
+        return super().get_type_scale()
 
     def clean(self):
         super().clean()
@@ -1517,6 +1560,8 @@ class WhatsNewPage2026(
     BlocksToRenderMixin, RoutingMixin, PageThemeMixin, PreFooterImageMixin, UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage
 ):
     """A 2026 version of the What's New page with optional upper/lower split layout."""
+
+    default_type_scale = TypeScale.COMPACT
 
     # Routing target variants are nested child WhatsNewPage2026 pages, so the type can
     # host itself. The index's "latest version" query reads only its *direct* children,
@@ -1620,9 +1665,9 @@ class WhatsNewPage2026(
 class SmartWindowPage(ImageAltTextMixin, PromotedPageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page to promote Smart Window"""
 
-    ALLOWED_TERRITORIES = {"US", "CA", "FR"}
+    ALLOWED_TERRITORIES = {"US", "CA", "FR", "GB"}
     ALLOWED_TERRITORIES_OPTION = "allowed_territories"
-    ALLOWED_TERRITORIES_LABEL = "US, Canada, and France only"
+    ALLOWED_TERRITORIES_LABEL = "US, Canada, France, and UK only"
     image_alt_fields = ("image",)
 
     analytics_id_fields = (
@@ -1876,6 +1921,8 @@ class SmartWindowPage(ImageAltTextMixin, PromotedPageMixin, UTMParamsMixin, Abst
 class SmartWindowExplainerPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A Smart Window themed page"""
 
+    default_type_scale = TypeScale.COMPACT
+
     upper_content = StreamField(
         LOWER_FREEFORM_PAGE_BLOCKS,
         use_json_field=True,
@@ -1905,6 +1952,8 @@ class SmartWindowExplainerPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
 
 class RoadmapPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page that displays the Firefox roadmap."""
+
+    default_type_scale = TypeScale.COMPACT
 
     ftl_files = ["cms/roadmap"]
 
@@ -2000,6 +2049,14 @@ BASKET_ENDPOINT_FIELDS = {
 BASKET_API_PATH_CHOICES = [(path, path) for path in [*BASKET_ENDPOINT_FIELDS, BASKET_INTAKE_PATH]]
 
 
+class BasketSetupPanel(HelpPanel):
+    """Basket setup button and instructions, shown only once the page has a basket form id."""
+
+    class BoundPanel(HelpPanel.BoundPanel):
+        def is_shown(self):
+            return bool(self.instance.basket_form_id) and super().is_shown()
+
+
 class ContactPageForm(WagtailAdminPageForm):
     """Admin form for ContactPage that validates the allowed slug only when publishing.
 
@@ -2027,6 +2084,8 @@ class ContactPageForm(WagtailAdminPageForm):
 
 class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
     """A CMS-editable contact form page with a configurable StreamField form builder."""
+
+    default_type_scale = TypeScale.COMPACT
 
     base_form_class = ContactPageForm
 
@@ -2124,7 +2183,9 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
             [
                 FieldPanel("to_email_address"),
                 FieldPanel("basket_api_path"),
-                FieldPanel("basket_form_id"),
+                FieldRowPanel(
+                    [FieldPanel("basket_form_id"), BasketSetupPanel(template="wagtailadmin/panels/basket_setup.html", classname="basket-setup-panel")]
+                ),
                 FieldPanel("redirect_to"),
                 FieldPanel("document_download"),
                 FieldPanel("document_download_label"),
@@ -2216,6 +2277,26 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
     def form_field_blocks(self):
         """Returns form_fields items that become form fields. FieldsetAndLegendBlock is excluded."""
         return [child for child in self.form_fields if isinstance(child.block, BaseField)]
+
+    @staticmethod
+    def get_field_label_text(field) -> str:
+        """Return a form field's label as plain text; checkbox labels are rich text."""
+
+        from springfield.cms.templatetags.cms_tags import remove_tags  # Circular import
+
+        label = field.value["label"]
+        if isinstance(label, RichText):
+            return remove_tags(richtext(label))
+        return label
+
+    def get_basket_field_map_json(self) -> str:
+        """Return the field map editors paste into the basket form route's destination.
+
+        Keys are the submitted field identifiers; each value is the field's label, as a
+        suggested destination column name.
+        """
+        field_map = {field.value["internal_identifier"]: self.get_field_label_text(field) for field in self.form_field_blocks}
+        return json.dumps(field_map, indent=2, ensure_ascii=False)
 
     @property
     def form_field_groups(self):
@@ -2353,17 +2434,13 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
     def send_form_email(self, request) -> bool:
         """Collect form data and send it as an email."""
 
-        from springfield.cms.templatetags.cms_tags import remove_tags  # Circular import
-
         success = None
         try:
             values = self._collect_field_values(request.form)
-            field_data = []
-            for field in self.form_field_blocks:
-                label = field.value["label"]
-                if isinstance(label, RichText):
-                    label = remove_tags(richtext(label))
-                field_data.append({"label": label, "value": values.get(field.value["internal_identifier"], "")})
+            field_data = [
+                {"label": self.get_field_label_text(field), "value": values.get(field.value["internal_identifier"], "")}
+                for field in self.form_field_blocks
+            ]
 
             msg = render_to_string("cms/emails/contact-form.txt", {"fields": field_data})
             subject = f"Contact form submission: {self.title}"
@@ -2438,6 +2515,8 @@ class FlareDocsIndexPage(AbstractSpringfieldCMSPage):
     A page containing an index of all docs pages for Flare26.
     It shows links to other docs pages.
     """
+
+    default_type_scale = TypeScale.COMPACT
 
     # Only created programmatically
     parent_page_types = []

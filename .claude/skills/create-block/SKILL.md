@@ -43,6 +43,7 @@ Tests should cover light and dark modes.
 
 Blocks that include headings or buttons should consider the `block_level`, `block_position` and `block_text` template variables.
 Those variables are set at the page template level (`springfield/cms/templates/cms/free_form_page2026.html` for example) and get modified by the blocks down the rendering cascade.
+A top-level block with a `heading` (a `HeadingBlock`) or `headline` child must subclass `SpringfieldStructBlock` (or set a `value_class` that subclasses `SpringfieldStructValue`).
 Every block that includes a heading and has child blocks that can also contain headings should increment the `block_level` variable so that the child blocks render the correct heading hierarchy. Tests should verify that the correct heading tags are used.
 The `block_position` and `block_text` variables are used to build button and link analytics attributes.
 All blocks that include headings should set the `block_text` attribute so that buttons' and links' `data-cta-text` include a reference to the nearest heading.

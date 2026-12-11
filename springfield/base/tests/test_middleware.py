@@ -238,6 +238,7 @@ class TestMetricsViewTimingMiddleware(DjangoTestCase):
         ("/de/path/to/thing/?lang=vv", 302, "/en-US/path/to/thing/", None),
         ("/de/path/to/thing/?lang", 302, "/en-US/path/to/thing/", None),
         ("/de/path/to/thing/?lang=fr&test=true&foo=bar", 302, "/fr/path/to/thing/?test=true&foo=bar", None),
+        ("/healthz/?lang=fr", 200, None, ""),
     ),
     ids=[
         "Bare root path",
@@ -256,6 +257,7 @@ class TestMetricsViewTimingMiddleware(DjangoTestCase):
         "?lang querystring for invalid locale",
         "?lang querystring with no value",
         "?lang querystring for valid locale and further querystrings",
+        "?lang querystring ignored outside the localised site",
     ],
 )
 def test_SpringfieldLangCodeFixupMiddleware(
@@ -950,3 +952,16 @@ def test_lang_code_fixup_would_redirect_root_without_our_middleware(rf):
     assert response is not None
     assert response.status_code == 302
     assert response["Location"].startswith("/en-GB")
+
+
+@pytest.mark.django_db
+def test_SpringfieldLocaleMiddleware_leaves_non_localised_404s_alone(client):
+    assert client.get("/healthz/missing/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_SpringfieldLocaleMiddleware_still_redirects_localised_404s(client):
+    response = client.get("/missing-page/")
+
+    assert response.status_code == 302
+    assert response["Location"] == "/en-US/missing-page/"

@@ -22,8 +22,10 @@ from django.db import transaction
 from django.forms.utils import ErrorList
 from django.forms.widgets import CheckboxSelectMultiple, TelInput
 from django.http import QueryDict
+from django.templatetags.static import static
 from django.urls import Resolver404, resolve
 from django.utils import translation
+from django.utils.functional import cached_property
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
@@ -35,7 +37,9 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 from wagtail import blocks
+from wagtail.admin.telepath import register
 from wagtail.blocks import StructBlockValidationError
+from wagtail.blocks.stream_block import StreamBlockAdapter
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.models import Collection
 from wagtail.snippets.blocks import SnippetChooserBlock
@@ -43,7 +47,9 @@ from wagtail.templatetags.wagtailcore_tags import richtext
 from wagtail.utils.file import hash_filelike
 from wagtail_link_block.blocks import LinkBlock, URLValue
 from wagtail_localize.segments import StringSegmentValue
+from wagtail_localize.segments.ingest import StreamFieldSegmentsWriter
 from wagtail_thumbnail_choice_block import ThumbnailChoiceBlock
+from wagtailmedia.blocks import VideoChooserBlock
 
 from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.i18n import normalize_language, split_path_and_normalize_language
@@ -55,6 +61,8 @@ from springfield.cms.utils import current_request
 from springfield.cms.views import wagtail_serve_with_locale_fallback
 
 if TYPE_CHECKING:
+    from wagtailmedia.models import Media
+
     from springfield.cms.models import (
         ArticleDetailPage,
         ArticleThemePage,
@@ -618,6 +626,69 @@ class RequireAltTextMixin(blocks.StructBlock):
         return cleaned
 
 
+class VideoSourceValue(blocks.StructValue):
+    @property
+    def source_url(self) -> str:
+        """The URL the video plays from: the uploaded file when there is one, otherwise the linked video."""
+        video_file = self.get("video_file")
+        return video_file.url if video_file else self.get("video_url")
+
+
+class UploadedVideoChooserBlock(VideoChooserBlock):
+    """A chooser for a video from the media library that translators cannot change.
+
+    wagtail-localize has no widget for this chooser, so a translation keeps the video of its source page.
+    """
+
+    def get_translatable_segments(self, value: Media | None) -> list:
+        return []
+
+
+class VideoSourceMixin(blocks.StructBlock):
+    """Requires the block's video to come from exactly one of its `video_file` and `video_url` fields.
+
+    `video_file` is a video from the media library, which only takes WebM videos. A block that may
+    be saved without a video sets `video_required` to False. A draft may be saved without a video.
+    """
+
+    video_required = True
+
+    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
+        try:
+            cleaned = super().clean(value)
+            errors = {}
+        except StructBlockValidationError as exc:
+            # Keep validating, so the editor sees every error at once.
+            cleaned = value
+            errors = dict(exc.block_errors)
+
+        video_file = cleaned.get("video_file")
+        video_url = cleaned.get("video_url")
+        message = None
+        if video_file and video_url:
+            message = "Use either an uploaded video or a video URL, not both."
+        elif self.video_required and not self.is_deferred_validation and not video_file and not video_url:
+            message = "Upload a video or enter a video URL."
+
+        if message:
+            errors.setdefault("video_file", ValidationError(message))
+        if errors:
+            raise StructBlockValidationError(block_errors=errors)
+        return cleaned
+
+    def restore_translated_segments(self, value: blocks.StructValue, segments: list) -> blocks.StructValue:
+        """Apply translated segments to a block, leaving out a `video_url` override when an uploaded video is set.
+
+        An override saved this way skips `clean()`, and would leave the block with both a file and a URL.
+        """
+        if value.get("video_file"):
+            segments = [segment for segment in segments if segment.path.split(".")[0] != "video_url"]
+        return StreamFieldSegmentsWriter(field=None, src_locale=None, tgt_locale=None).handle_struct_block(value, segments)
+
+    class Meta:
+        value_class = VideoSourceValue
+
+
 class IconChoiceBlock(ThumbnailChoiceBlock):
     def __init__(self, thumbnail_size=20, **kwargs):
         super().__init__(
@@ -642,6 +713,39 @@ class ConditionalDisplayValue(blocks.StructValue):
         """True when at least one display condition is set, meaning the block is
         shown to a subset of users rather than to everyone."""
         return any(self.values())
+
+
+class SpringfieldStructValue(blocks.StructValue):
+    @property
+    def has_heading(self) -> bool:
+        """True when the block takes a level (h1 or h2) from the page's heading count.
+
+        A rich-text `heading` doesn't count: the block sets that heading's level in its own template.
+        """
+        heading = self.get("heading")
+        return bool((isinstance(heading, blocks.StructValue) and heading.get("heading_text")) or self.get("headline"))
+
+    @property
+    def has_display_conditions(self) -> bool:
+        """True when the block is shown only to some visitors."""
+        block_settings = self.get("settings")
+        settings_show_to = block_settings.get("show_to") if block_settings else None
+        if settings_show_to and settings_show_to.has_conditions:
+            return True
+        show_to = self.get("show_to")
+        return bool(show_to and show_to.has_conditions)
+
+
+class NotificationValue(SpringfieldStructValue):
+    @property
+    def has_heading(self) -> bool:
+        """A notification renders its headline as plain text, never as a heading element."""
+        return False
+
+
+class SpringfieldStructBlock(blocks.StructBlock):
+    class Meta:
+        value_class = SpringfieldStructValue
 
 
 def ConditionalDisplayBlock(include_sample_rate=True, *args, **kwargs):
@@ -1889,13 +1993,19 @@ class ImageCaptionBlock(blocks.StructBlock):
         )
 
 
-class VideoValue(blocks.StructValue):
+class VideoValue(VideoSourceValue):
     def get_video_id(self):
         return get_youtube_video_id(self.get("video_url")) or ""
 
 
-class VideoBlock(blocks.StructBlock):
+class VideoBlock(VideoSourceMixin, blocks.StructBlock):
+    video_file = UploadedVideoChooserBlock(
+        required=False,
+        label="Uploaded Video",
+        help_text="Choose a WebM video from Media or upload a new one. Use this or the Video URL.",
+    )
     video_url = blocks.URLBlock(
+        required=False,
         label="Video URL",
         help_text="Link to a video from YouTube or assets.mozilla.net.",
         validators=[validate_video_url],
@@ -1905,7 +2015,7 @@ class VideoBlock(blocks.StructBlock):
         required=False,
         label="Poster image",
         help_text="Displayed before the video is played. Leave empty on a YouTube video to use its thumbnail, "
-        "which is added to the YouTube Thumbnails collection when you save. Required for assets.mozilla.net videos.",
+        "which is added to the YouTube Thumbnails collection when you save. Required for uploaded videos and assets.mozilla.net videos.",
     )
     aspect_ratio = blocks.ChoiceBlock(
         choices=VIDEO_ASPECT_RATIO_CHOICES,
@@ -1915,7 +2025,7 @@ class VideoBlock(blocks.StructBlock):
         help_text="Match this to the file's real dimensions so it isn't stretched or cropped. Leave as Default if already 16:9.",
     )
 
-    def clean(self, value):
+    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
         """Validate the video and fill in its poster: the editor's own image, or else the YouTube thumbnail.
 
         A draft saves without a poster; one is required when the page is published.
@@ -1926,7 +2036,7 @@ class VideoBlock(blocks.StructBlock):
         except StructBlockValidationError as exc:
             errors.update(exc.block_errors)
 
-        if "video_url" not in errors:
+        if "video_url" not in errors and "video_file" not in errors:
             try:
                 value["poster"] = self.get_or_create_poster(value)
             except YouTubeThumbnailUnavailable as exc:
@@ -1957,31 +2067,39 @@ class VideoBlock(blocks.StructBlock):
         return get_or_create_youtube_poster(video_id, value["alt"]) if video_id else None
 
     @staticmethod
-    def get_missing_poster_errors(value):
+    def get_missing_poster_errors(value: blocks.StructValue) -> dict[str, ValidationError]:
         """Errors for a video that has no poster image."""
         video_url = value["video_url"]
-        if not video_url or value["poster"]:
+        if value["poster"] or not (video_url or value["video_file"]):
             return {}
-        if is_youtube_url(video_url):
+        if video_url and is_youtube_url(video_url):
             return {
                 "video_url": ValidationError(
                     "Couldn't find a video in this YouTube link, so there's no thumbnail to use. "
                     "Use a link such as https://www.youtube.com/watch?v=VIDEO_ID, or choose a poster image."
                 )
             }
-        return {"poster": ValidationError("Choose a poster image. Videos from assets.mozilla.net need one.")}
+        return {"poster": ValidationError("Choose a poster image. Uploaded videos and videos from assets.mozilla.net need one.")}
 
     class Meta:
         label = "Video"
-        label_format = "Video - {video_url}"
+        label_format = "Video - {video_file}{video_url}"
         template = "cms/blocks/video.html"
         value_class = VideoValue
 
 
 def AnimationBlock(required=True, *args, **kwargs):
-    class _AnimationBlock(blocks.StructBlock):
+    class _AnimationBlock(VideoSourceMixin, blocks.StructBlock):
+        video_required = required
+
+        video_file = UploadedVideoChooserBlock(
+            required=False,
+            label="Uploaded Animation",
+            help_text="Choose a WebM video from Media or upload a new one. Use this or the Animation URL. "
+            "For transparent/alpha-channel webm, name the file with -alpha.webm",
+        )
         video_url = blocks.URLBlock(
-            required=required,
+            required=False,
             label="Animation URL",
             help_text="Link to a webm video from assets.mozilla.net. For transparent/alpha-channel webm, name the file with -alpha.webm",
             validators=[validate_animation_url],
@@ -2017,7 +2135,7 @@ def AnimationBlock(required=True, *args, **kwargs):
 
         class Meta:
             label = "Animation"
-            label_format = "Animation - {video_url}"
+            label_format = "Animation - {video_file}{video_url}"
             template = "cms/blocks/animation.html"
 
     return _AnimationBlock(*args, **kwargs)
@@ -2513,7 +2631,7 @@ def MediaContentBlock(allow_uitour=False, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _MediaContentBlock(blocks.StructBlock):
+    class _MediaContentBlock(SpringfieldStructBlock):
         settings = MediaContentSettings()
         media = MediaBlock(max_num=1)
         heading = HeadingBlock(required=False)
@@ -3425,7 +3543,7 @@ class NotificationSettings(blocks.StructBlock):
         value_class = IconStructValue
 
 
-class NotificationBlock(blocks.StructBlock):
+class NotificationBlock(SpringfieldStructBlock):
     settings = NotificationSettings()
     headline = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
     message = RichTextBlock(features=HEADING_TEXT_FEATURES)
@@ -3435,6 +3553,7 @@ class NotificationBlock(blocks.StructBlock):
         label = "Notification"
         label_format = "{message}"
         form_classname = "compact-form struct-block"
+        value_class = NotificationValue
 
 
 class IntroBlockSettings(blocks.StructBlock):
@@ -3488,7 +3607,7 @@ def IntroBlock(allow_uitour=False, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _IntroBlock(blocks.StructBlock):
+    class _IntroBlock(SpringfieldStructBlock):
         settings = IntroBlockSettings()
         media = MediaBlock(max_num=1, min_num=0, required=False)
         heading = HeadingBlock()
@@ -3528,7 +3647,7 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _SectionBlock(blocks.StructBlock):
+    class _SectionBlock(SpringfieldStructBlock):
         settings = SectionBlockSettings()
         pictogram = ImageChooserBlock(
             required=False,
@@ -3576,7 +3695,7 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
 
 
 def FeaturedImageSectionBlock(allow_uitour=False, *args, **kwargs):
-    class _FeaturedImageSectionBlock(blocks.StructBlock):
+    class _FeaturedImageSectionBlock(SpringfieldStructBlock):
         scroll_to_see_more_snippet = LocalizedLiveSnippetChooserBlock(
             "cms.ScrollToSeeMoreSnippet", label="Scroll To See More Snippet", required=False
         )
@@ -3714,7 +3833,7 @@ class BannerSettings(blocks.StructBlock):
 def BannerBlock(allow_uitour=False, *args, **kwargs):
     """Factory function to create BannerBlock with appropriate button types."""
 
-    class _BannerBlock(blocks.StructBlock):
+    class _BannerBlock(SpringfieldStructBlock):
         settings = BannerSettings()
         media = MediaBlock(max_num=1, min_num=0, required=False)
         heading = HeadingBlock()
@@ -3766,7 +3885,7 @@ class KitBannerSettings(blocks.StructBlock):
 def KitBannerBlock(allow_uitour=False, button_themes=BUTTON_THEMES, *args, **kwargs):
     """Factory function to create KitBannerBlock with appropriate button types."""
 
-    class _KitBannerBlock(blocks.StructBlock):
+    class _KitBannerBlock(SpringfieldStructBlock):
         settings = KitBannerSettings()
         heading = HeadingBlock()
         content = BaseContentBlock(allow_uitour=allow_uitour, required=False)
@@ -3824,7 +3943,7 @@ def KitIntroBlock(allow_uitour=False, allow_referral_download=False, allow_media
             )
         )
 
-    class _KitIntroBlock(blocks.StructBlock):
+    class _KitIntroBlock(SpringfieldStructBlock):
         settings = KitBlockSettings()
         scroll_to_see_more_snippet = LocalizedLiveSnippetChooserBlock(
             "cms.ScrollToSeeMoreSnippet",
@@ -3891,7 +4010,7 @@ class CarouselSettings(blocks.StructBlock):
         form_classname = "compact-form struct-block"
 
 
-class CarouselBlock(blocks.StructBlock):
+class CarouselBlock(SpringfieldStructBlock):
     settings = CarouselSettings()
     heading = HeadingBlock()
     buttons = MixedButtonsBlock(
@@ -3947,7 +4066,7 @@ class ShowcaseSettings(blocks.StructBlock):
 
 
 def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
-    class _ShowcaseBlock(blocks.StructBlock):
+    class _ShowcaseBlock(SpringfieldStructBlock):
         settings = ShowcaseSettings()
         headline = RichTextBlock(features=HEADING_TEXT_FEATURES)
         description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
@@ -3993,7 +4112,7 @@ class CardGalleryCallout(blocks.StructBlock):
     description = RichTextBlock(features=EXPANDED_TEXT_FEATURES)
 
 
-class CardGalleryBlock(blocks.StructBlock):
+class CardGalleryBlock(SpringfieldStructBlock):
     heading = HeadingBlock()
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
@@ -4032,7 +4151,7 @@ class HomeKitBannerSettings(blocks.StructBlock):
 def HomeKitBannerBlock(allow_uitour=False, *args, **kwargs):
     """Factory function to create KitBannerBlock with appropriate button types."""
 
-    class _HomeKitBannerBlock(blocks.StructBlock):
+    class _HomeKitBannerBlock(SpringfieldStructBlock):
         settings = HomeKitBannerSettings()
         heading = HeadingBlock()
         qr_code = QRCodeURLBlock(required=False)
@@ -4054,7 +4173,7 @@ def HomeKitBannerBlock(allow_uitour=False, *args, **kwargs):
 # Mobile
 
 
-class MobileStoreQRCodeBlock(RequireAltTextMixin, blocks.StructBlock):
+class MobileStoreQRCodeBlock(RequireAltTextMixin, SpringfieldStructBlock):
     """Block for displaying mobile app store buttons with a QR code."""
 
     alt_text_fields = ("mobile_image",)
@@ -4182,12 +4301,12 @@ class RoadmapItemBlock(blocks.StructBlock):
         )
 
 
-class RoadmapListSectionValue(blocks.StructValue):
+class RoadmapListSectionValue(SpringfieldStructValue):
     def get_tag_settings(self):
         return [{"value": tag, "label": ROADMAP_TAG_LABELS.get(tag, ""), "icon": ROADMAP_TAG_ICONS.get(tag, "")} for tag in ROADMAP_TAG_LABELS.keys()]
 
 
-class RoadmapListSectionBlock(blocks.StructBlock):
+class RoadmapListSectionBlock(SpringfieldStructBlock):
     headline = blocks.CharBlock(label="Headline")
     subheadline = blocks.CharBlock(required=False, label="Subheadline")
     list_items = blocks.ListBlock(RoadmapItemBlock())
@@ -4208,7 +4327,7 @@ class DownloadSupportBlock(blocks.StaticBlock):
         label = "Download Support Message"
 
 
-class EnterpriseDownloadBlock(blocks.StructBlock):
+class EnterpriseDownloadBlock(SpringfieldStructBlock):
     """Enterprise download section."""
 
     section_heading = RichTextBlock(
@@ -4640,7 +4759,7 @@ class ContactFormBlock(blocks.StructBlock):
         return context
 
 
-class FormContentBlock(blocks.StructBlock):
+class FormContentBlock(SpringfieldStructBlock):
     """A contact page's form beside a heading and content. On mobile the form always follows the content."""
 
     form_before = blocks.BooleanBlock(
@@ -4856,6 +4975,9 @@ class TopLevelLinkBlock(LabelSourceMixin, blocks.StructBlock):
         )
 
 
+SYNCED_BLOCK_TYPES = ("comparison_table", "cards_list", "section")
+
+
 def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
     """Factory function to create block list for FreeFormPage2026 with appropriate button types.
 
@@ -4913,3 +5035,23 @@ def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
             ("kit_intro", KitIntroBlock(allow_uitour=allow_uitour, group="Intro")),
         ]
     return base_blocks
+
+
+class SyncableStreamBlock(blocks.StreamBlock):
+    """A StreamBlock whose editor offers a synced block in place of a newly inserted syncable block."""
+
+
+class SyncableStreamBlockAdapter(StreamBlockAdapter):
+    js_constructor = "springfield.cms.SyncableStreamBlock"
+
+    def js_args(self, block: SyncableStreamBlock) -> list:
+        args = super().js_args(block)
+        # Meta is the last argument; replacing it by position survives arguments added before it.
+        return [*args[:-1], {**args[-1], "syncableTypes": list(SYNCED_BLOCK_TYPES)}]
+
+    @cached_property
+    def media(self) -> forms.Media:
+        return super().media + forms.Media(js=[static("js/wagtailadmin-syncable-stream-block.js")])
+
+
+register(SyncableStreamBlockAdapter(), SyncableStreamBlock)

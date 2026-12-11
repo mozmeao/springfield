@@ -49,10 +49,12 @@ from springfield.cms.blocks import (
     UITOUR_BUTTON_SET_NEWTAB_WALLPAPER,
     UITOUR_BUTTON_SET_TREATMENT_TAG,
     ArticleBlock,
+    BannerBlock,
     BaseArticleValue,
     BrowserComparisonTableBlock,
     ButtonBlock,
     ButtonRowBlock,
+    CardBlock,
     CardsListBlock,
     CarouselBlock,
     CarouselSettings,
@@ -69,6 +71,8 @@ from springfield.cms.blocks import (
     IconListWithImageBlock,
     ImageVariantsBlock,
     ImpactDashBlock,
+    IntroBlock,
+    KitIntroBlock,
     MobileStoreQRCodeBlock,
     NotificationBlock,
     OverridableQRCodeURLBlock,
@@ -82,9 +86,11 @@ from springfield.cms.blocks import (
     ShowcaseBlock,
     SlidingCarouselBlock,
     SpringfieldLinkBlock,
+    StepCardBlock,
     TabBlock,
     TabsBlock,
     TextFieldBlock,
+    TimelineBlock,
     TopicBlock,
     TwoColumnCardBlock,
     UITourButtonBlock,
@@ -108,7 +114,7 @@ from springfield.cms.fixtures.article_page_fixtures import (
     get_theme_page_pictogram_row_section,
 )
 from springfield.cms.fixtures.banner_fixtures import get_banner_test_page, get_banner_variants
-from springfield.cms.fixtures.base_fixtures import SHOW_TO_ALL, get_or_create_page, get_placeholder_images
+from springfield.cms.fixtures.base_fixtures import SHOW_TO_ALL, get_or_create_page, get_or_create_placeholder_image, get_placeholder_images
 from springfield.cms.fixtures.block_factories import (
     browser_table_cell,
     browser_table_image_header_cell,
@@ -6856,8 +6862,9 @@ def assert_intro_heading(main, condition_class, heading_text, heading_tag):
 def assert_section_and_banner_heading_levels(main):
     """The section, the media + content block nested inside it, and the banner sit
     below the intros in the hierarchy, however many intros lead the page."""
-    section_element = main.find("section", class_="fl-section")
-    section_heading = section_element.find(class_="fl-heading")
+    # A rich text block renders its own heading-less fl-section, so find the section by its heading.
+    section_heading = main.select_one("section.fl-section .fl-heading")
+    section_element = section_heading.find_parent("section", class_="fl-section")
     assert section_heading.name == "h2"
     assert section_heading.get_text(strip=True) == "Ways to browse"
 
@@ -6921,30 +6928,55 @@ def test_kit_intro_heading_levels_consider_conditional_display(page_model, index
         assert_intro_heading(main, condition_class, heading_text, "h1")
 
 
-@pytest.mark.parametrize("notification_headline", ["", "<p>Your Firefox is up to date.</p>"], ids=["message_only", "with_headline"])
+@pytest.mark.parametrize(
+    "leading_block",
+    [
+        pytest.param(
+            {"type": "notification", "value": {"headline": "", "message": "<p>Firefox has been updated.</p>"}},
+            id="notification_message_only",
+        ),
+        pytest.param(
+            {
+                "type": "notification",
+                "value": {"headline": "<p>Your Firefox is up to date.</p>", "message": "<p>Firefox has been updated.</p>"},
+            },
+            id="notification_with_headline",
+        ),
+        pytest.param({"type": "rich_text", "value": "<p>Firefox has been updated.</p>"}, id="rich_text"),
+    ],
+)
 @pytest.mark.parametrize("page_model", FREEFORM_PAGE_TYPES)
-def test_heading_levels_skip_a_leading_block_without_a_heading(page_model, notification_headline, index_page, rf):
-    notification = {
-        "type": "notification",
-        "value": {"headline": notification_headline, "message": "<p>Firefox has been updated.</p>"},
-    }
+def test_heading_levels_skip_a_leading_block_without_a_heading(page_model, leading_block, index_page, rf):
     page = publish_freeform_content_page(
         page_model,
-        slug="notification-and-platform-intros",
+        slug="leading-block-and-platform-intros",
         parent=index_page,
-        content=[notification] + conditional_intro_blocks() + section_and_banner_blocks(),
+        content=[leading_block] + conditional_intro_blocks() + section_and_banner_blocks(),
     )
 
     main = render_main_element(page, rf)
 
-    notification_element = main.find("div", class_="fl-notification")
-    assert "Firefox has been updated." in notification_element.get_text(strip=True)
-    assert notification_element.find(["h1", "h2", "h3", "h4", "h5", "h6"]) is None
+    assert "Firefox has been updated." in main.get_text()
+    first_heading = main.select_one("h1")
+    assert first_heading.get_text(strip=True) == "Firefox for Windows"
 
     for condition_class, heading_text, _ in PLATFORM_INTROS:
         assert_intro_heading(main, condition_class, heading_text, "h1")
 
     assert_section_and_banner_heading_levels(main)
+
+
+@pytest.mark.parametrize(
+    "block_type, raw_value",
+    [
+        pytest.param("section", {"heading": {"heading_text": ""}}, id="empty_heading_text"),
+        pytest.param("enterprise_download", {"heading": "<p>Deploy Firefox</p>"}, id="rich_text_heading"),
+    ],
+)
+def test_has_heading_ignores_empty_and_rich_text_headings(block_type, raw_value):
+    child_block = FreeFormPage2026.content.field.stream_block.child_blocks[block_type]
+
+    assert child_block.to_python(raw_value).has_heading is False
 
 
 # Contact Form Block
@@ -7408,6 +7440,121 @@ def test_quote_block_renders_title_without_name():
 
     assert caption.find(class_="fl-quote-name") is None
     assert caption.get_text() == "Firefox community"
+
+
+TSHIRT_CLASSES = {"fl-heading-xl", "fl-heading-lg", "fl-heading-md", "fl-heading-sm", "fl-heading-xs"}
+
+
+def render_block_heading(block, raw, block_level=2, context=None):
+    html = block.render(block.to_python(raw), context={**(context or {}), "block_level": block_level, "block_position": "test"})
+    return BeautifulSoup(html, "html.parser").find(class_="fl-heading")
+
+
+@pytest.fixture
+def heading_test_image():
+    # One image is enough here; the shared placeholder_images fixture draws and saves four.
+    return get_or_create_placeholder_image(
+        title="Heading test image", description="", filename="placeholder_image.png", size=(80, 45), color=(117, 79, 224), grid=(1, 1)
+    )
+
+
+def build_page_heading_block(block_name, image):
+    if block_name == "section":
+        return SectionBlock(), {"heading": {"heading_text": "<p>Ways to browse</p>"}}
+    if block_name == "showcase":
+        return ShowcaseBlock(), {"headline": "<p>Built for you</p>"}
+    return MobileStoreQRCodeBlock(), {
+        "heading": {"heading_text": "<p>Get the app</p>"},
+        "qr_code_data": "https://example.com/",
+        "mobile_image": image.id,
+        "mobile_image_alt": "Firefox in the app store",
+    }
+
+
+@pytest.mark.parametrize("block_level, is_display", [(1, True), (2, False)])
+@pytest.mark.parametrize("block_name", ["section", "showcase", "mobile-store-qr-code"])
+def test_heading_is_display_only_as_the_page_heading(heading_test_image, rf, block_name, block_level, is_display):
+    block, raw = build_page_heading_block(block_name, heading_test_image)
+
+    heading = render_block_heading(block=block, raw=raw, block_level=block_level, context=_render_context(rf.get("/")))
+
+    assert heading.name == f"h{block_level}"
+    assert ("fl-heading-display" in heading["class"]) is is_display
+    assert not TSHIRT_CLASSES.intersection(heading["class"])
+    assert "fl-scale-regular" not in heading["class"]
+
+
+def test_banner_heading_uses_the_page_heading_size_as_the_page_heading():
+    heading = render_block_heading(block=BannerBlock(), raw={"heading": {"heading_text": "<p>Get Firefox now</p>"}}, block_level=1)
+
+    assert heading.name == "h1"
+    assert "fl-heading-display" not in heading["class"]
+    assert not TSHIRT_CLASSES.intersection(heading["class"])
+
+
+def build_sized_heading_block(block_name, card_variant, image):
+    if block_name == "card":
+        heading = {"type": "heading", "value": {"heading_text": "<p>Private by default</p>"}}
+        return CardBlock(), {"settings": {"variant": card_variant}, "content": [heading]}
+    if block_name == "step-card":
+        return StepCardBlock(), {"image": {"image": image.id, "settings": {}}, "headline": "<p>Download Firefox</p>"}
+    return TimelineBlock(), {
+        "list_items": [{"superheading_text": "<p>2004</p>", "heading_text": "<p>Firefox 1.0</p>", "subheading_text": "<p>Released</p>"}]
+    }
+
+
+@pytest.mark.parametrize("block_level", [2, 3])
+@pytest.mark.parametrize(
+    "block_name, card_variant, expected_class",
+    [
+        pytest.param("card", "filled", "fl-heading-md", id="card-filled"),
+        pytest.param("card", "outline", "fl-heading-sm", id="card-outline"),
+        pytest.param("card", "", "fl-heading-sm", id="card-default"),
+        pytest.param("step-card", None, "fl-heading-xs", id="step-card"),
+        pytest.param("timeline", None, "fl-heading-sm", id="timeline"),
+    ],
+)
+def test_component_heading_keeps_its_size_at_every_level(heading_test_image, block_name, card_variant, expected_class, block_level):
+    block, raw = build_sized_heading_block(block_name, card_variant, heading_test_image)
+
+    heading = render_block_heading(block=block, raw=raw, block_level=block_level)
+
+    assert heading.name == f"h{block_level}"
+    assert TSHIRT_CLASSES.intersection(heading["class"]) == {expected_class}
+    assert "fl-scale-regular" in heading["class"]
+
+
+@pytest.mark.parametrize(
+    "block, settings, block_level, is_display",
+    [
+        pytest.param(IntroBlock(), {"layout": "vertical"}, 1, True, id="intro-vertical"),
+        pytest.param(IntroBlock(), {"layout": "right"}, 1, True, id="intro-right-layout-without-media"),
+        # Display is for the hero, so intros below the page's h1 use the page heading size.
+        pytest.param(IntroBlock(), {"layout": "vertical"}, 2, False, id="intro-below-h1"),
+        pytest.param(KitIntroBlock(), {}, 1, True, id="kit-intro"),
+        pytest.param(KitIntroBlock(), {}, 2, False, id="kit-intro-below-h1"),
+    ],
+)
+def test_intro_heading_is_display_only_as_the_page_heading(block, settings, block_level, is_display):
+    heading = render_block_heading(block=block, raw={"settings": settings, "heading": {"heading_text": "<p>Firefox</p>"}}, block_level=block_level)
+
+    assert heading.name == f"h{block_level}"
+    assert ("fl-heading-display" in heading["class"]) is is_display
+    assert not TSHIRT_CLASSES.intersection(heading["class"])
+
+
+def test_intro_with_media_beside_its_heading_is_display(heading_test_image):
+    # Display steps down to the h1 size in CSS while the media is beside the heading.
+    media = [{"type": "image", "value": {"image": heading_test_image.id, "image_alt": "Firefox on a laptop", "settings": {}}}]
+
+    heading = render_block_heading(
+        block=IntroBlock(),
+        raw={"settings": {"layout": "right"}, "media": media, "heading": {"heading_text": "<p>Firefox</p>"}},
+        block_level=1,
+    )
+
+    assert heading.name == "h1"
+    assert "fl-heading-display" in heading["class"]
 
 
 def render_code_block(raw):

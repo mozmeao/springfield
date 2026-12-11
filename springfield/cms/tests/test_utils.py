@@ -11,10 +11,10 @@ from wagtail.models import Locale, Page, PageViewRestriction, Site
 
 from springfield.cms.tests.factories import LocaleFactory
 from springfield.cms.utils import (
-    find_fallback_page_for_locale,
     get_cms_locales_for_path,
     get_locales_for_cms_page,
     get_page_for_request,
+    route_fallback_page_for_locale,
 )
 
 pytestmark = [pytest.mark.django_db]
@@ -252,14 +252,14 @@ def test_get_locales_for_cms_page__absent_fallback_locales_setting_adds_nothing(
 
 
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__returns_page_when_found(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_page_when_found(rf, tiny_localized_site):
     """Returns the live page from the fallback locale's tree."""
     # The pt-BR page for this URL exists; this is the expected result.
     expected_result = Page.objects.get(locale__language_code="pt-BR", slug="test-page")
 
-    result = find_fallback_page_for_locale("pt-PT", "test-page/")
-    assert expected_result == result
-    assert result.locale.language_code == "pt-BR"
+    result = route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path="test-page/")
+    assert result.page == expected_result.specific
+    assert result.page.locale.language_code == "pt-BR"
 
 
 @pytest.mark.parametrize(
@@ -270,7 +270,7 @@ def test_find_fallback_page_for_locale__returns_page_when_found(tiny_localized_s
     ],
 )
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__returns_homepage_for_falsy_url_path(tiny_localized_site, falsy_url_path):
+def test_route_fallback_page_for_locale__returns_homepage_for_falsy_url_path(rf, tiny_localized_site, falsy_url_path):
     """
     Returns fallback locale homepage when no alias homepage & url_path is falsy (homepage request).
 
@@ -283,14 +283,14 @@ def test_find_fallback_page_for_locale__returns_homepage_for_falsy_url_path(tiny
     site = Site.objects.get(is_default_site=True)
     pt_br_root = _publish_root_page(site, "pt-BR")
 
-    result = find_fallback_page_for_locale("pt-PT", falsy_url_path)
-    assert result is not None, "find_fallback_page_for_locale returned None for empty url_path (homepage)"
-    assert result == pt_br_root
-    assert result.locale.language_code == "pt-BR"
+    result = route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path=falsy_url_path)
+    assert result is not None, "route_fallback_page_for_locale returned None for empty url_path (homepage)"
+    assert result.page == pt_br_root.specific
+    assert result.page.locale.language_code == "pt-BR"
 
 
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__returns_fallback_homepage_when_alias_has_no_live_homepage(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_fallback_homepage_when_alias_has_no_live_homepage(rf, tiny_localized_site):
     """
     When the alias locale (pt-PT) exists but has no live homepage,
     the function returns the fallback locale's (pt-BR) homepage.
@@ -307,19 +307,19 @@ def test_find_fallback_page_for_locale__returns_fallback_homepage_when_alias_has
 
     pt_br_root = _publish_root_page(site, "pt-BR")
 
-    result = find_fallback_page_for_locale("pt-PT", "")
-    assert result is not None, "find_fallback_page_for_locale returned None when alias has no live homepage"
-    assert result == pt_br_root
-    assert result.locale.language_code == "pt-BR"
+    result = route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path="")
+    assert result is not None, "route_fallback_page_for_locale returned None when alias has no live homepage"
+    assert result.page == pt_br_root.specific
+    assert result.page.locale.language_code == "pt-BR"
 
 
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__returns_fallback_homepage_when_alias_has_live_homepage(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_fallback_homepage_when_alias_has_live_homepage(rf, tiny_localized_site):
     """
     When the alias locale (pt-PT) has its own live homepage, the function
     still returns the fallback locale's (pt-BR) homepage.
 
-    find_fallback_page_for_locale always looks up the fallback locale's page tree.
+    route_fallback_page_for_locale always looks up the fallback locale's page tree.
     Whether to use the alias locale's own page or the fallback is decided by the
     caller (the middleware), not by this function.
     """
@@ -336,12 +336,12 @@ def test_find_fallback_page_for_locale__returns_fallback_homepage_when_alias_has
 
     pt_br_root = _publish_root_page(site, "pt-BR")
 
-    result = find_fallback_page_for_locale("pt-PT", "")
-    assert result is not None, "find_fallback_page_for_locale returned None when alias has live homepage"
+    result = route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path="")
+    assert result is not None, "route_fallback_page_for_locale returned None when alias has live homepage"
     # The function always returns the fallback locale's page, regardless of
     # whether the alias locale has its own content.
-    assert result == pt_br_root
-    assert result.locale.language_code == "pt-BR"
+    assert result.page == pt_br_root.specific
+    assert result.page.locale.language_code == "pt-BR"
 
 
 @pytest.mark.parametrize(
@@ -354,65 +354,65 @@ def test_find_fallback_page_for_locale__returns_fallback_homepage_when_alias_has
     ],
 )
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__url_path_normalized(tiny_localized_site, url_path):
-    """Leading/trailing slashes in url_path are stripped before the lookup."""
+def test_route_fallback_page_for_locale__url_path_normalized(rf, tiny_localized_site, url_path):
+    """Leading/trailing slashes in url_path are ignored when routing."""
     expected_result = Page.objects.get(locale__language_code="pt-BR", slug="test-page")
-    assert find_fallback_page_for_locale("pt-PT", url_path) == expected_result
+    assert route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path=url_path).page == expected_result.specific
 
 
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__returns_none_when_page_not_found(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_none_when_page_not_found(rf, tiny_localized_site):
     """Returns None when no live page exists at the constructed URL path."""
-    assert find_fallback_page_for_locale("pt-PT", "does-not-exist/") is None
+    assert route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path="does-not-exist/") is None
 
 
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
-def test_find_fallback_page_for_locale__returns_none_when_locale_not_in_fallback_locales(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_none_when_locale_not_in_fallback_locales(rf, tiny_localized_site):
     """Returns None for a locale_code not listed in FALLBACK_LOCALES."""
     # es-AR is not in FALLBACK_LOCALES, so the function returns None
-    assert find_fallback_page_for_locale("es-AR", "test-page/") is None
+    assert route_fallback_page_for_locale(request=rf.get("/"), locale_code="es-AR", url_path="test-page/") is None
 
 
 @override_settings(FALLBACK_LOCALES={"es-AR": "es-MX"})
-def test_find_fallback_page_for_locale__returns_none_when_fallback_locale_has_no_db_record(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_none_when_fallback_locale_has_no_db_record(rf, tiny_localized_site):
     """Returns None when the fallback locale has no Locale DB record."""
     assert not Locale.objects.filter(language_code="es-MX").exists()
-    assert find_fallback_page_for_locale("es-AR", "test-page/") is None
+    assert route_fallback_page_for_locale(request=rf.get("/"), locale_code="es-AR", url_path="test-page/") is None
 
 
 @override_settings(FALLBACK_LOCALES={"es-AR": "es-MX"})
-def test_find_fallback_page_for_locale__returns_none_when_fallback_locale_has_no_page_tree(tiny_localized_site, caplog):
+def test_route_fallback_page_for_locale__returns_none_when_fallback_locale_has_no_page_tree(rf, tiny_localized_site, caplog):
     """
     Returns None when the fallback Locale record exists but has no root page translation.
 
-    get_translation raises Page.DoesNotExist in this case; find_fallback_page_for_locale()
+    get_translation raises Page.DoesNotExist in this case; route_fallback_page_for_locale()
     catches the exception, logs it, and returns None.
     """
     es_mx_locale = LocaleFactory(language_code="es-MX")
     site = Site.objects.get(is_default_site=True)
 
     # Confirm that get_translation raises Page.DoesNotExist for this locale —
-    # this is the exception find_fallback_page_for_locale must catch.
+    # this is the exception route_fallback_page_for_locale must catch.
     with pytest.raises(Page.DoesNotExist):
         site.root_page.get_translation(es_mx_locale)
 
     with caplog.at_level("ERROR", logger="springfield.cms.utils"):
-        result = find_fallback_page_for_locale("es-AR", "test-page/")
+        result = route_fallback_page_for_locale(request=rf.get("/"), locale_code="es-AR", url_path="test-page/")
 
     assert result is None
     assert "No root page translation found for fallback locale 'es-MX'" in caplog.text
 
 
 @override_settings(FALLBACK_LOCALES={})
-def test_find_fallback_page_for_locale__returns_none_with_empty_fallback_locales(tiny_localized_site):
+def test_route_fallback_page_for_locale__returns_none_with_empty_fallback_locales(rf, tiny_localized_site):
     """Returns None when FALLBACK_LOCALES is empty."""
-    assert find_fallback_page_for_locale("pt-PT", "test-page/") is None
+    assert route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path="test-page/") is None
 
 
-def test_find_fallback_page_for_locale__returns_none_when_fallback_locales_absent(tiny_localized_site, settings):
+def test_route_fallback_page_for_locale__returns_none_when_fallback_locales_absent(rf, tiny_localized_site, settings):
     """Returns None when FALLBACK_LOCALES is absent from settings."""
     del settings.FALLBACK_LOCALES
-    assert find_fallback_page_for_locale("pt-PT", "test-page/") is None
+    assert route_fallback_page_for_locale(request=rf.get("/"), locale_code="pt-PT", url_path="test-page/") is None
 
 
 @pytest.mark.parametrize(

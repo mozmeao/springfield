@@ -10,6 +10,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import QuerySet
 from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.urls import path, reverse
@@ -27,14 +28,16 @@ from wagtail.admin.rich_text.converters.html_to_contentstate import (
     PageLinkElementHandler,
 )
 from wagtail.admin.ui.menus.pages import PageMenuItem
-from wagtail.admin.ui.tables import LiveStatusTagColumn, UpdatedAtColumn, UsageCountColumn
+from wagtail.admin.ui.tables import Column, LiveStatusTagColumn, UpdatedAtColumn, UsageCountColumn
 from wagtail.documents.rich_text import DocumentLinkHandler
 from wagtail.documents.rich_text.contentstate import DocumentLinkElementHandler
 from wagtail.fields import StreamField
+from wagtail.images.views.chooser import viewset as image_chooser_viewset
 from wagtail.models import Locale as WagtailLocale, Page, ReferenceIndex, TranslatableMixin
 from wagtail.rich_text import LinkHandler
 from wagtail.rich_text.pages import PageLinkHandler
 from wagtail.snippets.models import register_snippet
+from wagtail.snippets.views.chooser import ChooseResultsView, ChooseView, SnippetChooserViewSet
 from wagtail.snippets.views.snippets import IndexView, SnippetViewSet
 from wagtail.whitelist import check_url
 
@@ -48,10 +51,11 @@ from springfield.cms.admin_views import (
     WorkspaceView,
     create_translation_sharing_link,
 )
-from springfield.cms.block_helpers import block_has_display_conditions, block_renders_a_heading, resolve_synced_block
-from springfield.cms.blocks import regenerate_analytics_ids
+from springfield.cms.block_helpers import resolve_synced_block
+from springfield.cms.blocks import SpringfieldStructValue, regenerate_analytics_ids
+from springfield.cms.images.chooser import SpringfieldImageChooseResultsView, SpringfieldImageChooseView
 from springfield.cms.images.tags import ImageTagViewSet
-from springfield.cms.images.views import SpringfieldImageIndexView, inline_edit_image
+from springfield.cms.images.views import SpringfieldImageIndexView, SpringfieldImageUploadView, inline_edit_image
 from springfield.cms.models import (
     AbstractSpringfieldCMSPage,
     ArticleDetailPage,
@@ -101,7 +105,7 @@ def register_cms_admin_urls():
 
 @hooks.register("register_admin_urls", order=-1)
 def register_image_listing_urls():
-    """URLs for the image listing's inline editing.
+    """URLs for the image listing's inline editing and the image chooser's usage filters.
 
     Registered ahead of Wagtail's own image URLs, so any path here that Wagtail also serves
     resolves to the view registered here, while the wagtailimages URL names still reverse to it.
@@ -109,7 +113,24 @@ def register_image_listing_urls():
     return [
         path("images/", SpringfieldImageIndexView.as_view(), name="cms_image_index"),
         path("images/results/", SpringfieldImageIndexView.as_view(results_only=True), name="cms_image_index_results"),
+        path(
+            "images/chooser/",
+            image_chooser_viewset.construct_view(
+                SpringfieldImageChooseView,
+                icon=image_chooser_viewset.icon,
+                page_title=image_chooser_viewset.choose_one_text,
+                search_tab_label=image_chooser_viewset.search_tab_label,
+                creation_tab_label=image_chooser_viewset.creation_tab_label,
+            ),
+            name="cms_image_chooser",
+        ),
+        path(
+            "images/chooser/results/",
+            image_chooser_viewset.construct_view(SpringfieldImageChooseResultsView),
+            name="cms_image_chooser_results",
+        ),
         path("images/<int:image_id>/inline-edit/", inline_edit_image, name="cms_image_inline_edit"),
+        path("images/chooser/create/", image_chooser_viewset.construct_view(SpringfieldImageUploadView), name="cms_image_chooser_upload"),
     ]
 
 
@@ -808,11 +829,42 @@ class SyncedBlockIndexView(LocaleDefaultingIndexView):
         return super().get_table(object_list)
 
 
+class LiveSyncedBlocksMixin:
+    """Lists only live synced blocks, since pages reject unpublished snippets on save."""
+
+    def get_object_list(self) -> QuerySet[SyncedBlockSnippet]:
+        return super().get_object_list().live()
+
+
+class SyncedBlockChooseView(LiveSyncedBlocksMixin, ChooseView):
+    pass
+
+
+class SyncedBlockChooseResultsView(LiveSyncedBlocksMixin, ChooseResultsView):
+    pass
+
+
+class SyncedBlockChooserViewSet(SnippetChooserViewSet):
+    """Lists only live synced blocks, of one block type when the chooser URL has ``?block_type=``."""
+
+    choose_view_class = SyncedBlockChooseView
+    choose_results_view_class = SyncedBlockChooseResultsView
+    preserve_url_parameters = [*SnippetChooserViewSet.preserve_url_parameters, "block_type"]
+    url_filter_parameters = ["block_type"]
+
+
 class SyncedBlockSnippetViewSet(LocaleDefaultingSnippetViewSet):
     model = SyncedBlockSnippet
     index_view_class = SyncedBlockIndexView
+    chooser_viewset_class = SyncedBlockChooserViewSet
     menu_label = "Synced blocks"
-    list_display = ["name", "block_type", "locale", LiveStatusTagColumn(), UsageCountColumn("usage_count", label="Usage")]
+    list_display = [
+        "name",
+        Column("block_type_label", label="Block type"),
+        "locale",
+        LiveStatusTagColumn(),
+        UsageCountColumn("usage_count", label="Usage"),
+    ]
     search_fields = ["name"]
 
 
@@ -917,9 +969,9 @@ def leading_conditional_blocks(page):
         resolved = resolve_synced_block(block)
         if not resolved:
             continue
-        if not block_renders_a_heading(resolved):
+        if not (isinstance(resolved.value, SpringfieldStructValue) and resolved.value.has_heading):
             continue
-        if not block_has_display_conditions(resolved):
+        if not resolved.value.has_display_conditions:
             break
         leading.append(resolved)
     return leading

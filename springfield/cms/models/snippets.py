@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from springfield.cms.models.pages import QRCodeFloatingSnippetMixin
 
+from django import forms
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
@@ -28,6 +29,7 @@ from lib.l10n_utils import fluent_l10n, get_locale
 from springfield.cms.blocks import (
     EXPANDED_TEXT_FEATURES,
     HEADING_TEXT_FEATURES,
+    SYNCED_BLOCK_TYPES,
     ButtonBlock,
     ConditionalDisplayBlock,
     MixedButtonsBlock,
@@ -207,13 +209,11 @@ class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         return "cms/snippets/banner-snippet-preview.html"
 
 
-SYNCED_BLOCK_TYPES = ("comparison_table", "cards_list", "section")
-
-
 class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, models.Model):
     """A single block that editors maintain in one place and show on many pages."""
 
     name = models.CharField(max_length=255)
+    block_type = models.CharField(max_length=255, blank=True, editable=False)
     content = StreamField(
         [(block_name, block) for block_name, block in get_freeform_page_blocks(allow_uitour=True) if block_name in SYNCED_BLOCK_TYPES],
         use_json_field=True,
@@ -233,6 +233,12 @@ class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMix
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        # For published snippets, saving a draft passes `update_fields` without `block_type`,
+        # so the snippet keeps the live block's type.
+        self.block_type = self.content.raw_data[0]["type"] if self.content else ""
+        super().save(*args, **kwargs)
+
     def clean(self):
         super().clean()
         # The model StreamField does not enforce min_num/max_num outside the admin form.
@@ -240,7 +246,7 @@ class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMix
             raise ValidationError({"content": "A synced block holds exactly one block."})
 
     @property
-    def block_type(self):
+    def block_type_label(self) -> str:
         return self.content[0].block.label if self.content else ""
 
     def get_localized(self):
@@ -708,6 +714,11 @@ class PartnerRepackLinkLabel(models.TextChoices):
     LEARN_MORE = "learn_more", "Learn more"
 
 
+class PartnerRepackFallbackMode(models.TextChoices):
+    MESSAGE = "message", "Show a message, then let them download Firefox"
+    IMMEDIATE = "immediate", "Download Firefox straight away"
+
+
 class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
     """A partner's Firefox builds, offered to visitors who follow the partner's download link."""
 
@@ -721,6 +732,18 @@ class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
         max_length=60,
         unique=True,
         help_text="Used in the link firefox.com/get/?p=<link name>. Changing it breaks links already shared.",
+    )
+    fallback_mode = models.CharField(
+        "When there's no build for the visitor",
+        max_length=20,
+        choices=PartnerRepackFallbackMode,
+        default=PartnerRepackFallbackMode.MESSAGE,
+        help_text=(
+            "For visitors whose system or language isn't listed below. "
+            "Choose 'straight away' when this build is only for attribution. "
+            "Phones go straight to the app store. Visitors already using Firefox always see a message. "
+            "Visitors see a change within about 20 minutes."
+        ),
     )
     windows64_url = models.URLField(
         "Windows 64-bit link",
@@ -791,6 +814,7 @@ class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
     panels = [
         FieldPanel("name"),
         FieldPanel("slug"),
+        FieldPanel("fallback_mode", widget=forms.RadioSelect),
         MultiFieldPanel([FieldPanel("windows64_url"), FieldPanel("windows32_url"), FieldPanel("windows_languages")], heading="Windows"),
         MultiFieldPanel([FieldPanel("mac_url"), FieldPanel("mac_languages")], heading="Mac"),
         MultiFieldPanel([FieldPanel("linux_url"), FieldPanel("linux_languages")], heading="Linux"),

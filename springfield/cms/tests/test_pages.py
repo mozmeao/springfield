@@ -43,6 +43,7 @@ from springfield.cms.models import (
     ThanksPage,
 )
 from springfield.cms.models.base import MarketingAttributionMode
+from springfield.cms.tests.factories import WhatsNewIndexPageFactory, WhatsNewPage2026Factory
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
 
 
@@ -289,6 +290,32 @@ def test_stub_attribution_not_rendered_when_incomplete(free_form_page: FreeFormP
     assert html_el.get("data-stub-attribution-campaign") is None
     assert html_el.get("data-stub-attribution-campaign-override") is None
     assert html_el.get("data-stub-attribution-campaign-force") is None
+
+
+@pytest.mark.django_db
+def test_stub_attribution_rate_omitted_on_whats_new_page(minimal_site, rf, settings):
+    """An in-product page renders no sampling rate, which the attribution JS reads as 0."""
+    settings.STUB_ATTRIBUTION_RATE = 1
+    index = WhatsNewIndexPageFactory(parent=minimal_site.root_page)
+    page = WhatsNewPage2026Factory(parent=index)
+
+    response = page.serve(rf.get(page.get_full_url()))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("html").get("data-stub-attribution-rate") is None
+    assert any("mobile-attribution" in script["src"] for script in soup.find_all("script", src=True))
+
+
+@pytest.mark.django_db
+def test_stub_attribution_rate_rendered_on_free_form_page(free_form_page: FreeFormPage2026, rf, settings):
+    settings.STUB_ATTRIBUTION_RATE = 1
+
+    response = free_form_page.serve(rf.get(free_form_page.get_full_url()))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("html").get("data-stub-attribution-rate") == "1"
 
 
 @pytest.mark.django_db
@@ -640,6 +667,7 @@ def test_smart_window_without_v_product_serves_normally(smart_window_page: Smart
         ("allowed_territories", "US", True),
         ("allowed_territories", "CA", True),
         ("allowed_territories", "FR", True),
+        ("allowed_territories", "GB", True),
         ("allowed_territories", "DE", False),
         ("allowed_territories", None, False),
         ("never", "US", False),
@@ -1029,17 +1057,28 @@ def test_editor_is_warned_when_a_page_leads_with_conditional_blocks(free_form_pa
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("notification_headline", ["", "<p>Your Firefox is up to date.</p>"], ids=["message_only", "with_headline"])
-def test_editor_is_warned_when_a_notification_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, notification_headline, rf):
-    notification = {
-        "type": "notification",
-        "value": {"headline": notification_headline, "message": "<p>Firefox has been updated.</p>"},
-    }
-
+@pytest.mark.parametrize(
+    "leading_block",
+    [
+        pytest.param(
+            {"type": "notification", "value": {"headline": "", "message": "<p>Firefox has been updated.</p>"}},
+            id="notification_message_only",
+        ),
+        pytest.param(
+            {
+                "type": "notification",
+                "value": {"headline": "<p>Your Firefox is up to date.</p>", "message": "<p>Firefox has been updated.</p>"},
+            },
+            id="notification_with_headline",
+        ),
+        pytest.param({"type": "rich_text", "value": "<p>Firefox has been updated.</p>"}, id="rich_text"),
+    ],
+)
+def test_editor_is_warned_when_a_block_without_a_heading_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, leading_block, rf):
     warnings = save_page_and_collect_warnings(
         free_form_page,
         [
-            notification,
+            leading_block,
             conditional_intro_block("Firefox for Windows", ["windows"]),
             conditional_intro_block("Firefox for macOS", ["osx"]),
         ],

@@ -19,18 +19,19 @@ function initBlogTopicsScroll(filter) {
         nextBtn.hidden = !hasOverflow;
         if (!hasOverflow) return;
 
-        prevBtn.disabled = list.scrollLeft <= 0;
-        nextBtn.disabled =
-            list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
+        // scrollLeft runs from 0 to negative in right-to-left pages.
+        const scrolled = Math.abs(list.scrollLeft);
+        prevBtn.disabled = scrolled <= 1;
+        nextBtn.disabled = scrolled + list.clientWidth >= list.scrollWidth - 1;
     }
 
-    prevBtn.addEventListener('click', () => {
-        list.scrollBy({ left: -SCROLL_AMOUNT, behavior: 'smooth' });
-    });
+    function scrollInline(amount) {
+        const isRtl = getComputedStyle(list).direction === 'rtl';
+        list.scrollBy({ left: isRtl ? -amount : amount, behavior: 'smooth' });
+    }
 
-    nextBtn.addEventListener('click', () => {
-        list.scrollBy({ left: SCROLL_AMOUNT, behavior: 'smooth' });
-    });
+    prevBtn.addEventListener('click', () => scrollInline(-SCROLL_AMOUNT));
+    nextBtn.addEventListener('click', () => scrollInline(SCROLL_AMOUNT));
 
     list.addEventListener('scroll', update, { passive: true });
 
@@ -47,10 +48,10 @@ function initBlogTopicsScroll(filter) {
             selectedRect.left < listRect.left ||
             selectedRect.right > listRect.right
         ) {
-            list.scrollLeft =
-                selected.offsetLeft -
-                list.offsetLeft -
-                (list.clientWidth - selected.offsetWidth) / 2;
+            list.scrollLeft +=
+                selectedRect.left +
+                selectedRect.width / 2 -
+                (listRect.left + listRect.width / 2);
         }
     }
 }

@@ -113,6 +113,12 @@
     },
     {
       "files": [
+        "css/firefox/all-form/all-form.css"
+      ],
+      "name": "firefox_all_form"
+    },
+    {
+      "files": [
         "css/firefox/features/index.scss"
       ],
       "name": "firefox-features-index"
@@ -651,6 +657,12 @@
     },
     {
       "files": [
+        "js/firefox/all-form/all-form-init.js"
+      ],
+      "name": "firefox_all_form"
+    },
+    {
+      "files": [
         "js/libs/classlist.js",
         "js/libs/array-from.js",
         "js/base/uitour-lib.js",
@@ -895,6 +907,12 @@
         "js/cms/wagtailadmin-link-block.js"
       ],
       "name": "wagtailadmin-link-block"
+    },
+    {
+      "files": [
+        "js/cms/wagtailadmin-syncable-stream-block.js"
+      ],
+      "name": "wagtailadmin-syncable-stream-block"
     },
     {
       "files": [

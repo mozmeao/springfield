@@ -39,6 +39,29 @@ const options = {
     ]
 };
 
+const identifyingNameSnippets = ['forwarded', '-ip', 'remote-', 'via', '-user'];
+
+/**
+ * Sentry collects user info (which lets it infer IP addresses), cookies and
+ * request data unless told otherwise. Turn those off, and drop headers and
+ * query parameters whose names can identify a visitor.
+ * https://docs.sentry.io/platforms/javascript/configuration/options/#dataCollection
+ */
+const dataCollection = {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: {
+        request: { deny: identifyingNameSnippets },
+        response: { deny: identifyingNameSnippets }
+    },
+    httpBodies: [],
+    urlQueryParams: { deny: identifyingNameSnippets },
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false }
+};
+
 const SentryConsent = {
     /**
      * Enable tree shaking of unused Sentry JS integrations.
@@ -53,6 +76,7 @@ const SentryConsent = {
         const client = new BrowserClient({
             dsn: sentryDsn,
             sampleRate: 0.1,
+            dataCollection,
             transport: makeFetchTransport,
             stackParser: defaultStackParser,
             integrations: [
