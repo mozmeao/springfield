@@ -17,6 +17,7 @@ from django.urls import reverse
 import pytest
 import responses
 from bs4 import BeautifulSoup
+from sentry_sdk.utils import event_from_exception
 from wagtail.documents.models import Document
 from wagtail.models import Locale, Site
 
@@ -28,6 +29,7 @@ from springfield.cms.fixtures.contact_page_fixtures import (
 )
 from springfield.cms.models import SimpleRichTextPage
 from springfield.cms.models.pages import BASKET_CONTACT_BASIC_PATH, BASKET_CONTACT_ENTERPRISE_PATH, BASKET_INTAKE_PATH, ContactPage
+from springfield.settings import before_send
 
 pytestmark = [
     pytest.mark.django_db,
@@ -2437,9 +2439,11 @@ def test_contact_page_shows_error_message_on_basket_api_5xx(
 
 
 @responses.activate
+@patch("springfield.cms.models.pages.new_scope")
 @patch("springfield.cms.models.pages.capture_message")
 def test_contact_page_shows_error_message_and_reports_to_sentry_on_basket_api_4xx(
     mock_capture_message,
+    mock_new_scope,
     minimal_site: Site,
     rf: RequestFactory,
 ) -> None:
@@ -2484,6 +2488,49 @@ def test_contact_page_shows_error_message_and_reports_to_sentry_on_basket_api_4x
     mock_capture_message.assert_called_once()
     call_args = mock_capture_message.call_args
     assert "400" in call_args[0][0]
+    # The event says which form failed, never what was typed into it.
+    scope = mock_new_scope.return_value.__enter__.return_value
+    extras = {call.args[0]: call.args[1] for call in scope.set_extra.call_args_list}
+    assert extras == {
+        "page_id": page.pk,
+        "basket_form_id": "",
+        "basket_path": BASKET_CONTACT_ENTERPRISE_PATH,
+        "status_code": 400,
+    }
+
+
+@patch("django.forms.EmailField.clean", side_effect=TypeError("a bug in field cleaning"))
+def test_contact_page_validation_error_reaches_sentry_without_submitted_values(
+    mock_email_field_clean,
+    minimal_site: Site,
+    rf: RequestFactory,
+) -> None:
+    """An unexpected error while cleaning the form sends no frame vars, since Django's own frames hold the submitted value."""
+    index_page = minimal_site.root_page
+    page = ContactPage(
+        title="Validation Error Test",
+        slug="validation-error-test",
+        form_fields=get_form_field_variants(),
+        basket_api_path=BASKET_CONTACT_ENTERPRISE_PATH,
+        thank_you_message="<p>Thanks!</p>",
+    )
+    index_page.add_child(instance=page)
+    page.save_revision().publish()
+
+    submitted_email = "jane@acme.com"
+    request = rf.post(page.relative_url(minimal_site), {"first_name": "Jane", "business_email": submitted_email})
+    with pytest.raises(TypeError):
+        page.serve(request)
+    exc_info = (TypeError, mock_email_field_clean.side_effect, mock_email_field_clean.side_effect.__traceback__)
+    event, hint = event_from_exception(exc_info)
+    frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+    # Django's own form-cleaning frame holds the submitted value as `value`.
+    [clean_bound_field_frame] = [frame for frame in frames if frame["function"] == "_clean_bound_field"]
+    assert clean_bound_field_frame["vars"]["value"] == f"'{submitted_email}'"
+
+    output = before_send(event=event, hint=hint)
+
+    assert not any("vars" in frame for frame in output["exception"]["values"][0]["stacktrace"]["frames"])
 
 
 @responses.activate
