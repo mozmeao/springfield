@@ -1,0 +1,17 @@
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
+
+{% comment %}
+Wagtail's chooser results, plus a marker per active dropdown filter. The markers are replaced with every
+search, and announce it so the filters dropdown recounts them.
+{% endcomment %}
+{% include "wagtailimages/chooser/results.html" %}
+<div hidden data-controller="w-init" data-w-init-event-value="chooser-filters:change">
+    {% for field_id in active_filter_ids %}
+        <span data-w-active-filter-id="{{ field_id }}"></span>
+    {% endfor %}
+</div>
