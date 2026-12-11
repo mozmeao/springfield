@@ -28,6 +28,7 @@
 
 ## 2026-12-01
 
+- Article Detail pages have a new "Image" block for pictures inside the article text, with the usual image options including dark mode and mobile variants. A "Size" setting picks Default, which fills the article's content width, or Small (152x134) for spot illustrations.
 - Added Settings → API tokens, for creating tokens for Wagtail's page API. The API is off unless the `WAGTAIL_API_ENABLED` switch is on, and a token can only do what its owner can do in the CMS.
 - Smart Window pages show the "Try Smart Window" button in the UK. The "Show Smart Window button" option is now "US, Canada, France, and UK only", and pages already using it include UK visitors from when this deploys.
 
