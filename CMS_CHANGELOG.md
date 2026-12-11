@@ -1,4 +1,8 @@
 
+## 2026-12-11
+
+- Free Form 2026 and What's New 2026 pages can't start with a Sliding Carousel. The carousel has no heading of its own, so the page would have no main heading. Put a block with a heading, such as an Intro, before it. On a split layout this applies to the upper content; otherwise to the main content.
+
 ## 2026-12-08
 
 - On Free Form 2026 pages, a newly added Comparison Table, Cards List or Section shows a banner offering to reuse a Synced Block instead. The "Use a Synced …" button opens the Synced Block chooser showing only Synced Blocks of that type, and replaces the new block with the one you pick. The banner disappears once you start editing the block.

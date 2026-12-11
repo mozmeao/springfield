@@ -3696,14 +3696,17 @@ def test_sliding_carousel_block(index_page, placeholder_images, rf):
     upper = soup.find("div", class_="fl-split-page-upper")
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
+    assert len(soup.find_all("h1")) == 1
 
     for region in [upper, lower]:
-        carousel_el = region.find("div", class_="fl-sliding-carousel")
+        carousel = region.find("div", class_="fl-sliding-carousel")
+        # The page gives blocks without a heading block_level 1, so slide titles are h2.
+        assert {heading_element.name for heading_element in carousel.find_all(class_="fl-sliding-carousel-heading-text")} == {"h2"}
 
-        controls = carousel_el.find_all("li", class_="fl-sliding-carousel-control")
+        controls = carousel.find_all("li", class_="fl-sliding-carousel-control")
         assert len(controls) == len(slides)
 
-        slide_panels = carousel_el.find_all("div", class_="fl-sliding-carousel-slide")
+        slide_panels = carousel.find_all("div", class_="fl-sliding-carousel-slide")
         assert len(slide_panels) == len(slides)
 
         # First control is active
@@ -7282,6 +7285,8 @@ def test_form_content_block_hides_when_its_contact_page_is_unpublished(contact_p
         ],
     )
     contact_page_for_block.unpublish()
+    # Saving loaded the block values with the contact page still live, so read the page afresh as a request would.
+    page.refresh_from_db()
 
     main = render_main_element(page, rf)
 
