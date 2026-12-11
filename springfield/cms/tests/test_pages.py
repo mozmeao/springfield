@@ -24,6 +24,7 @@ from springfield.cms.fixtures.block_factories import notification_block, show_to
 from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_variants
 from springfield.cms.fixtures.button_fixtures import get_buttons_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_home_test_page
+from springfield.cms.fixtures.sliding_carousel_fixtures import get_sliding_carousel_test_page, get_sliding_carousel_variants
 from springfield.cms.fixtures.smart_window_page_fixtures import (
     get_smart_window_illustration_cards,
     get_smart_window_line_cards,
@@ -1162,3 +1163,16 @@ def test_article_index_page_renders_the_featured_image_alt(client, article_in_il
 
     soup = BeautifulSoup(client.get(index_page.url).content, "html.parser")
     assert soup.find("img", alt="Firefox on a laptop")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("upper_content_blocks, starting_field", [(1, "upper_content"), (0, "content")])
+def test_page_refuses_to_start_with_a_sliding_carousel(placeholder_images, upper_content_blocks, starting_field):
+    page = get_sliding_carousel_test_page()
+    carousel = get_sliding_carousel_variants()[0]
+    page.upper_content = [carousel] * upper_content_blocks
+    page.content = [carousel]
+
+    with pytest.raises(ValidationError) as excinfo:
+        page.clean()
+    assert list(excinfo.value.error_dict) == [starting_field]

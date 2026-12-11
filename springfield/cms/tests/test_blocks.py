@@ -3739,21 +3739,6 @@ def test_sliding_carousel_block(index_page, placeholder_images, rf):
             assert slide_panels[i].find("img")
 
 
-def test_sliding_carousel_block_on_a_single_column_page(index_page, placeholder_images, rf):
-    page = get_sliding_carousel_test_page()
-    page.upper_content = []
-
-    response = page.serve(rf.get(page.get_full_url()))
-
-    assert response.status_code == 200
-    soup = BeautifulSoup(response.content, "html.parser")
-    assert soup.find("div", class_="fl-split-page-upper") is None
-    assert len(soup.find_all("h1")) == 1
-    carousel = soup.find("div", class_="fl-sliding-carousel")
-    # Blocks without a heading get no block_level on a single-column page, so slide titles use the h2 fallback.
-    assert {heading_element.name for heading_element in carousel.find_all(class_="fl-sliding-carousel-heading-text")} == {"h2"}
-
-
 def test_smart_window_explainer_page(index_page, rf):
     intro_fixture = get_smart_window_explainer_intro()
     content_fixture = get_smart_window_explainer_content()
@@ -7300,6 +7285,8 @@ def test_form_content_block_hides_when_its_contact_page_is_unpublished(contact_p
         ],
     )
     contact_page_for_block.unpublish()
+    # Saving loaded the block values with the contact page still live, so read the page afresh as a request would.
+    page.refresh_from_db()
 
     main = render_main_element(page, rf)
 

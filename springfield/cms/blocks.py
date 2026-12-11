@@ -735,6 +735,11 @@ class SpringfieldStructValue(blocks.StructValue):
         show_to = self.get("show_to")
         return bool(show_to and show_to.has_conditions)
 
+    @property
+    def can_start_page(self) -> bool:
+        """True when the block may be the first on a page, which takes its h1 from its first heading block."""
+        return True
+
 
 class NotificationValue(SpringfieldStructValue):
     @property
@@ -4036,11 +4041,19 @@ class SlidingCarouselItemBlock(blocks.StructBlock):
         label_format = "{heading}"
 
 
+class SlidingCarouselValue(SpringfieldStructValue):
+    @property
+    def can_start_page(self) -> bool:
+        """The carousel has no heading of its own, so a page starting with it would miss the h1."""
+        return False
+
+
 class SlidingCarouselBlock(blocks.StructBlock):
     settings = CarouselSettings()
     slides = blocks.ListBlock(SlidingCarouselItemBlock(), min_num=2, max_num=6)
 
     class Meta:
+        value_class = SlidingCarouselValue
         template = "cms/blocks/sliding-carousel.html"
         label = "Sliding Carousel"
         label_format = "Sliding Carousel"
