@@ -80,6 +80,10 @@
 }
 
 @media (--viewport-below-md) {
+    .fl-tabs {
+        --tabs-inline-padding: var(--token-spacing-lg);
+    }
+
     .fl-tabs-tab:has(.fl-tabs-tab-icon) .fl-tabs-tab-label {
         block-size: 1px;
         border: 0;

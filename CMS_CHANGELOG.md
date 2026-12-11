@@ -35,6 +35,8 @@
 
 - Carousel and Sliding Carousel blocks have an Anchor ID in their Settings, so a button with an Anchor link can jump to them.
 - Icon pickers have a full-colour Proton VPN logo, next to the Brave, Chrome, Edge, Opera and Safari logos.
+- Browser Comparison Table on phones: with "Horizontal scroll", columns of plain text stay wide enough to read and the table scrolls sideways instead of breaking words. With "Stacked", every column looks the same: left-aligned, same-size logos, and the highlighted column's text no longer disappears. Plain-text values are a little smaller than the row titles.
+- Showcase tabs on Free Form and article pages have less padding at the sides on phones, so their content gets more room.
 
 ## 2026-11-25
 
