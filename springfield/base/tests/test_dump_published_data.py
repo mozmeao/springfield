@@ -10,18 +10,20 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 import pytest
+from taggit.models import TaggedItem
 from wagtail.contrib.redirects.models import Redirect
 from wagtail.fields import StreamField
 from wagtail.images.tests.utils import get_test_image_file
 from wagtail.models import Locale, Page, PageViewRestriction, Site
 
-from springfield.base.published_export import EXPORT_RULES
+from springfield.base.published_export import EXPORT_RULES, ExportContext, is_exported
 from springfield.blog.models.pages import BlogArticleAuthor, BlogArticlePage, BlogIndexPage, BlogTopicPage, HeroStyle
 from springfield.blog.models.snippets import BlogAuthor, BlogTopic
-from springfield.cms.models import BannerSnippet, NavigationSnippet, WhatsNewIndexPage
+from springfield.cms.models import BannerSnippet, NavigationSnippet, SmartWindowPage, WhatsNewIndexPage
 from springfield.cms.models.images import SpringfieldImage
 from springfield.cms.tests.conftest import minimal_site  # noqa: F401
 from springfield.cms.tests.factories import (
+    FreeFormPage2026Factory,
     SimpleRichTextPageFactory,
     StructuralPageFactory,
     WagtailUserFactory,
@@ -42,9 +44,14 @@ def rows_for(rows, label) -> dict[int, dict]:
     return {row["pk"]: row["fields"] for row in rows if row["model"] == label.lower()}
 
 
+def image_embed(image) -> str:
+    return f'<p><embed alt="" embedtype="image" format="fullwidth" id="{image.pk}"/></p>'
+
+
 def test_image_uploader_is_written_as_null_and_users_are_absent(tmp_path, minimal_site):  # noqa: F811
     uploader = WagtailUserFactory()
     image = SpringfieldImage.objects.create(title="Café ñ 日本", file=get_test_image_file(), uploaded_by_user=uploader)
+    SimpleRichTextPageFactory(parent=minimal_site.root_page, live=True, content=image_embed(image), slug="uses-image")
     rows = dump_rows(tmp_path)
     assert rows_for(rows, "cms.SpringfieldImage")[image.pk]["uploaded_by_user"] is None
     assert rows_for(rows, "cms.SpringfieldImage")[image.pk]["title"] == "Café ñ 日本"
@@ -215,3 +222,79 @@ def test_site_with_unexported_root_page_fails_the_export(tmp_path, minimal_site)
     Site.objects.create(hostname="other.example.com", port=80, root_page=draft)
     with pytest.raises(CommandError):
         dump_rows(tmp_path)
+
+
+def test_image_used_only_by_draft_page_is_not_exported(tmp_path, minimal_site):  # noqa: F811
+    image = SpringfieldImage.objects.create(title="Launch-Art-8e0d", file=get_test_image_file())
+    SimpleRichTextPageFactory(parent=minimal_site.root_page, live=False, content=image_embed(image), slug="draft")
+    rows = dump_rows(tmp_path)
+    assert image.pk not in rows_for(rows, "cms.SpringfieldImage")
+    assert "Launch-Art-8e0d" not in json.dumps(rows)
+
+
+def test_images_used_by_live_page_are_exported(tmp_path, minimal_site):  # noqa: F811
+    fk_image, block_image, rich_text_image = (SpringfieldImage.objects.create(title=title, file=get_test_image_file()) for title in "ABC")
+    blog_index = minimal_site.root_page.add_child(instance=BlogIndexPage(title="Blog", slug="blog", live=True))
+    video_block = ("video", {"video_url": "https://www.youtube.com/watch?v=abc", "alt": "Video", "poster": block_image})
+    content = [("media", [video_block]), ("text", image_embed(rich_text_image))]
+    topic = BlogTopic.objects.create(name="Topic", slug="topic", locale=Locale.get_default(), live=True)
+    article = BlogArticlePage(
+        title="Live", slug="live", hero_style=HeroStyle.TEXT_ONLY, topic=topic, image=fk_image, image_alt="Hero", content=content, live=True
+    )
+    blog_index.add_child(instance=article)
+    images = rows_for(dump_rows(tmp_path), "cms.SpringfieldImage")
+    assert {fk_image.pk, block_image.pk, rich_text_image.pk} <= images.keys()
+
+
+def test_image_used_by_live_snippet_is_exported(tmp_path):
+    image = SpringfieldImage.objects.create(title="Author photo", file=get_test_image_file())
+    BlogAuthor.objects.create(name="Author", slug="author", bio=image_embed(image), locale=Locale.get_default(), live=True)
+    assert image.pk in rows_for(dump_rows(tmp_path), "cms.SpringfieldImage")
+
+
+def test_stub_required_image_is_exported(tmp_path, minimal_site):  # noqa: F811
+    image = SpringfieldImage.objects.create(title="Smart Window", file=get_test_image_file())
+    smart_window = minimal_site.root_page.add_child(
+        instance=SmartWindowPage(
+            title="Smart Window", slug="smart-window", image=image, heading_text="<p>H</p>", subheading_text="<p>S</p>", live=False
+        )
+    )
+    SimpleRichTextPageFactory(parent=smart_window, live=True, slug="under-stub")
+    rows = dump_rows(tmp_path)
+    assert smart_window.pk in rows_for(rows, "cms.SmartWindowPage")
+    assert image.pk in rows_for(rows, "cms.SpringfieldImage")
+
+
+def test_image_used_only_in_stub_cleared_content_is_not_exported(tmp_path, minimal_site):  # noqa: F811
+    image = SpringfieldImage.objects.create(title="Stub-Art-3c7e", file=get_test_image_file())
+    stub = FreeFormPage2026Factory(parent=minimal_site.root_page, live=False, content=[("rich_text", f"<p>Stub-Text-3c7e</p>{image_embed(image)}")])
+    SimpleRichTextPageFactory(parent=stub, live=True, slug="under-stub")
+    rows = dump_rows(tmp_path)
+    assert rows_for(rows, "cms.FreeFormPage2026")[stub.pk]["content"] in ("[]", [])
+    assert image.pk not in rows_for(rows, "cms.SpringfieldImage")
+    assert "Stub-Text-3c7e" not in json.dumps(rows) and "Stub-Art-3c7e" not in json.dumps(rows)
+
+
+def test_tags_of_unused_images_are_absent(tmp_path, minimal_site):  # noqa: F811
+    unused = SpringfieldImage.objects.create(title="Unused", file=get_test_image_file())
+    unused.tags.add("Leaky-Tag-2d9f")
+    used = SpringfieldImage.objects.create(title="Used", file=get_test_image_file())
+    used.tags.add("Kept-Tag")
+    SimpleRichTextPageFactory(parent=minimal_site.root_page, live=True, content=image_embed(used), slug="uses-image")
+    rows = dump_rows(tmp_path)
+    assert "Leaky-Tag-2d9f" not in json.dumps(rows)
+    assert "Kept-Tag" in json.dumps(rows)
+
+
+def test_snippet_model_without_exported_ids_is_not_exported():
+    assert not is_exported(BannerSnippet, 1, ExportContext())
+
+
+def test_tagged_item_with_stale_content_type_is_dropped(tmp_path, minimal_site):  # noqa: F811
+    image = SpringfieldImage.objects.create(title="Stale", file=get_test_image_file())
+    image.tags.add("Stale-Tag-6a1c")
+    stale = TaggedItem.objects.filter(object_id=image.pk).first()
+    TaggedItem.objects.filter(pk=stale.pk).update(content_type=ContentType.objects.create(app_label="gone", model="gone"))
+    assert TaggedItem.objects.filter(pk=stale.pk).exists()
+    rows = dump_rows(tmp_path)
+    assert stale.pk not in rows_for(rows, "taggit.TaggedItem")

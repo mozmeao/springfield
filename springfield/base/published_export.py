@@ -4,9 +4,10 @@
 
 """Rules for which rows of each model go into the public SQLite export."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
+from itertools import chain
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -17,7 +18,9 @@ from django.db import models
 
 from taggit.models import TaggedItem
 from wagtail.fields import StreamField
-from wagtail.models import DraftStateMixin, Page, PageViewRestriction, Revision, Site
+from wagtail.models import DraftStateMixin, Page, PageViewRestriction, ReferenceIndex, Revision, Site
+
+FILE_MODELS: tuple[str, ...] = ("cms.SpringfieldImage", "wagtailimages.Image", "wagtaildocs.Document", "wagtailmedia.Media")
 
 
 @dataclass
@@ -33,13 +36,14 @@ class ExportContext:
     exported_snippet_ids: dict[type[models.Model], set[int]] = field(default_factory=dict)
     # Tags used by an exported taggit.TaggedItem row.
     exported_tag_ids: set[int] = field(default_factory=set)
+    # IDs of the objects that exported pages, stub pages and exported snippets refer to, by base content type ID.
     referenced_object_ids: dict[int, set[str]] = field(default_factory=dict)
     # "<label>.<field>" once for each stub page whose field kept its value.
     stub_fields_kept: list[str] = field(default_factory=list)
 
 
 def build_export_context() -> ExportContext:
-    """Work out which pages, snippets and tags are exported, and which pages are kept as stubs."""
+    """Work out which pages, snippets, files and tags are exported, and which pages are kept as stubs."""
     restricted_paths = tuple(PageViewRestriction.objects.values_list("page__path", flat=True))
     exported_paths = set()
     context = ExportContext()
@@ -69,18 +73,47 @@ def build_export_context() -> ExportContext:
                 required_snippet_ids = page_model._base_manager.filter(pk__in=kept_page_ids).values_list(page_field.attname, flat=True)
                 context.exported_snippet_ids[page_field.related_model].update(required_snippet_ids)
 
+    context.referenced_object_ids = collect_references(context)
     for content_type_id, object_id, tag_id in TaggedItem.objects.values_list("content_type_id", "object_id", "tag_id"):
-        if is_exported(ContentType.objects.get_for_id(content_type_id).model_class(), object_id, context):
+        if is_tagged_object_exported(content_type_id, object_id, context):
             context.exported_tag_ids.add(tag_id)
     return context
 
 
-def is_exported(model: type[models.Model], pk, context: ExportContext) -> bool:
+def collect_references(context: ExportContext) -> dict[int, set[str]]:
+    """Find the IDs of the objects that exported pages, stub pages and exported snippets refer to, by base content type ID."""
+    referenced_object_ids = defaultdict(set)
+    pages = Page.objects.filter(pk__in=context.exported_page_ids | context.stub_page_ids).specific().iterator()
+    snippets = (
+        obj for model, snippet_ids in context.exported_snippet_ids.items() for obj in model._base_manager.filter(pk__in=snippet_ids).iterator()
+    )
+    for obj in chain(pages, snippets):
+        if isinstance(obj, Page) and obj.pk in context.stub_page_ids:
+            clear_stub_content(obj)
+        for content_type_id, object_id, _model_path, _content_path in ReferenceIndex._extract_references_from_object(obj):
+            referenced_object_ids[content_type_id].add(object_id)
+    return referenced_object_ids
+
+
+def get_referenced_ids(model: type[models.Model], context: ExportContext) -> set[str]:
+    """The primary keys, as strings, of the rows of `model` that exported content refers to."""
+    return context.referenced_object_ids.get(ReferenceIndex._get_base_content_type(model).id, set())
+
+
+def is_tagged_object_exported(content_type_id: int, object_id: int, context: ExportContext) -> bool:
+    """Whether the object a taggit.TaggedItem row tags is exported; False when its model no longer exists."""
+    model = ContentType.objects.get_for_id(content_type_id).model_class()
+    return model is not None and is_exported(model, object_id, context)
+
+
+def is_exported(model: type[models.Model], pk: int | str, context: ExportContext) -> bool:
     """Whether the row of `model` with this primary key goes into the export."""
     if issubclass(model, Page):
         return pk in context.exported_page_ids
     if issubclass(model, DraftStateMixin):
-        return pk in context.exported_snippet_ids[model]
+        return pk in context.exported_snippet_ids.get(model, set())
+    if model._meta.label in FILE_MODELS:
+        return str(pk) in get_referenced_ids(model, context)
     return True
 
 
@@ -165,10 +198,20 @@ def linked_rows(model_label: str, *relation_names: str) -> ExportRule:
     return rows
 
 
+def file_rows(model_label: str) -> ExportRule:
+    """Build a rule that exports the rows of a file model that exported content refers to, in primary key order."""
+
+    def rows(context: ExportContext) -> Iterable[models.Model]:
+        model = apps.get_model(model_label)
+        return model._base_manager.filter(pk__in=get_referenced_ids(model, context)).order_by("pk").iterator()
+
+    return rows
+
+
 def tagged_item_rows(context: ExportContext) -> Iterator[TaggedItem]:
     """Export the taggit.TaggedItem rows whose tagged object is exported."""
     for tagged_item in TaggedItem.objects.order_by("pk").iterator():
-        if is_exported(ContentType.objects.get_for_id(tagged_item.content_type_id).model_class(), tagged_item.object_id, context):
+        if is_tagged_object_exported(tagged_item.content_type_id, tagged_item.object_id, context):
             yield tagged_item
 
 
@@ -287,6 +330,7 @@ EXPORT_RULES.update(
         "wagtailcore.Site": site_rows,
     }
 )
+EXPORT_RULES.update({model_label: file_rows(model_label) for model_label in FILE_MODELS})
 
 # Models that are deliberately left out of the export, with the reason.
 TRANSLATION_DATA_REASON = "Translation data may leak draft content"
