@@ -1,6 +1,6 @@
 ## 2026-12-14
 
-- Image uploads are limited to 20 million pixels (width × height), so a 5000 × 4000 photo reaches the limit. For an animated GIF every frame counts, so a 1000 × 1000 GIF can have at most 20 frames. SVGs have no pixel limit. The upload help text now suggests using a WebM video in an Animation block instead of an animated GIF.
+- Image uploads are limited to 20 million pixels (width × height), so a 5000 × 4000 PNG reaches the limit. JPEGs can go up to 25 million pixels, so photos from 24-megapixel cameras and phones are accepted. WebPs are limited to 12 million pixels, because they take more memory to resize. For an animated GIF every frame counts, so a 1000 × 1000 GIF can have at most 20 frames. SVGs have no pixel limit. The upload help text now suggests using a WebM video in an Animation block instead of an animated GIF.
 
 ## 2026-12-11
 

@@ -6,6 +6,7 @@ import json
 import os
 import re
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import models
@@ -192,7 +193,13 @@ class SanitizingWagtailImageField(WagtailImageField):
         # declared size costs nothing to render.
         if self._is_svg_file(uploaded_file):
             return
-        super().check_image_pixel_size(uploaded_file)
+        # Formats differ in how much memory they take to render per pixel, so some get their own cap.
+        default_max_image_pixels = self.max_image_pixels
+        self.max_image_pixels = settings.MAX_IMAGE_PIXELS_BY_FORMAT.get(uploaded_file.image.format_name, default_max_image_pixels)
+        try:
+            super().check_image_pixel_size(uploaded_file)
+        finally:
+            self.max_image_pixels = default_max_image_pixels
 
     def _is_svg_file(self, f) -> bool:
         """

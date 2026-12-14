@@ -222,6 +222,39 @@ def test_image_upload_accepts_a_gif_under_the_pixel_cap() -> None:
     assert "file" not in form.errors
 
 
+def make_jpeg(width: int, height: int) -> SimpleUploadedFile:
+    jpeg_bytes = BytesIO()
+    PillowImage.new("RGB", (width, height)).save(jpeg_bytes, format="JPEG")
+    return SimpleUploadedFile("photo.jpg", jpeg_bytes.getvalue(), content_type="image/jpeg")
+
+
+@override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000, MAX_IMAGE_PIXELS_BY_FORMAT={"jpeg": 2000})
+def test_image_upload_accepts_a_jpeg_over_the_default_cap_but_under_the_jpeg_cap() -> None:
+    form = get_image_form(SpringfieldImage)(data={}, files={"file": make_jpeg(40, 40)})
+
+    form.is_valid()
+    assert "file" not in form.errors
+
+
+@override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000, MAX_IMAGE_PIXELS_BY_FORMAT={"jpeg": 2000})
+def test_image_upload_refuses_a_jpeg_over_the_jpeg_cap() -> None:
+    form = get_image_form(SpringfieldImage)(data={}, files={"file": make_jpeg(50, 50)})
+
+    assert not form.is_valid()
+    assert form.has_error("file", code="file_too_many_pixels")
+
+
+@override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000, MAX_IMAGE_PIXELS_BY_FORMAT={"webp": 500})
+def test_image_upload_refuses_a_webp_over_the_webp_cap() -> None:
+    webp_bytes = BytesIO()
+    PillowImage.new("RGB", (25, 25)).save(webp_bytes, format="WEBP")
+    webp_file = SimpleUploadedFile("image.webp", webp_bytes.getvalue(), content_type="image/webp")
+    form = get_image_form(SpringfieldImage)(data={}, files={"file": webp_file})
+
+    assert not form.is_valid()
+    assert form.has_error("file", code="file_too_many_pixels")
+
+
 @override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
 def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap() -> None:
     # SVG renditions stay vector, so a large viewBox costs no raster memory.
