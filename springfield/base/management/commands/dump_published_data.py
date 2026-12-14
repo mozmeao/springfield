@@ -7,11 +7,7 @@ from pathlib import Path
 from django.core import serializers
 from django.core.management.base import BaseCommand
 
-from springfield.base.published_export import ExportContext, iter_export_objects
-
-
-def build_export_context() -> ExportContext:
-    return ExportContext()
+from springfield.base.published_export import build_export_context, iter_export_objects
 
 
 class Command(BaseCommand):

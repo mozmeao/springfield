@@ -4,20 +4,51 @@
 
 """Rules for which rows of each model go into the public SQLite export."""
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core import serializers
 from django.db import models
 
-from wagtail.models import Revision
+from wagtail.fields import StreamField
+from wagtail.models import Page, PageViewRestriction, Revision
 
 
 @dataclass
 class ExportContext:
     """What the export rules share while one export runs."""
+
+    # Live pages that are not under a view restriction.
+    exported_page_ids: set[int] = field(default_factory=set)
+    # Unrestricted, non-live ancestors of exported pages, kept so their descendants' URLs resolve.
+    stub_page_ids: set[int] = field(default_factory=set)
+    restricted_page_count: int = 0
+    exported_snippet_ids: dict[type[models.Model], set[int]] = field(default_factory=dict)
+    referenced_object_ids: dict[int, set[str]] = field(default_factory=dict)
+    # "<label>.<field>" once for each stub page whose field kept its value.
+    stub_fields_kept: list[str] = field(default_factory=list)
+
+
+def build_export_context() -> ExportContext:
+    """Work out which pages are exported and which are kept as stubs."""
+    restricted_paths = tuple(PageViewRestriction.objects.values_list("page__path", flat=True))
+    exported_paths = set()
+    context = ExportContext()
+    non_live_pages = {}
+    for page_id, path, live in Page.objects.values_list("id", "path", "live"):
+        if path.startswith(restricted_paths):
+            context.restricted_page_count += 1
+        elif live:
+            context.exported_page_ids.add(page_id)
+            exported_paths.add(path)
+        else:
+            non_live_pages[path] = page_id
+    ancestor_paths = {path[: Page.steplen * depth] for path in exported_paths for depth in range(1, len(path) // Page.steplen)}
+    context.stub_page_ids = {page_id for path, page_id in non_live_pages.items() if path in ancestor_paths}
+    return context
 
 
 ExportRule = Callable[[ExportContext], Iterable[models.Model]]
@@ -28,6 +59,51 @@ def all_rows(model_label: str) -> ExportRule:
 
     def rows(context: ExportContext) -> Iterable[models.Model]:
         return apps.get_model(model_label)._base_manager.order_by("pk").iterator()
+
+    return rows
+
+
+def page_rows(context: ExportContext) -> Iterator[Page]:
+    """Export the base rows of exported and stub pages, with their drafts and stub SEO text dropped."""
+    pages = Page.objects.filter(pk__in=context.exported_page_ids | context.stub_page_ids)
+    child_counts = Counter(path[: -Page.steplen] for path in pages.values_list("path", flat=True))
+    for page in pages.order_by("pk").iterator():
+        page.numchild = child_counts[page.path]
+        page.draft_title = page.title
+        page.has_unpublished_changes = False
+        if page.pk in context.stub_page_ids:
+            page.seo_title = ""
+            page.search_description = ""
+        yield page
+
+
+def clear_stub_content(page: Page) -> list[str]:
+    """Empty the fields a page model adds to Page, returning "<label>.<field>" for each one that must keep a value."""
+    kept_fields = []
+    for page_field in type(page)._meta.local_fields:
+        if page_field.name == "page_ptr":
+            continue
+        if isinstance(page_field, StreamField):
+            setattr(page, page_field.attname, [])
+        elif isinstance(page_field, (models.TextField, models.CharField)) and page_field.blank:
+            setattr(page, page_field.attname, "")
+        elif page_field.is_relation and page_field.null:
+            setattr(page, page_field.attname, None)
+        else:
+            kept_fields.append(f"{page._meta.label}.{page_field.name}")
+    return kept_fields
+
+
+def page_subclass_rows(model_label: str) -> ExportRule:
+    """Build a rule that exports a page model's rows for exported and stub pages, with stub content cleared."""
+
+    def rows(context: ExportContext) -> Iterator[Page]:
+        model = apps.get_model(model_label)
+        pages = model.objects.filter(pk__in=context.exported_page_ids | context.stub_page_ids)
+        for page in pages.order_by("pk").iterator():
+            if page.pk in context.stub_page_ids:
+                context.stub_fields_kept.extend(clear_stub_content(page))
+            yield page
 
     return rows
 
@@ -111,6 +187,12 @@ EXPORT_RULES: dict[str, ExportRule] = {
     ]
 }
 
+EXPORT_RULES["wagtailcore.Page"] = page_rows
+for model_label in EXPORT_RULES:
+    model = apps.get_model(model_label)
+    if issubclass(model, Page) and model is not Page:
+        EXPORT_RULES[model_label] = page_subclass_rows(model_label)
+
 # Models that are deliberately left out of the export, with the reason.
 TRANSLATION_DATA_REASON = "Translation data may leak draft content"
 UNREVIEWED_MODEL_REASON = "Not yet checked for unpublished or sensitive data, and not needed to seed a local database"
@@ -180,11 +262,15 @@ EXCLUDED_MODELS: dict[str, str] = {
 
 
 def null_excluded_relations(obj: models.Model, context: ExportContext) -> None:
-    """Set foreign keys to users and revisions to None, because neither is exported."""
+    """Set nullable foreign keys to None when they point at users, revisions or pages that are not exported."""
     excluded_related_models = (get_user_model(), Revision)
-    for field in obj._meta.concrete_fields:
-        if field.is_relation and field.null and field.related_model in excluded_related_models:
-            setattr(obj, field.attname, None)
+    for relation_field in obj._meta.concrete_fields:
+        if not (relation_field.is_relation and relation_field.null):
+            continue
+        if relation_field.related_model in excluded_related_models or (
+            issubclass(relation_field.related_model, Page) and getattr(obj, relation_field.attname) not in context.exported_page_ids
+        ):
+            setattr(obj, relation_field.attname, None)
 
 
 def iter_export_objects(context: ExportContext) -> Iterator[models.Model]:
