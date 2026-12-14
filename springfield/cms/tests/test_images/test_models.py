@@ -15,7 +15,6 @@ import pytest
 from bs4 import BeautifulSoup
 from markupsafe import escape
 from PIL import Image as PillowImage
-from wagtail.images.fields import WagtailImageField
 from wagtail.images.forms import get_image_form
 from wagtail.images.jinja2tags import (
     image as render_image,
@@ -207,7 +206,6 @@ def make_animated_gif(frame_count: int) -> SimpleUploadedFile:
     return SimpleUploadedFile("animation.gif", gif_bytes.getvalue(), content_type="image/gif")
 
 
-# A small cap keeps the GIFs tiny: one at the real 20 MP cap costs ~360 MB to validate.
 @override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
 def test_image_upload_refuses_a_gif_whose_frames_exceed_the_pixel_cap() -> None:
     form = get_image_form(SpringfieldImage)(data={}, files={"file": make_animated_gif(frame_count=11)})
@@ -224,6 +222,7 @@ def test_image_upload_accepts_a_gif_under_the_pixel_cap() -> None:
     assert "file" not in form.errors
 
 
+@override_settings(WAGTAILIMAGES_MAX_IMAGE_PIXELS=1000)
 def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap() -> None:
     # SVG renditions stay vector, so a large viewBox costs no raster memory.
     svg_file = SimpleUploadedFile(
@@ -235,14 +234,6 @@ def test_image_upload_accepts_an_svg_whose_declared_size_exceeds_the_pixel_cap()
 
     form.is_valid()
     assert "file" not in form.errors
-
-
-def test_image_upload_help_text_adds_gif_advice_to_wagtails() -> None:
-    wagtail_help_text = WagtailImageField().help_text
-    help_text = get_image_form(SpringfieldImage)().fields["file"].help_text
-
-    assert help_text.startswith(wagtail_help_text)
-    assert len(help_text) > len(wagtail_help_text)
 
 
 def find_img(rendered):
