@@ -1,4 +1,8 @@
 
+## 2026-12-14
+
+- The Video and Animation blocks are now "Video (with audio)" and "Animation (no audio)", and start by asking where the video lives: YouTube, an assets.mozilla.net link, or a video upload. This choice determines which other fields appear, and which are required. Aspect Ratio is now in the block's settings, along with Playback and Show pause button on Animation blocks.
+
 ## 2026-12-11
 
 - Free Form 2026 and What's New 2026 pages can't start with a Sliding Carousel. The carousel has no heading of its own, so the page would have no main heading. Put a block with a heading, such as an Intro, before it. On a split layout this applies to the upper content; otherwise to the main content.
