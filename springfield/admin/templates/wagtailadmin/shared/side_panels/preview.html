@@ -1,8 +1,9 @@
-{#
- This Source Code Form is subject to the terms of the Mozilla Public
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+This Source Code Form is subject to the terms of the Mozilla Public
  License, v. 2.0. If a copy of the MPL was not distributed with this
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
-#}
+{% endcomment %}
 
 {# POC override of Wagtail 8.1's preview panel: moves the mode select into the size toolbar. #}
 {% load i18n l10n wagtailadmin_tags %}
@@ -43,14 +44,21 @@
         {% block new_tab_button %}
             <a href="{{ preview_url }}?mode={{ object.default_preview_mode|urlencode }}" target="_blank" rel="noreferrer" class="w-preview__size-button" data-w-preview-target="newTab" data-action="w-preview#openPreviewInNewTab:prevent" aria-label="{% trans 'Preview in new tab' %}">{% icon name="link-external" %}</a>
         {% endblock %}
-        {# POC: the audience select sits beside the device sizes. #}
-        {% if has_multiple_modes %}
-            <label class="w-sr-only" for="id_preview_mode">Audience</label>
-            <select id="id_preview_mode" name="preview_mode" class="w-preview__mode-select" style="margin-inline-start: auto; max-width: 18rem;" data-w-preview-target="mode" data-action="w-preview#setPreviewMode">
-                {% for internal_name, display_name in object.preview_modes %}
-                    <option value="{{ internal_name }}"{% if internal_name == object.default_preview_mode %} selected{% endif %}>{{ display_name }}</option>
-                {% endfor %}
-            </select>
+        {# POC: an audience menu beside the device sizes. The hidden select stays as Wagtail's mode target. #}
+        {% if object.supports_audience_preview %}
+            <div class="audience-menu" data-audience-menu>
+                <button type="button" class="w-preview__size-button audience-menu__toggle" aria-haspopup="true" aria-expanded="false" aria-label="Preview audience" data-audience-menu-toggle>{% icon name="bars" %}</button>
+                <div class="audience-menu__list" role="menu" aria-label="Preview audience" hidden data-audience-menu-list>
+                    {% for internal_name, display_name in object.preview_modes %}
+                        <button type="button" role="menuitemradio" class="audience-menu__item" data-mode="{{ internal_name }}" aria-checked="{% if internal_name == object.default_preview_mode %}true{% else %}false{% endif %}">{{ display_name }}</button>
+                    {% endfor %}
+                </div>
+                <select id="id_preview_mode" name="preview_mode" hidden data-w-preview-target="mode" data-action="w-preview#setPreviewMode">
+                    {% for internal_name, display_name in object.preview_modes %}
+                        <option value="{{ internal_name }}"{% if internal_name == object.default_preview_mode %} selected{% endif %}>{{ display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
         {% endif %}
     </div>
 

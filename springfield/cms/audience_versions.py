@@ -8,6 +8,7 @@ Throwaway spike for the conditional blocks refactor. Audiences only know platfor
 exclude) and Firefox / not Firefox, so the whole visitor space is 5 platforms x 2 browsers.
 """
 
+from django.core.exceptions import ValidationError
 from django.forms import CheckboxSelectMultiple
 
 from wagtail import blocks
@@ -34,7 +35,7 @@ class AudienceValue(blocks.StructValue):
             parts.append(f"Not {names}" if self.get("platform_mode") == "exclude" else names)
         if self.get("browser"):
             parts.append(LABELS[self.get("browser")])
-        return " · ".join(parts) or "Everyone else"
+        return " · ".join(parts) or "Everyone"
 
     @property
     def condition_settings(self) -> dict:
@@ -96,6 +97,25 @@ class AudienceVersionsBlock(blocks.StructBlock):
             local_blocks = [("versions", blocks.ListBlock(version, min_num=1, label="", form_classname="audience-versions-list"))]
         super().__init__(local_blocks, **kwargs)
 
+    def clean(self, value):
+        """Reject a version that shares visitors with an earlier one: the live page would show both."""
+        value = super().clean(value)
+        versions = list(value["versions"])
+        errors = {}
+        for index, version in enumerate(versions):
+            for earlier_index, earlier in enumerate(versions[:index]):
+                shared = [visitor for visitor in VISITORS if version["audience"].matches(visitor) and earlier["audience"].matches(visitor)]
+                if shared:
+                    message = (
+                        f"Overlaps version {earlier_index + 1} ({earlier['audience'].describe()}): "
+                        f"{_describe_visitors(shared)} would see both versions."
+                    )
+                    errors[index] = blocks.StructBlockValidationError(block_errors={"audience": ValidationError(message)})
+                    break
+        if errors:
+            raise blocks.StructBlockValidationError(block_errors={"versions": blocks.list_block.ListBlockValidationError(block_errors=errors)})
+        return value
+
     class Meta:
         label = "Audience versions"
         icon = "group"
@@ -104,9 +124,11 @@ class AudienceVersionsBlock(blocks.StructBlock):
 
 
 def _describe_visitors(visitors) -> str:
+    by_browser = [[platform for platform, visitor_browser in visitors if visitor_browser == browser] for browser, _ in BROWSERS]
+    if by_browser[0] == by_browser[1] and len(visitors) < len(VISITORS):
+        return ", ".join(LABELS[platform] for platform in by_browser[0]) + " (any browser)"
     parts = []
-    for browser, browser_label in BROWSERS:
-        platforms = [platform for platform, visitor_browser in visitors if visitor_browser == browser]
+    for (browser, browser_label), platforms in zip(BROWSERS, by_browser, strict=True):
         if platforms:
             names = "all platforms" if len(platforms) == len(PLATFORMS) else ", ".join(LABELS[platform] for platform in platforms)
             parts.append(f"{browser_label} on {names}")

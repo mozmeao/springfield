@@ -1535,12 +1535,12 @@ class FreeFormPage2026(
             if block.block_type == "audience_versions"
         ]
 
+    supports_audience_preview = True
+
     @property
     def preview_modes(self):
         groups = self.audience_version_groups
-        if not groups:
-            return super().preview_modes
-        return [("", "All content"), *audience_preview_modes(groups)]
+        return [("", "All content"), *(audience_preview_modes(groups) if groups else [])]
 
     def serve_preview(self, request, mode_name):
         request.preview_visitor = visitor_from_mode(mode_name)
