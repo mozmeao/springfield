@@ -1,7 +1,7 @@
 
 ## 2026-12-11
 
-- Free Form 2026 and What's New 2026 pages can't start with a Sliding Carousel. The carousel has no heading of its own, so the page would have no main heading. Put a block with a heading, such as an Intro, before it. On a split layout this applies to the upper content; otherwise to the main content.
+- On Free Form 2026 and What's New 2026 pages, the page's main heading must come before any other heading. Only blocks that show no headings, such as a Notification, Rich Text without headings or a Button Row, can go above the first block with a heading. Saving is refused when a Sliding Carousel, Cards List, Topic List, Line Cards, Resources, Banner Snippet, Rich Text with headings, or a block whose heading is left blank sits above it. The check runs when you publish, not when you save a draft. The check runs from the upper content into the main content.
 
 ## 2026-12-08
 
@@ -65,6 +65,8 @@
 - Article pages have an optional Closing CTA (one Banner or Kit Banner) after the article text, and a Pre-footer group on the Settings tab to hide the pre-footer or change its image.
 - In dark mode, article text sits in a darker section.
 - Every field that sets where a QR code points is now called "QR Code URL", with the same help text: the QR Code block, Mobile Store Button / QR Code, Home Kit Banner, QR Code Modal Button, the Banner, QR Code and Floating QR Code snippets, and the page-level "Override QR Code URL". If you leave off `https://` it is added when you save, `http://` is changed to `https://`, and `tel:`, `mailto:` and `sms:` links are kept as they are. Anything else, like plain text, shows an error.
+- "Icon position" on buttons, nav links and tags, and the Roadmap button's icon position, now offer "Before text" and "After text". Existing buttons were converted and their icons stay on the same side. In right-to-left languages, "Before text" means the icon comes first in reading order.
+- The Roadmap "Learn more" button now shows its arrow icon.
 
 ## 2026-11-17
 

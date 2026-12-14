@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from springfield.cms.fixtures.base_fixtures import get_flare_blocks_docs_page, get_or_create_page, get_placeholder_images
+from springfield.cms.fixtures.block_factories import intro
 from springfield.cms.fixtures.button_fixtures import get_button_variants
 from springfield.cms.models import FreeFormPage2026
 
@@ -105,7 +106,18 @@ def get_topic_list_test_page() -> FreeFormPage2026:
         },
     )
 
-    page.upper_content = get_topic_list_upper_variants()
+    # Topic titles sit a level below the block, so an intro gives the page its h1.
+    page.upper_content = [
+        intro(
+            "topic-list-intro-0001",
+            heading_text="Topic List",
+            subheading_text="",
+            content_blocks=[],
+            media=[],
+            layout="vertical",
+        ),
+        *get_topic_list_upper_variants(),
+    ]
     page.content = get_topic_list_lower_variants()
     page.docs = (
         "<p>The Topic List block presents multiple topics with a navigable list of anchored sections. "
