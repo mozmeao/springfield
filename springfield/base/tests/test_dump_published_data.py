@@ -7,14 +7,18 @@ import json
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
+from django.core.management.base import CommandError
 
 import pytest
+from wagtail.contrib.redirects.models import Redirect
 from wagtail.fields import StreamField
 from wagtail.images.tests.utils import get_test_image_file
-from wagtail.models import Page, PageViewRestriction
+from wagtail.models import Locale, Page, PageViewRestriction, Site
 
 from springfield.base.published_export import EXPORT_RULES
-from springfield.cms.models import WhatsNewIndexPage
+from springfield.blog.models.pages import BlogArticleAuthor, BlogArticlePage, BlogIndexPage, BlogTopicPage, HeroStyle
+from springfield.blog.models.snippets import BlogAuthor, BlogTopic
+from springfield.cms.models import BannerSnippet, NavigationSnippet, WhatsNewIndexPage
 from springfield.cms.models.images import SpringfieldImage
 from springfield.cms.tests.conftest import minimal_site  # noqa: F401
 from springfield.cms.tests.factories import (
@@ -133,3 +137,81 @@ def test_restricted_non_live_parent_is_not_a_stub(tmp_path, minimal_site):  # no
     pages = rows_for(dump_rows(tmp_path), "wagtailcore.Page")
     assert minimal_site.root_page.pk in pages
     assert {parent.pk, child.pk}.isdisjoint(pages)
+
+
+def test_never_published_snippet_is_not_exported(tmp_path):
+    draft = BannerSnippet.objects.create(heading="Draft", content="Draft", locale=Locale.get_default(), live=False)
+    live = BannerSnippet.objects.create(heading="Live", content="Live", locale=Locale.get_default(), live=True)
+    banners = rows_for(dump_rows(tmp_path), "cms.BannerSnippet")
+    assert live.pk in banners
+    assert draft.pk not in banners
+
+
+def test_users_and_revisions_of_live_page_and_snippet_are_written_as_null(tmp_path, minimal_site):  # noqa: F811
+    editor = WagtailUserFactory()
+    page = minimal_site.root_page
+    page_revision = page.save_revision(user=editor)
+    Page.objects.filter(pk=page.pk).update(owner=editor, locked_by=editor, latest_revision=page_revision, live_revision=page_revision)
+    snippet = BannerSnippet.objects.create(heading="Live", content="Live", locale=Locale.get_default(), live=True)
+    snippet.save_revision(user=editor)
+    assert snippet.latest_revision_id is not None
+    rows = dump_rows(tmp_path)
+    page_fields = rows_for(rows, "wagtailcore.Page")[page.pk]
+    assert [page_fields[name] for name in ("owner", "locked_by", "latest_revision", "live_revision")] == [None] * 4
+    assert rows_for(rows, "cms.BannerSnippet")[snippet.pk]["latest_revision"] is None
+
+
+def test_required_topic_of_live_topic_page_is_exported(tmp_path, minimal_site):  # noqa: F811
+    topic = BlogTopic.objects.create(name="Draft topic", slug="draft-topic", locale=Locale.get_default(), live=False)
+    blog_index = minimal_site.root_page.add_child(instance=BlogIndexPage(title="Blog", slug="blog", live=True))
+    blog_index.add_child(instance=BlogTopicPage(title="Topic", slug="topic", topic=topic, live=True))
+    assert topic.pk in rows_for(dump_rows(tmp_path), "blog.BlogTopic")
+
+
+def test_stub_required_fk_to_draft_snippet_keeps_snippet(tmp_path, minimal_site):  # noqa: F811
+    topic = BlogTopic.objects.create(name="Draft topic", slug="draft-topic", locale=Locale.get_default(), live=False)
+    blog_index = minimal_site.root_page.add_child(instance=BlogIndexPage(title="Blog", slug="blog", live=True))
+    topic_page = blog_index.add_child(instance=BlogTopicPage(title="Topic", slug="topic", topic=topic, live=False))
+    SimpleRichTextPageFactory(parent=topic_page, live=True, slug="under-stub")
+    rows = dump_rows(tmp_path)
+    assert topic_page.pk in rows_for(rows, "blog.BlogTopicPage")
+    assert topic.pk in rows_for(rows, "blog.BlogTopic")
+
+
+def test_custom_navigation_pointing_at_draft_snippet_is_nulled(tmp_path, minimal_site):  # noqa: F811
+    navigation = NavigationSnippet.objects.create(name="Draft navigation", locale=Locale.get_default(), live=False)
+    page = SimpleRichTextPageFactory(parent=minimal_site.root_page, live=True, custom_navigation=navigation, slug="custom-navigation")
+    assert rows_for(dump_rows(tmp_path), "cms.SimpleRichTextPage")[page.pk]["custom_navigation"] is None
+
+
+def test_redirects_to_unexported_pages_are_dropped_link_redirects_kept(tmp_path, minimal_site):  # noqa: F811
+    draft = SimpleRichTextPageFactory(parent=minimal_site.root_page, live=False, slug="draft")
+    to_draft = Redirect.objects.create(old_path="/to-draft", redirect_page=draft)
+    to_link = Redirect.objects.create(old_path="/to-link", redirect_link="https://example.com")
+    redirects = rows_for(dump_rows(tmp_path), "wagtailredirects.Redirect")
+    assert to_link.pk in redirects
+    assert to_draft.pk not in redirects
+
+
+def test_author_link_of_draft_article_is_dropped(tmp_path, minimal_site):  # noqa: F811
+    author = BlogAuthor.objects.create(name="Author", slug="author", locale=Locale.get_default(), live=True)
+    topic = BlogTopic.objects.create(name="Topic", slug="topic", locale=Locale.get_default(), live=True)
+    blog_index = minimal_site.root_page.add_child(instance=BlogIndexPage(title="Blog", slug="blog", live=True))
+    live_article = blog_index.add_child(
+        instance=BlogArticlePage(title="Live", slug="live-article", hero_style=HeroStyle.TEXT_ONLY, topic=topic, live=True)
+    )
+    draft_article = blog_index.add_child(
+        instance=BlogArticlePage(title="Draft", slug="draft-article", hero_style=HeroStyle.TEXT_ONLY, topic=topic, live=False)
+    )
+    live_link = BlogArticleAuthor.objects.create(page=live_article, author=author)
+    draft_link = BlogArticleAuthor.objects.create(page=draft_article, author=author)
+    author_links = rows_for(dump_rows(tmp_path), "blog.BlogArticleAuthor")
+    assert live_link.pk in author_links
+    assert draft_link.pk not in author_links
+
+
+def test_site_with_unexported_root_page_fails_the_export(tmp_path, minimal_site):  # noqa: F811
+    draft = SimpleRichTextPageFactory(parent=minimal_site.root_page, live=False, slug="draft-root")
+    Site.objects.create(hostname="other.example.com", port=80, root_page=draft)
+    with pytest.raises(CommandError):
+        dump_rows(tmp_path)

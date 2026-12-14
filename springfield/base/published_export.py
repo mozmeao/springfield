@@ -10,11 +10,14 @@ from dataclasses import dataclass, field
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core import serializers
+from django.core.management.base import CommandError
 from django.db import models
 
+from taggit.models import TaggedItem
 from wagtail.fields import StreamField
-from wagtail.models import Page, PageViewRestriction, Revision
+from wagtail.models import DraftStateMixin, Page, PageViewRestriction, Revision, Site
 
 
 @dataclass
@@ -26,14 +29,17 @@ class ExportContext:
     # Unrestricted, non-live ancestors of exported pages, kept so their descendants' URLs resolve.
     stub_page_ids: set[int] = field(default_factory=set)
     restricted_page_count: int = 0
+    # Live snippets, plus snippets that an exported or stub page requires.
     exported_snippet_ids: dict[type[models.Model], set[int]] = field(default_factory=dict)
+    # Tags used by an exported taggit.TaggedItem row.
+    exported_tag_ids: set[int] = field(default_factory=set)
     referenced_object_ids: dict[int, set[str]] = field(default_factory=dict)
     # "<label>.<field>" once for each stub page whose field kept its value.
     stub_fields_kept: list[str] = field(default_factory=list)
 
 
 def build_export_context() -> ExportContext:
-    """Work out which pages are exported and which are kept as stubs."""
+    """Work out which pages, snippets and tags are exported, and which pages are kept as stubs."""
     restricted_paths = tuple(PageViewRestriction.objects.values_list("page__path", flat=True))
     exported_paths = set()
     context = ExportContext()
@@ -48,7 +54,34 @@ def build_export_context() -> ExportContext:
             non_live_pages[path] = page_id
     ancestor_paths = {path[: Page.steplen * depth] for path in exported_paths for depth in range(1, len(path) // Page.steplen)}
     context.stub_page_ids = {page_id for path, page_id in non_live_pages.items() if path in ancestor_paths}
+
+    rule_models = [apps.get_model(model_label) for model_label in EXPORT_RULES]
+    for model in rule_models:
+        if issubclass(model, DraftStateMixin) and not issubclass(model, Page):
+            context.exported_snippet_ids[model] = set(model._base_manager.filter(live=True).values_list("pk", flat=True))
+    # Stubs keep their required fields, so the snippets those point at are needed too.
+    kept_page_ids = context.exported_page_ids | context.stub_page_ids
+    for page_model in rule_models:
+        if not issubclass(page_model, Page):
+            continue
+        for page_field in page_model._meta.local_fields:
+            if page_field.is_relation and not page_field.null and page_field.related_model in context.exported_snippet_ids:
+                required_snippet_ids = page_model._base_manager.filter(pk__in=kept_page_ids).values_list(page_field.attname, flat=True)
+                context.exported_snippet_ids[page_field.related_model].update(required_snippet_ids)
+
+    for content_type_id, object_id, tag_id in TaggedItem.objects.values_list("content_type_id", "object_id", "tag_id"):
+        if is_exported(ContentType.objects.get_for_id(content_type_id).model_class(), object_id, context):
+            context.exported_tag_ids.add(tag_id)
     return context
+
+
+def is_exported(model: type[models.Model], pk, context: ExportContext) -> bool:
+    """Whether the row of `model` with this primary key goes into the export."""
+    if issubclass(model, Page):
+        return pk in context.exported_page_ids
+    if issubclass(model, DraftStateMixin):
+        return pk in context.exported_snippet_ids[model]
+    return True
 
 
 ExportRule = Callable[[ExportContext], Iterable[models.Model]]
@@ -106,6 +139,50 @@ def page_subclass_rows(model_label: str) -> ExportRule:
             yield page
 
     return rows
+
+
+def snippet_rows(model_label: str) -> ExportRule:
+    """Build a rule that exports a snippet model's exported rows, in primary key order."""
+
+    def rows(context: ExportContext) -> Iterable[models.Model]:
+        model = apps.get_model(model_label)
+        return model._base_manager.filter(pk__in=context.exported_snippet_ids[model]).order_by("pk").iterator()
+
+    return rows
+
+
+def linked_rows(model_label: str, *relation_names: str) -> ExportRule:
+    """Build a rule that exports the rows whose named relations all point at exported rows or are empty."""
+
+    def rows(context: ExportContext) -> Iterator[models.Model]:
+        model = apps.get_model(model_label)
+        relation_fields = [model._meta.get_field(relation_name) for relation_name in relation_names]
+        for obj in model._base_manager.order_by("pk").iterator():
+            related_keys = [(relation_field.related_model, getattr(obj, relation_field.attname)) for relation_field in relation_fields]
+            if all(related_pk is None or is_exported(related_model, related_pk, context) for related_model, related_pk in related_keys):
+                yield obj
+
+    return rows
+
+
+def tagged_item_rows(context: ExportContext) -> Iterator[TaggedItem]:
+    """Export the taggit.TaggedItem rows whose tagged object is exported."""
+    for tagged_item in TaggedItem.objects.order_by("pk").iterator():
+        if is_exported(ContentType.objects.get_for_id(tagged_item.content_type_id).model_class(), tagged_item.object_id, context):
+            yield tagged_item
+
+
+def tag_rows(context: ExportContext) -> Iterable[models.Model]:
+    """Export the taggit.Tag rows used by an exported taggit.TaggedItem row."""
+    return apps.get_model("taggit.Tag").objects.filter(pk__in=context.exported_tag_ids).order_by("pk").iterator()
+
+
+def site_rows(context: ExportContext) -> Iterator[Site]:
+    """Export every Site, failing if a site's root page is neither exported nor a stub."""
+    for site in Site.objects.order_by("pk").iterator():
+        if site.root_page_id not in context.exported_page_ids | context.stub_page_ids:
+            raise CommandError(f"The root page {site.root_page_id} of site {site} is not exported.")
+        yield site
 
 
 EXPORT_RULES: dict[str, ExportRule] = {
@@ -192,6 +269,24 @@ for model_label in EXPORT_RULES:
     model = apps.get_model(model_label)
     if issubclass(model, Page) and model is not Page:
         EXPORT_RULES[model_label] = page_subclass_rows(model_label)
+    elif issubclass(model, DraftStateMixin) and not issubclass(model, Page):
+        EXPORT_RULES[model_label] = snippet_rows(model_label)
+EXPORT_RULES.update(
+    {
+        "wagtailredirects.Redirect": linked_rows("wagtailredirects.Redirect", "redirect_page"),
+        "wagtailcore.GroupPagePermission": linked_rows("wagtailcore.GroupPagePermission", "page"),
+        "wagtailcore.WorkflowPage": linked_rows("wagtailcore.WorkflowPage", "page"),
+        "cms.PencilBannerPlacement": linked_rows("cms.PencilBannerPlacement", "page", "snippet"),
+        "cms.HomePagePencilBannerPlacement": linked_rows("cms.HomePagePencilBannerPlacement", "page", "snippet"),
+        "cms.ArticleThemePagePencilBannerPlacement": linked_rows("cms.ArticleThemePagePencilBannerPlacement", "page", "snippet"),
+        "cms.ArticleDetailPagePencilBannerPlacement": linked_rows("cms.ArticleDetailPagePencilBannerPlacement", "page", "snippet"),
+        "blog.TaggedBlogArticle": linked_rows("blog.TaggedBlogArticle", "content_object", "tag"),
+        "blog.BlogArticleAuthor": linked_rows("blog.BlogArticleAuthor", "page", "author"),
+        "taggit.TaggedItem": tagged_item_rows,
+        "taggit.Tag": tag_rows,
+        "wagtailcore.Site": site_rows,
+    }
+)
 
 # Models that are deliberately left out of the export, with the reason.
 TRANSLATION_DATA_REASON = "Translation data may leak draft content"
@@ -262,13 +357,13 @@ EXCLUDED_MODELS: dict[str, str] = {
 
 
 def null_excluded_relations(obj: models.Model, context: ExportContext) -> None:
-    """Set nullable foreign keys to None when they point at users, revisions or pages that are not exported."""
+    """Set nullable foreign keys to None when they point at users, revisions, or pages or snippets that are not exported."""
     excluded_related_models = (get_user_model(), Revision)
     for relation_field in obj._meta.concrete_fields:
         if not (relation_field.is_relation and relation_field.null):
             continue
-        if relation_field.related_model in excluded_related_models or (
-            issubclass(relation_field.related_model, Page) and getattr(obj, relation_field.attname) not in context.exported_page_ids
+        if relation_field.related_model in excluded_related_models or not is_exported(
+            relation_field.related_model, getattr(obj, relation_field.attname), context
         ):
             setattr(obj, relation_field.attname, None)
 
