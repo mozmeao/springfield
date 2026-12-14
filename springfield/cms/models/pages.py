@@ -48,6 +48,7 @@ from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.geo import get_country_from_request
 from springfield.base.i18n import normalize_language
 from springfield.base.waffle import switch
+from springfield.cms.audience_versions import AudienceVersionsBlock, audience_preview_modes, visitor_from_mode
 from springfield.cms.block_helpers import synced_block_anchor_errors
 from springfield.cms.blocks import (
     HEADING_TEXT_FEATURES,
@@ -1238,8 +1239,14 @@ class ArticleThemePage(UTMParamsMixin, AbstractSpringfieldCMSPage):
         return [snippet for snippet in snippets if snippet]
 
 
-UPPER_FREEFORM_PAGE_BLOCKS = get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=True)
-LOWER_FREEFORM_PAGE_BLOCKS = get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False)
+UPPER_FREEFORM_PAGE_BLOCKS = [
+    *get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=True),
+    ("audience_versions", AudienceVersionsBlock(child_blocks=get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=True), group="Intro")),
+]
+LOWER_FREEFORM_PAGE_BLOCKS = [
+    *get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False),
+    ("audience_versions", AudienceVersionsBlock(child_blocks=get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False), group="Main")),
+]
 SYNCED_BLOCK = ("synced_block", SyncedBlockChooserBlock(label="Synced Block", group="Main"))
 
 
@@ -1518,6 +1525,33 @@ class FreeFormPage2026(
         if self.type_scale == TypeScale.COMPACT:
             return TypeScale.COMPACT
         return super().get_type_scale()
+
+    @property
+    def audience_version_groups(self):
+        return [
+            block.value
+            for field_name in ("upper_content", "content")
+            for block in getattr(self, field_name) or []
+            if block.block_type == "audience_versions"
+        ]
+
+    @property
+    def preview_modes(self):
+        groups = self.audience_version_groups
+        if not groups:
+            return super().preview_modes
+        return [("", "All content"), *audience_preview_modes(groups)]
+
+    def serve_preview(self, request, mode_name):
+        request.preview_visitor = visitor_from_mode(mode_name)
+        return super().serve_preview(request, mode_name)
+
+    def get_preview_context(self, request, mode_name):
+        context = super().get_preview_context(request, mode_name)
+        if getattr(request, "preview_visitor", None):
+            # An audience mode shows the page as that visitor sees it: no "all content" indicators.
+            context["is_preview"] = False
+        return context
 
     def clean(self):
         super().clean()

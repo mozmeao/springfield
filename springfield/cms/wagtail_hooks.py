@@ -301,6 +301,13 @@ def register_routing_signals_menu_item():
 
 
 @hooks.register("insert_editor_js")
+def audience_versions_js():
+    """POC: inline the audience versions tabs script, so the spike needs no webpack build."""
+    script = (settings.ROOT_PATH / "springfield/cms/audience_versions.js").read_text()
+    return mark_safe(f"<script>{script}</script>")
+
+
+@hooks.register("insert_editor_js")
 def routing_condition_help_js():
     """Deliver the registry payload + condition-help JS to the page editor.
 

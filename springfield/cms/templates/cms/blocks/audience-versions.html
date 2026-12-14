@@ -1,0 +1,24 @@
+{#
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{# POC: an audience preview mode renders only the version that visitor sees, unwrapped. #}
+{% set visitor = request.preview_visitor if request else none %}
+{% if visitor %}
+  {% set version = value.version_for(visitor) %}
+  {% if version %}
+    {% for block in version.content %}
+      {% include_block block %}
+    {% endfor %}
+  {% endif %}
+{% else %}
+  {% for version in value.versions %}
+    <include:conditional-display condition_settings="{{ version.audience.condition_settings }}">
+      {% for block in version.content %}
+        {% include_block block %}
+      {% endfor %}
+    </include:conditional-display>
+  {% endfor %}
+{% endif %}
