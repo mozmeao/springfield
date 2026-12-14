@@ -34,6 +34,8 @@ class ExportContext:
     restricted_page_count: int = 0
     # Live snippets, plus snippets that an exported or stub page requires.
     exported_snippet_ids: dict[type[models.Model], set[int]] = field(default_factory=dict)
+    # Non-live snippets that are exported only because a stub page requires them.
+    unpublished_snippet_ids_kept_for_stubs: dict[type[models.Model], set[int]] = field(default_factory=dict)
     # Tags used by an exported taggit.TaggedItem row.
     exported_tag_ids: set[int] = field(default_factory=set)
     # IDs of the objects that exported pages, stub pages and exported snippets refer to, by base content type ID.
@@ -64,14 +66,18 @@ def build_export_context() -> ExportContext:
         if issubclass(model, DraftStateMixin) and not issubclass(model, Page):
             context.exported_snippet_ids[model] = set(model._base_manager.filter(live=True).values_list("pk", flat=True))
     # Stubs keep their required fields, so the snippets those point at are needed too.
-    kept_page_ids = context.exported_page_ids | context.stub_page_ids
+    snippet_ids_required_by_stubs = defaultdict(set)
     for page_model in rule_models:
         if not issubclass(page_model, Page):
             continue
         for page_field in page_model._meta.local_fields:
             if page_field.is_relation and not page_field.null and page_field.related_model in context.exported_snippet_ids:
-                required_snippet_ids = page_model._base_manager.filter(pk__in=kept_page_ids).values_list(page_field.attname, flat=True)
-                context.exported_snippet_ids[page_field.related_model].update(required_snippet_ids)
+                required_snippet_ids = page_model._base_manager.values_list(page_field.attname, flat=True)
+                context.exported_snippet_ids[page_field.related_model].update(required_snippet_ids.filter(pk__in=context.exported_page_ids))
+                snippet_ids_required_by_stubs[page_field.related_model].update(required_snippet_ids.filter(pk__in=context.stub_page_ids))
+    for snippet_model, snippet_ids in snippet_ids_required_by_stubs.items():
+        context.unpublished_snippet_ids_kept_for_stubs[snippet_model] = snippet_ids - context.exported_snippet_ids[snippet_model]
+        context.exported_snippet_ids[snippet_model].update(snippet_ids)
 
     context.referenced_object_ids = collect_references(context)
     for content_type_id, object_id, tag_id in TaggedItem.objects.values_list("content_type_id", "object_id", "tag_id"):

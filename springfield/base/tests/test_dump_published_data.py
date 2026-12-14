@@ -121,7 +121,7 @@ def test_stub_seo_fields_are_cleared(tmp_path, minimal_site):  # noqa: F811
     stub = StructuralPageFactory(
         parent=minimal_site.root_page, live=False, slug="stub", seo_title="Secret-SEO-91c2", search_description="Secret-Desc-91c2"
     )
-    SimpleRichTextPageFactory(parent=stub, live=True)
+    SimpleRichTextPageFactory(parent=stub, live=True, slug="under-stub")
     rows = dump_rows(tmp_path)
     assert rows_for(rows, "wagtailcore.Page")[stub.pk]["seo_title"] == ""
     assert "Secret-SEO-91c2" not in json.dumps(rows) and "Secret-Desc-91c2" not in json.dumps(rows)
@@ -298,3 +298,62 @@ def test_tagged_item_with_stale_content_type_is_dropped(tmp_path, minimal_site):
     assert TaggedItem.objects.filter(pk=stale.pk).exists()
     rows = dump_rows(tmp_path)
     assert stale.pk not in rows_for(rows, "taggit.TaggedItem")
+
+
+def dump_report(tmp_path) -> str:
+    report = io.StringIO()
+    call_command("dump_published_data", output=str(tmp_path / "report.jsonl"), stdout=report)
+    return report.getvalue()
+
+
+def test_report_lists_stub_pages(tmp_path, minimal_site):  # noqa: F811
+    stub = StructuralPageFactory(parent=minimal_site.root_page, live=False, slug="structure")
+    SimpleRichTextPageFactory(parent=stub, live=True, slug="under-stub")
+    assert f"Stub page {stub.pk} {stub.url_path} (" in dump_report(tmp_path)
+
+
+def test_report_counts_view_restricted_pages_and_partial_exports(tmp_path, minimal_site):  # noqa: F811
+    restricted = SimpleRichTextPageFactory(parent=minimal_site.root_page, live=True, slug="private")
+    PageViewRestriction.objects.create(page=restricted, restriction_type=PageViewRestriction.LOGIN)
+    SpringfieldImage.objects.create(title="Unused", file=get_test_image_file())
+    report = dump_report(tmp_path)
+    assert "View-restricted pages dropped: 1" in report
+    assert "wagtailcore.Page: exported " in report
+    assert "cms.SpringfieldImage: exported 0 of 1" in report
+
+
+def test_report_summarises_kept_stub_fields_once_per_field(tmp_path, minimal_site):  # noqa: F811
+    topic = BlogTopic.objects.create(name="Draft topic", slug="draft-topic", locale=Locale.get_default(), live=False)
+    blog_index = minimal_site.root_page.add_child(instance=BlogIndexPage(title="Blog", slug="blog", live=True))
+    for slug in ("first", "second"):
+        stub = blog_index.add_child(instance=BlogTopicPage(title=slug, slug=slug, topic=topic, live=False))
+        SimpleRichTextPageFactory(parent=stub, live=True, slug=f"under-{slug}")
+    report = dump_report(tmp_path)
+    assert report.count("Kept required field on stub: blog.BlogTopicPage.topic") == 1
+    assert "blog.BlogTopicPage.topic (2 pages)" in report
+
+
+def test_report_counts_streamfield_reference_to_dropped_snippet(tmp_path, minimal_site):  # noqa: F811
+    draft_topic = BlogTopic.objects.create(name="Draft topic", slug="draft-topic", locale=Locale.get_default(), live=False)
+    minimal_site.root_page.add_child(
+        instance=BlogIndexPage(
+            title="Blog",
+            slug="blog",
+            live=True,
+            featured_topics=[{"type": "topic", "value": draft_topic.pk}],
+        )
+    )
+    assert "Dangling content references: 1" in dump_report(tmp_path)
+
+
+def test_report_lists_unpublished_snippets_kept_only_for_stubs(tmp_path, minimal_site):  # noqa: F811
+    stub_topic, live_page_topic = (
+        BlogTopic.objects.create(name=slug, slug=slug, locale=Locale.get_default(), live=False) for slug in ("stub-topic", "live-page-topic")
+    )
+    blog_index = minimal_site.root_page.add_child(instance=BlogIndexPage(title="Blog", slug="blog", live=True))
+    stub = blog_index.add_child(instance=BlogTopicPage(title="Stub", slug="stub", topic=stub_topic, live=False))
+    SimpleRichTextPageFactory(parent=stub, live=True, slug="under-stub")
+    blog_index.add_child(instance=BlogTopicPage(title="Live", slug="live", topic=live_page_topic, live=True))
+    report = dump_report(tmp_path)
+    assert f"Kept unpublished snippet for stub: blog.BlogTopic {stub_topic.pk}\n" in report
+    assert f"Kept unpublished snippet for stub: blog.BlogTopic {live_page_topic.pk}\n" not in report
