@@ -18,13 +18,13 @@ from bs4 import BeautifulSoup
 from wagtail import hooks
 from wagtail.models import Site
 
+from springfield.cms.block_helpers import page_start_errors
 from springfield.cms.blocks import UI_TOUR_CLASSES, UITOUR_BUTTON_SMART_WINDOW
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.block_factories import notification_block, show_to_value
 from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_variants
 from springfield.cms.fixtures.button_fixtures import get_buttons_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_home_test_page
-from springfield.cms.fixtures.sliding_carousel_fixtures import get_sliding_carousel_test_page, get_sliding_carousel_variants
 from springfield.cms.fixtures.smart_window_page_fixtures import (
     get_smart_window_illustration_cards,
     get_smart_window_line_cards,
@@ -32,6 +32,7 @@ from springfield.cms.fixtures.smart_window_page_fixtures import (
     get_smart_window_test_page,
     get_smart_window_testimonial_cards,
 )
+from springfield.cms.fixtures.snippet_fixtures import get_banner_snippet
 from springfield.cms.fixtures.thanks_page_fixtures import get_download_support
 from springfield.cms.middleware import CurrentRequestMiddleware
 from springfield.cms.models import (
@@ -1165,14 +1166,79 @@ def test_article_index_page_renders_the_featured_image_alt(client, article_in_il
     assert soup.find("img", alt="Firefox on a laptop")
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("upper_content_blocks, starting_field", [(1, "upper_content"), (0, "content")])
-def test_page_refuses_to_start_with_a_sliding_carousel(placeholder_images, upper_content_blocks, starting_field):
-    page = get_sliding_carousel_test_page()
-    carousel = get_sliding_carousel_variants()[0]
-    page.upper_content = [carousel] * upper_content_blocks
-    page.content = [carousel]
+HEADING_BLOCK = {"type": "intro", "value": {"heading": {"heading_text": "<p>Page heading</p>"}}}
+NOTIFICATION_BLOCK = {"type": "notification", "value": {"message": "<p>Notice</p>"}}
+BLANK_HEADING_BLOCK = {"type": "intro", "value": {"heading": {"heading_text": ""}}}
 
-    with pytest.raises(ValidationError) as excinfo:
-        page.clean()
-    assert list(excinfo.value.error_dict) == [starting_field]
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "first_block",
+    [
+        {"type": "sliding_carousel", "value": {}},
+        {"type": "cards_list", "value": {}},
+        {"type": "topic_list", "value": {}},
+        {"type": "line_cards", "value": {}},
+        {"type": "resources", "value": {}},
+        {"type": "rich_text", "value": "<h2>Rich text heading</h2>"},
+        BLANK_HEADING_BLOCK,
+    ],
+    ids=lambda first_block: first_block["type"],
+)
+@pytest.mark.parametrize("starting_field", ["upper_content", "content"])
+def test_page_start_errors_refuse_a_block_above_the_main_heading(free_form_page, first_block, starting_field):
+    if starting_field == "upper_content":
+        free_form_page.upper_content = [first_block]
+        free_form_page.content = [HEADING_BLOCK]
+    else:
+        free_form_page.content = [first_block, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors) == [starting_field]
+    assert list(errors[starting_field]) == [0]
+
+
+@pytest.mark.django_db
+def test_page_start_errors_refuse_a_banner_snippet_above_the_main_heading(free_form_page):
+    free_form_page.content = [{"type": "banner_snippet", "value": get_banner_snippet().pk}, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors["content"]) == [0]
+
+
+@pytest.mark.django_db
+def test_page_start_errors_refuse_a_block_after_a_notification(free_form_page):
+    free_form_page.content = [NOTIFICATION_BLOCK, {"type": "cards_list", "value": {}}, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors["content"]) == [1]
+
+
+@pytest.mark.django_db
+def test_page_start_errors_carry_on_from_the_upper_content_to_the_content(free_form_page):
+    free_form_page.upper_content = [NOTIFICATION_BLOCK]
+    free_form_page.content = [{"type": "cards_list", "value": {}}, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors) == ["content"]
+    assert list(errors["content"]) == [0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "leading_blocks",
+    [
+        [HEADING_BLOCK],
+        [NOTIFICATION_BLOCK, HEADING_BLOCK],
+        [{"type": "rich_text", "value": "<p>Paragraphs only</p>"}, HEADING_BLOCK],
+    ],
+    ids=["heading", "notification", "rich_text_without_headings"],
+)
+def test_page_start_errors_accept_blocks_without_headings_above_the_main_heading(free_form_page, leading_blocks):
+    free_form_page.content = [*leading_blocks, {"type": "cards_list", "value": {}}]
+
+    assert page_start_errors(free_form_page.upper_content, free_form_page.content) == {}

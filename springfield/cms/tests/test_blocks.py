@@ -1761,7 +1761,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
 
-    for region_name, region, variants in [("upper", upper, upper_variants), ("lower", lower, lower_variants)]:
+    # The upper region opens with an intro, so its topic lists start at block 2.
+    for region_name, region, variants, first_block_number in [("upper", upper, upper_variants, 2), ("lower", lower, lower_variants, 1)]:
         topic_lists = region.find_all("div", class_="fl-topic-list")
         assert len(topic_lists) == len(variants)
 
@@ -1800,7 +1801,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
                 button_elements = section.find_all("a", class_="fl-button")
                 for button_index, button in enumerate(buttons):
                     button_element = button_elements[button_index]
-                    cta_position = f"{region_name}-block-{block_index + 1}-topic_list.topic-{topic_index + 1}.button-{button_index + 1}"
+                    block_position = f"{region_name}-block-{first_block_number + block_index}-topic_list"
+                    cta_position = f"{block_position}.topic-{topic_index + 1}.button-{button_index + 1}"
                     cta_text = f"{heading_text.strip()} - {button['value']['custom_label'].strip()}"
                     assert_button_attributes(
                         button_element=button_element,

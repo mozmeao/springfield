@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from springfield.cms.fixtures.base_fixtures import get_flare_blocks_docs_page, get_or_create_page
+from springfield.cms.fixtures.block_factories import intro
 from springfield.cms.models import FreeFormPage2026
 
 ENTERPRISE_DOWNLOAD_SECTION_HEADING = '<p data-block-key="ed26s">Enterprise downloads</p>'
@@ -57,7 +58,18 @@ def get_enterprise_download_test_page() -> FreeFormPage2026:
         },
     )
 
-    page.upper_content = [get_enterprise_download(center_content=False)]
+    # The block's own heading is an h2, so an intro gives the page its h1.
+    page.upper_content = [
+        intro(
+            "ed000000-0000-0000-0000-000000000000",
+            heading_text="Enterprise Download",
+            subheading_text="",
+            content_blocks=[],
+            media=[],
+            layout="vertical",
+        ),
+        get_enterprise_download(center_content=False),
+    ]
     page.content = [
         get_enterprise_download(
             block_id="ed000002-0000-0000-0000-000000000002",
