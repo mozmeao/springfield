@@ -73,7 +73,7 @@ def _link(custom_url="https://mozilla.org"):
     }
 
 
-def _button_settings(uid, icon="", icon_position="right", theme=""):
+def _button_settings(uid, icon="", icon_position="after", theme=""):
     return {"theme": theme, "icon": icon, "icon_position": icon_position, "analytics_id": uid}
 
 
@@ -110,7 +110,7 @@ def _build_upper_content():
     fxa_button = {
         "type": "fxa_button",
         "value": {
-            "settings": _button_settings(UID["fxa"], icon="single-user", icon_position="left", theme="ghost"),
+            "settings": _button_settings(UID["fxa"], icon="single-user", icon_position="before", theme="ghost"),
             "pretranslated_label": None,
             "custom_label": "Log in",
         },
@@ -122,7 +122,7 @@ def _build_upper_content():
             "settings": {
                 "theme": "",
                 "icon": "downloads",
-                "icon_position": "right",
+                "icon_position": "after",
                 "analytics_id": UID["download"],
                 "show_default_browser_checkbox": False,
             },
