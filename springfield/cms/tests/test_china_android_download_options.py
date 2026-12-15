@@ -39,6 +39,16 @@ def android_download_page(minimal_site):
 
 
 @pytest.fixture
+def all_options_download_page(android_download_page):
+    return DownloadPageFactory(
+        parent=android_download_page,
+        slug="all-options",
+        platform="android",
+        show_all_android_download_options=True,
+    )
+
+
+@pytest.fixture
 def channel_links(settings):
     settings.MI_STORE_FIREFOX_LINK = XIAOMI_GETAPPS_LINK
     settings.HUAWEI_APPGALLERY_FIREFOX_LINK = HUAWEI_APPGALLERY_LINK
@@ -248,3 +258,27 @@ def test_visitor_in_china_gets_google_play_from_the_app_store_banner_when_the_sw
 
     assert banner.select_one("a.show-android")["href"].startswith(GOOGLE_PLAY_PREFIX)
     assert banner.select_one("p.show-android") is not None
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_outside_china_gets_the_official_google_play_badge_on_the_android_download_page(android_download_page, channel_links, client):
+    soup = get_soup(client, path="/en-US/download/android/", country_code="US")
+
+    assert len(find_official_google_play_badges(soup)) == 1
+    assert soup.select_one(".fl-android-download-options") is None
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=False)
+def test_visitor_outside_china_gets_every_android_download_option_on_a_page_showing_all_of_them_when_the_switch_is_off(
+    all_options_download_page, channel_links, client
+):
+    actions = get_soup(client, path=all_options_download_page.url, country_code="US").select_one(".download-page-actions")
+
+    links = actions.select(".fl-android-download-options a")
+    assert len(links) == 4
+    assert_store_badge(links[0], href_prefix=GOOGLE_PLAY_PREFIX, logo="logo-google-play.svg", cta_text="Play Store")
+    assert links[0]["id"] == "playStoreLink-primary"
+    assert_store_badge(links[1], href_prefix=XIAOMI_GETAPPS_LINK, logo="logo-xiaomi-getapps.svg", cta_text="Xiaomi GetApps")
+    assert_store_badge(links[2], href_prefix=HUAWEI_APPGALLERY_LINK, logo="logo-huawei-appgallery.svg", cta_text="Huawei AppGallery")
+    assert links[3]["href"] == APK_LINK
+    assert links[3]["data-cta-position"] == "download-intro"
