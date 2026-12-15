@@ -31,6 +31,7 @@
 
 {% block content %}
 {# this will use freeform2026 template once it heads to the CMS. #}
+{% set campaign = (utm_parameters or {}).get("utm_campaign", "firefox-mobile") %}
 <div class="fl-page fl-freeform-page">
   <div class="fl-main has-gradient-bottom">
     <div class="fl-split-page-upper has-gradient-bottom">
@@ -47,13 +48,12 @@
             subheading_text="{% if LANG == 'en-US' %}The browser you trust, built for life on the go.{% else %}{{ ftl('browsers-mobile-firefox-mobile-adapts-to-you') }}{% endif %}"
           />
         </content:heading>
-        <content:store_buttons>
-          {% set campaign = (utm_parameters or {}).get("utm_campaign", "firefox-mobile") %}
-          {% set android_url = play_store_url('firefox', campaign) %}
-          {% set ios_url = app_store_url('firefox', campaign) %}
-          {{ google_play_button(href=android_url, id="android-download", class_name="fl-store-button android-download") }}
-          {{ apple_app_store_button(href=ios_url, id="ios-download", class_name="fl-store-button ios-download") }}
-        </content:store_buttons>
+        <content:android_button>
+          {{ google_play_button(href=play_store_url('firefox', campaign), id="android-download", class_name="fl-store-button android-download") }}
+        </content:android_button>
+        <content:ios_button>
+          {{ apple_app_store_button(href=app_store_url('firefox', campaign), id="ios-download", class_name="fl-store-button ios-download") }}
+        </content:ios_button>
         <content:mobile_image>
           <img src="{{ static('img/firefox/flare/firefox-for-mobile_hero.png') }}" alt="Firefox for Mobile" />
         </content:mobile_image>
