@@ -1,0 +1,35 @@
+name: Browser Comparison Table text variants
+context:
+  # Plain-text cells, in each mobile behaviour, with an all-empty spacer row last
+  variants:
+    - title: Horizontal scroll
+      testid: scroll
+      mobile_behavior: scroll
+    - title: Stacked
+      testid: stacked
+      mobile_behavior: stacked
+  header_cells:
+    - ""
+    - Firefox
+    - Chrome
+    - Microsoft Edge
+  text_rows:
+    - label: Price
+      cells:
+        - Free
+        - Free
+        - Free
+    - label: Built by
+      cells:
+        - Mozilla, a non-profit
+        - Google, an advertising company
+        - Microsoft
+  result_rows:
+    - label: Blocks trackers by default
+      results:
+        - icon_name: checkmark-circle-fill
+          label: "Yes"
+        - icon_name: close-circle
+          label: "No"
+        - icon_name: circle-semi-filled
+          label: Limited

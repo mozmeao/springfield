@@ -40,8 +40,13 @@
 .fl-browser-comparison-table thead th,
 .fl-browser-comparison-table thead td {
     font-weight: var(--fl-theme-heading-font-weight);
-    min-inline-size: 200px;
     text-transform: uppercase;
+}
+
+@media (--viewport-md-up) {
+    .fl-browser-comparison-table thead :is(th, td) {
+        min-inline-size: 200px;
+    }
 }
 
 .fl-browser-comparison-table thead th:not(:first-child) {
@@ -195,25 +200,12 @@
         font-size: 10px;
     }
 
-    /* Scoped through the wrapper so they outrank the desktop `thead` rules,
-       which would otherwise keep their widths and padding here. */
+    /* Scoped through the wrapper so it outranks the desktop
+       `thead th:not(:first-child)` rule, which would otherwise keep its width
+       and padding here. */
     .fl-browser-comparison-table-wrapper
         .fl-browser-comparison-table
-        thead
-        th:first-child,
-    .fl-browser-comparison-table-wrapper
-        .fl-browser-comparison-table
-        thead
-        td:first-child {
-        min-inline-size: 0;
-    }
-
-    .fl-browser-comparison-table-wrapper
-        .fl-browser-comparison-table
-        th:not(:first-child),
-    .fl-browser-comparison-table-wrapper
-        .fl-browser-comparison-table
-        td:not(:first-child) {
+        :is(th, td):not(:first-child) {
         inline-size: 64px;
         min-inline-size: 0;
         padding-inline: var(--token-spacing-xs);
@@ -237,6 +229,7 @@
     .fl-browser-comparison-table-wrapper.stacked tbody {
         display: block;
         inline-size: 100%;
+        overflow-wrap: break-word;
     }
 
     .fl-browser-comparison-table-wrapper.stacked thead tr {
@@ -261,6 +254,14 @@
         inline-size: 100%;
     }
 
+    /* Rows with no title, text or result only extend the highlight, which is
+       off when stacked. */
+    .fl-browser-comparison-table-wrapper.stacked
+        tbody
+        tr:not(:has(th, .text, .fl-comparison-result)) {
+        display: none;
+    }
+
     .fl-browser-comparison-table-wrapper.stacked tbody th:first-child,
     .fl-browser-comparison-table-wrapper.stacked tbody td:first-child {
         display: block;
@@ -274,7 +275,6 @@
         tbody
         td:not(:first-child) {
         flex: 1;
-        min-inline-size: 0;
         padding-block: var(--token-spacing-sm) var(--token-spacing-xl);
     }
 
@@ -290,7 +290,7 @@
     /* The highlight is off when stacked, so the highlighted column looks like
        the others: same colours, same logo size, logo in the flow. */
     .fl-browser-comparison-table-wrapper.stacked {
-        padding-block-start: 0;
+        --browser-comparison-table-highlighted-logo-offset: 0;
     }
 
     .fl-browser-comparison-table-wrapper.stacked

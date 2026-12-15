@@ -9,6 +9,11 @@
     fl-browser-comparison-table-wrapper
     {% if mobile_behavior %}{{ mobile_behavior }}{% endif %}
   "
+  {% if mobile_behavior != 'stacked' %}
+    role="region"
+    tabindex="0"
+    aria-label="{{ ftl('block-browser-comparison-table') }}"
+  {% endif %}
 >
   <table class="fl-browser-comparison-table">
     <thead>
