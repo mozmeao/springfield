@@ -14,9 +14,11 @@ from springfield.cms.tests.factories import DownloadIndexPageFactory, DownloadPa
 
 pytestmark = [pytest.mark.django_db]
 
-MI_STORE_LINK = "https://app.mi.com/details?id=org.mozilla.firefox"
-V_APPSTORE_LINK = "https://app.vivo.com.cn/firefox"
-APK_LINK = "https://github.com/mozilla/firefox/releases/latest"
+ANDROID_DOWNLOAD_OPTIONS_SWITCH = "ANDROID_DOWNLOAD_OPTIONS_CHINA"
+XIAOMI_GETAPPS_LINK = "https://global.app.mi.com/details?id=org.mozilla.firefox"
+HUAWEI_APPGALLERY_LINK = "https://appgallery.huawei.com/app/C115133357"
+APK_LINK = "https://archive.mozilla.org/pub/fenix/firefox.apk"
+GOOGLE_PLAY_PREFIX = "https://play.google.com/"
 
 
 @pytest.fixture
@@ -37,16 +39,16 @@ def android_download_page(minimal_site):
 
 
 @pytest.fixture
-def china_download_links(settings):
-    settings.MI_STORE_FIREFOX_LINK = MI_STORE_LINK
-    settings.V_APPSTORE_FIREFOX_LINK = V_APPSTORE_LINK
+def channel_links(settings):
+    settings.MI_STORE_FIREFOX_LINK = XIAOMI_GETAPPS_LINK
+    settings.HUAWEI_APPGALLERY_FIREFOX_LINK = HUAWEI_APPGALLERY_LINK
     settings.FIREFOX_ANDROID_APK_LINK = APK_LINK
 
 
 @pytest.fixture
-def no_china_download_links(settings):
+def no_channel_links(settings):
     settings.MI_STORE_FIREFOX_LINK = ""
-    settings.V_APPSTORE_FIREFOX_LINK = ""
+    settings.HUAWEI_APPGALLERY_FIREFOX_LINK = ""
     settings.FIREFOX_ANDROID_APK_LINK = ""
 
 
@@ -57,123 +59,187 @@ def get_soup(client, path, country_code):
 
 
 def find_official_google_play_badges(soup):
-    return soup.find_all("img", alt="Get it on Google Play")
+    return soup.select("img[src*='btn-google-play']")
 
 
-def assert_store_badge(link, href_prefix, logo, caption, store_name, cta_text):
+def assert_store_badge(link, href_prefix, logo, cta_text):
     assert "fl-store-badge" in link["class"]
     assert link["href"].startswith(href_prefix)
     assert link["data-cta-text"] == cta_text
-    logo_image = link.find("img", class_="fl-store-badge-logo")
+    assert link["data-cta-type"] == "firefox_mobile"
+    logo_image = link.select_one("img.fl-store-badge-logo")
     assert logo_image["src"].endswith(logo)
     assert logo_image["alt"] == ""
-    label = link.find("span", class_="fl-store-badge-label")
-    assert label.find(string=True, recursive=False).strip() == caption
-    assert label.find("span").get_text() == store_name
+    assert link.select_one(".fl-store-badge-label span") is not None
 
 
-def test_visitor_in_china_gets_google_play_then_china_download_options(home_page, china_download_links, client):
-    intro = get_soup(client, home_page.url, "CN").find("div", class_="fl-home-intro")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_every_android_download_option(home_page, channel_links, client):
+    intro = get_soup(client, path=home_page.url, country_code="CN").select_one(".fl-home-intro")
 
-    links = intro.find("div", class_="fl-china-download-options").find_all("a")
+    links = intro.select(".fl-android-download-options a")
     assert len(links) == 4
-    assert_store_badge(links[0], "https://play.google.com/", "logo-google-play.svg", "Download on", "Google Play", "Play Store")
+    assert_store_badge(links[0], href_prefix=GOOGLE_PLAY_PREFIX, logo="logo-google-play.svg", cta_text="Play Store")
     assert links[0]["id"] == "playStoreLink-primary"
     assert "ga-product-download" in links[0]["class"]
     assert "fl-store-button-android" in links[0]["class"]
-    assert_store_badge(links[1], MI_STORE_LINK, "logo-mi-store.svg", "Download on the", "Mi Store", "Mi Store")
-    assert_store_badge(links[2], V_APPSTORE_LINK, "logo-v-appstore.svg", "Download on the", "V-appstore", "V-appstore")
+    assert_store_badge(links[1], href_prefix=XIAOMI_GETAPPS_LINK, logo="logo-xiaomi-getapps.svg", cta_text="Xiaomi GetApps")
+    assert_store_badge(links[2], href_prefix=HUAWEI_APPGALLERY_LINK, logo="logo-huawei-appgallery.svg", cta_text="Huawei AppGallery")
     assert links[3]["href"] == APK_LINK
     assert "fl-android-apk-link" in links[3]["class"]
-    assert links[3].get_text(strip=True) == "APK via GitHub"
+    assert links[3]["data-cta-text"] == "Download the APK"
     assert links[3]["data-cta-uid"] == "android-apk"
 
 
-def test_visitor_in_china_only_gets_download_options_with_links(home_page, china_download_links, settings, client):
-    settings.V_APPSTORE_FIREFOX_LINK = ""
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+@pytest.mark.parametrize(
+    "unset_setting, expected_links",
+    (
+        ("MI_STORE_FIREFOX_LINK", [HUAWEI_APPGALLERY_LINK, APK_LINK]),
+        ("HUAWEI_APPGALLERY_FIREFOX_LINK", [XIAOMI_GETAPPS_LINK, APK_LINK]),
+        ("FIREFOX_ANDROID_APK_LINK", [XIAOMI_GETAPPS_LINK, HUAWEI_APPGALLERY_LINK]),
+    ),
+)
+def test_visitor_in_china_gets_only_the_channels_whose_links_are_set(home_page, channel_links, settings, client, unset_setting, expected_links):
+    setattr(settings, unset_setting, "")
 
-    intro = get_soup(client, home_page.url, "CN").find("div", class_="fl-home-intro")
+    intro = get_soup(client, path=home_page.url, country_code="CN").select_one(".fl-home-intro")
 
-    hrefs = [link["href"] for link in intro.find("div", class_="fl-china-download-options").find_all("a")]
-    assert len(hrefs) == 3
-    assert hrefs[0].startswith("https://play.google.com/")
-    assert hrefs[1:] == [MI_STORE_LINK, APK_LINK]
+    hrefs = [link["href"] for link in intro.select(".fl-android-download-options a")]
+    assert hrefs[0].startswith(GOOGLE_PLAY_PREFIX)
+    assert hrefs[1:] == expected_links
 
 
-def test_visitor_in_china_gets_only_google_play_when_no_china_links_are_set(home_page, no_china_download_links, client):
-    intro = get_soup(client, home_page.url, "CN").find("div", class_="fl-home-intro")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_only_google_play_when_no_channel_links_are_set(home_page, no_channel_links, client):
+    intro = get_soup(client, path=home_page.url, country_code="CN").select_one(".fl-home-intro")
 
-    links = intro.find("div", class_="fl-china-download-options").find_all("a")
+    links = intro.select(".fl-android-download-options a")
     assert len(links) == 1
-    assert_store_badge(links[0], "https://play.google.com/", "logo-google-play.svg", "Download on", "Google Play", "Play Store")
+    assert_store_badge(links[0], href_prefix=GOOGLE_PLAY_PREFIX, logo="logo-google-play.svg", cta_text="Play Store")
 
 
-def test_visitor_outside_china_gets_official_google_play_badges(home_page, china_download_links, client):
-    soup = get_soup(client, home_page.url, "US")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_outside_china_gets_official_google_play_badges(home_page, channel_links, client):
+    soup = get_soup(client, path=home_page.url, country_code="US")
 
-    assert soup.find("div", class_="fl-china-download-options") is None
+    assert soup.select(".fl-android-download-options") == []
     assert len(find_official_google_play_badges(soup)) == 3
 
 
-def test_visitor_in_china_gets_download_options_for_every_google_play_badge_on_the_home_page(home_page, china_download_links, client):
-    soup = get_soup(client, home_page.url, "CN")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=False)
+def test_visitor_in_china_gets_official_google_play_badges_when_the_switch_is_off(home_page, channel_links, client):
+    soup = get_soup(client, path=home_page.url, country_code="CN")
 
+    assert soup.select(".fl-android-download-options") == []
+    assert len(find_official_google_play_badges(soup)) == 3
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_download_options_for_every_google_play_badge_on_the_home_page(home_page, channel_links, client):
+    soup = get_soup(client, path=home_page.url, country_code="CN")
+
+    assert len(soup.select(".fl-android-download-options")) == 3
     assert find_official_google_play_badges(soup) == []
-    assert len(soup.find_all("div", class_="fl-china-download-options")) == 3
 
 
-def test_visitor_in_china_gets_download_options_on_the_android_download_page(android_download_page, china_download_links, client):
-    actions = get_soup(client, "/en-US/download/android/", "CN").find("div", class_="download-page-actions")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_download_options_on_the_android_download_page(android_download_page, channel_links, client):
+    actions = get_soup(client, path="/en-US/download/android/", country_code="CN").select_one(".download-page-actions")
 
-    links = actions.find("div", class_="fl-china-download-options").find_all("a")
-    assert [link["href"] for link in links[1:]] == [MI_STORE_LINK, V_APPSTORE_LINK, APK_LINK]
+    links = actions.select(".fl-android-download-options a")
+    assert [link["href"] for link in links[1:]] == [XIAOMI_GETAPPS_LINK, HUAWEI_APPGALLERY_LINK, APK_LINK]
     assert links[0]["id"] == "playStoreLink-primary"
     assert links[3]["data-cta-position"] == "download-intro"
 
 
-def test_visitor_in_china_gets_download_options_on_the_android_download_page_without_a_cms_page(minimal_site, china_download_links, client):
-    soup = get_soup(client, "/en-US/download/android/", "CN")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_download_options_on_the_android_download_page_without_a_cms_page(minimal_site, channel_links, client):
+    soup = get_soup(client, path="/en-US/download/android/", country_code="CN")
 
     assert find_official_google_play_badges(soup) == []
-    groups = soup.find_all("div", class_="fl-china-download-options")
-    assert [group.find("a")["id"] for group in groups] == ["playStoreLink-primary", "playStoreLink-footer"]
+    groups = soup.select(".fl-android-download-options")
+    assert [group.select_one("a")["id"] for group in groups] == ["playStoreLink-primary", "playStoreLink-footer"]
 
 
-def test_visitor_in_china_gets_download_options_in_the_mobile_store_qr_code_block(index_page, placeholder_images, china_download_links, client):
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_download_options_in_the_mobile_store_qr_code_block(index_page, placeholder_images, channel_links, client):
     page = get_mobile_store_qr_code_test_page()
 
-    soup = get_soup(client, page.url, "CN")
+    soup = get_soup(client, path=page.url, country_code="CN")
 
     assert find_official_google_play_badges(soup) == []
-    for store_buttons in soup.find_all("div", class_="fl-mobile-store-buttons"):
-        assert store_buttons.find("div", class_="fl-china-download-options") is not None
+    all_store_buttons = soup.select(".fl-mobile-store-buttons")
+    assert all_store_buttons
+    for store_buttons in all_store_buttons:
+        assert store_buttons.select_one(".fl-android-download-options") is not None
 
 
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_download_options_on_the_mobile_page_without_a_cms_page(minimal_site, channel_links, client):
+    soup = get_soup(client, path="/en-US/mobile/", country_code="CN")
+
+    assert find_official_google_play_badges(soup) == []
+    groups = soup.select(".fl-android-download-options")
+    assert len(groups) == 3
+    assert groups[0].select_one("a")["id"] == "android-download"
+    assert soup.select_one("a[data-cta-type='firefox_focus'][href^='https://play.google.com/']") is not None
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
 def test_visitor_in_china_gets_the_android_download_options_url(home_page, client):
-    html = get_soup(client, home_page.url, "CN").find("html")
+    html = get_soup(client, path=home_page.url, country_code="CN").select_one("html")
 
     assert html["data-android-download-options-url"] == "/en-US/download/android/"
 
 
-def test_visitor_outside_china_does_not_get_the_android_download_options_url(home_page, client):
-    html = get_soup(client, home_page.url, "US").find("html")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_the_android_download_options_url_on_a_django_page(minimal_site, client):
+    html = get_soup(client, path="/en-US/browsers/desktop/", country_code="CN").select_one("html")
 
+    assert html["data-android-download-options-url"] == "/en-US/download/android/"
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_outside_china_does_not_get_the_android_download_options_url(home_page, client):
+    html = get_soup(client, path=home_page.url, country_code="US").select_one("html")
+
+    assert html["data-country-code"] == "US"
     assert not html.has_attr("data-android-download-options-url")
 
 
-@override_switch("firefox-app-store-banner", active=True)
-def test_visitor_in_china_gets_the_android_download_page_from_the_app_store_banner(minimal_site, client):
-    banner = get_soup(client, "/en-US/browsers/desktop/", "CN").find("aside", id="firefox-app-store-banner")
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=False)
+def test_visitor_in_china_does_not_get_the_android_download_options_url_when_the_switch_is_off(home_page, client):
+    html = get_soup(client, path=home_page.url, country_code="CN").select_one("html")
 
-    android_link = banner.find("a", class_="show-android")
+    assert html["data-country-code"] == "CN"
+    assert not html.has_attr("data-android-download-options-url")
+
+
+@override_switch("FIREFOX_APP_STORE_BANNER", active=True)
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
+def test_visitor_in_china_gets_the_android_download_page_from_the_app_store_banner(minimal_site, client):
+    banner = get_soup(client, path="/en-US/browsers/desktop/", country_code="CN").select_one("#firefox-app-store-banner")
+
+    android_link = banner.select_one("a.show-android")
     assert android_link["href"] == "/en-US/download/android/"
     assert "ga-product-download" not in android_link["class"]
-    assert banner.find("p", class_="show-android") is None
+    assert banner.select_one("p.show-android") is None
 
 
-@override_switch("firefox-app-store-banner", active=True)
+@override_switch("FIREFOX_APP_STORE_BANNER", active=True)
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)
 def test_visitor_outside_china_gets_google_play_from_the_app_store_banner(minimal_site, client):
-    banner = get_soup(client, "/en-US/browsers/desktop/", "US").find("aside", id="firefox-app-store-banner")
+    banner = get_soup(client, path="/en-US/browsers/desktop/", country_code="US").select_one("#firefox-app-store-banner")
 
-    assert banner.find("a", class_="show-android")["href"].startswith("https://play.google.com/")
-    assert banner.find("p", class_="show-android") is not None
+    assert banner.select_one("a.show-android")["href"].startswith(GOOGLE_PLAY_PREFIX)
+    assert banner.select_one("p.show-android") is not None
+
+
+@override_switch("FIREFOX_APP_STORE_BANNER", active=True)
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=False)
+def test_visitor_in_china_gets_google_play_from_the_app_store_banner_when_the_switch_is_off(minimal_site, client):
+    banner = get_soup(client, path="/en-US/browsers/desktop/", country_code="CN").select_one("#firefox-app-store-banner")
+
+    assert banner.select_one("a.show-android")["href"].startswith(GOOGLE_PLAY_PREFIX)
+    assert banner.select_one("p.show-android") is not None

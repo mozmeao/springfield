@@ -53,13 +53,14 @@
 {%- endmacro %}
 
 {% macro android_download_button(href, class_name='', id='', cta_position='') -%}
-{% if country_code == "CN" %}
-<div class="fl-china-download-options">
+{% set shows_android_download_options = country_code == "CN" and switch('android-download-options-china') %}
+{% if shows_android_download_options %}
+<div class="fl-android-download-options">
   {{ store_badge_button(
       href=href,
       logo='img/firefox/android/logo-google-play.svg',
       logo_width=21,
-      label=ftl('download-button-download-on-google-play'),
+      label=ftl('download-button-download-on-google-play', fallback='download-button-google-play'),
       cta_text='Play Store',
       class_name='ga-product-download fl-store-button-android',
       id=id,
@@ -67,19 +68,19 @@
   {% if settings.MI_STORE_FIREFOX_LINK %}
     {{ store_badge_button(
         href=settings.MI_STORE_FIREFOX_LINK,
-        logo='img/firefox/android/logo-mi-store.svg',
+        logo='img/firefox/android/logo-xiaomi-getapps.svg',
         logo_width=38,
-        label=ftl('download-button-download-on-mi-store'),
-        cta_text='Mi Store',
+        label=ftl('download-button-download-on-xiaomi-getapps'),
+        cta_text='Xiaomi GetApps',
     ) }}
   {% endif %}
-  {% if settings.V_APPSTORE_FIREFOX_LINK %}
+  {% if settings.HUAWEI_APPGALLERY_FIREFOX_LINK %}
     {{ store_badge_button(
-        href=settings.V_APPSTORE_FIREFOX_LINK,
-        logo='img/firefox/android/logo-v-appstore.svg',
+        href=settings.HUAWEI_APPGALLERY_FIREFOX_LINK,
+        logo='img/firefox/android/logo-huawei-appgallery.svg',
         logo_width=24,
-        label=ftl('download-button-download-on-v-appstore'),
-        cta_text='V-appstore',
+        label=ftl('download-button-download-on-huawei-appgallery'),
+        cta_text='Huawei AppGallery',
     ) }}
   {% endif %}
   {% if settings.FIREFOX_ANDROID_APK_LINK %}
@@ -88,9 +89,9 @@
       href="{{ settings.FIREFOX_ANDROID_APK_LINK }}"
       rel="external"
       {% if cta_position %}data-cta-position="{{ cta_position }}"{% endif %}
-      data-cta-text="APK via GitHub"
+      data-cta-text="Download the APK"
       data-cta-uid="android-apk"
-    >{{ ftl('download-button-apk-via-github') }}</a>
+    >{{ ftl('download-button-download-apk') }}</a>
   {% endif %}
 </div>
 {% else %}

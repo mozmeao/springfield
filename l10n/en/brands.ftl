@@ -124,9 +124,15 @@
 -brand-name-google-play = Google Play
 -brand-name-youtube = YouTube
 
--brand-name-mi-store = Mi Store
--brand-name-v-appstore = V-appstore
--brand-name-github = GitHub
-
 # Enterprise program name
 -brand-name-firefox-professional-support = Firefox Professional Support
+
+## Huawei products
+
+# Huawei's app store. Its official Chinese name is 华为应用市场.
+-brand-name-huawei-appgallery = Huawei AppGallery
+
+## Xiaomi products
+
+# Xiaomi's app store. Its official Chinese name is 小米应用商店.
+-brand-name-xiaomi-getapps = Xiaomi GetApps

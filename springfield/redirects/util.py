@@ -22,6 +22,7 @@ import commonware.log
 
 from springfield.base.decorators import cache_control_expires
 from springfield.base.geo import get_country_from_request
+from springfield.base.waffle import switch
 
 log = commonware.log.getLogger("redirects.util")
 LOCALE_RE = r"^(?P<locale>\w{2,3}(?:-\w{2})?/)?"
@@ -98,6 +99,10 @@ def mobile_app_redirector(request, product, utm_params):
     On Android every UTM value is packed into the Play Store `referrer` param,
     with source and medium defaulting to www.firefox.com / referral. Elsewhere
     only `utm_campaign` is kept, as the App Store `ct` token.
+
+    Android visitors in China asking for Firefox go to the Android download
+    page instead, with the UTM params kept in its query string, so they can
+    pick a store other than Google Play.
     """
     android_re = re.compile(r"\bAndroid\b", flags=re.I)
     value = request.headers.get("User-Agent", "")
@@ -116,8 +121,10 @@ def mobile_app_redirector(request, product, utm_params):
     provided_utm_params = {name: param_value for name, param_value in utm_params.items() if param_value}
 
     if android_re.search(value):
-        if product == "firefox" and get_country_from_request(request) == "CN":
-            return "/download/android/"
+        if product == "firefox" and get_country_from_request(request) == "CN" and switch("android-download-options-china"):
+            if not provided_utm_params:
+                return "/download/android/"
+            return "/download/android/?" + urlencode(provided_utm_params)
         base_url = getattr(settings, f"GOOGLE_PLAY_{product.upper()}_LINK")
         if not provided_utm_params:
             return base_url

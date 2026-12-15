@@ -1050,7 +1050,7 @@ from .appstores import (  # noqa: E402, F401
 )
 
 MI_STORE_FIREFOX_LINK = config("MI_STORE_FIREFOX_LINK", default="")
-V_APPSTORE_FIREFOX_LINK = config("V_APPSTORE_FIREFOX_LINK", default="")
+HUAWEI_APPGALLERY_FIREFOX_LINK = config("HUAWEI_APPGALLERY_FIREFOX_LINK", default="")
 FIREFOX_ANDROID_APK_LINK = config("FIREFOX_ANDROID_APK_LINK", default="")
 
 # Locales that should display the 'Send to Device' widget

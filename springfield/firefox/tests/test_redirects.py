@@ -10,6 +10,7 @@ from django.http.response import HttpResponse
 from django.test import RequestFactory
 
 import pytest
+from waffle.testutils import override_switch
 
 import springfield.firefox.redirects as redirects_module
 from springfield.firefox.redirects import mobile_app, validate_param_value
@@ -399,12 +400,36 @@ ANDROID_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML
 IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
 
-def test_mobile_app_sends_android_visitors_in_china_to_the_android_download_page(client):
+@pytest.mark.django_db
+@override_switch("ANDROID_DOWNLOAD_OPTIONS_CHINA", active=True)
+@pytest.mark.parametrize(
+    "source, destination",
+    (
+        ("/browsers/mobile/app/?product=firefox", "/download/android/"),
+        ("/zh-CN/browsers/mobile/app/?product=firefox", "/zh-CN/download/android/"),
+        (
+            "/zh-CN/browsers/mobile/app/?product=firefox&utm_source=nimbus&utm_campaign=migration&utm_term=ignored%20value",
+            "/zh-CN/download/android/?utm_source=nimbus&utm_campaign=migration",
+        ),
+        ("/zh-CN/browsers/mobile/app/?product=firefox&campaign=migration", "/zh-CN/download/android/?utm_campaign=migration"),
+    ),
+)
+def test_mobile_app_sends_android_visitors_in_china_to_the_android_download_page(client, source, destination):
+    resp = client.get(source, HTTP_USER_AGENT=ANDROID_UA, HTTP_CF_IPCOUNTRY="CN")
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == destination
+
+
+@pytest.mark.django_db
+@override_switch("ANDROID_DOWNLOAD_OPTIONS_CHINA", active=False)
+def test_mobile_app_sends_android_visitors_in_china_to_google_play_when_the_switch_is_off(client):
     resp = client.get("/browsers/mobile/app/?product=firefox", HTTP_USER_AGENT=ANDROID_UA, HTTP_CF_IPCOUNTRY="CN")
     assert resp.status_code == 302
-    assert resp.headers["Location"] == "/download/android/"
+    assert resp.headers["Location"].startswith("https://play.google.com/")
 
 
+@pytest.mark.django_db
+@override_switch("ANDROID_DOWNLOAD_OPTIONS_CHINA", active=True)
 @pytest.mark.parametrize(
     "product, user_agent, country_code, destination_prefix",
     (

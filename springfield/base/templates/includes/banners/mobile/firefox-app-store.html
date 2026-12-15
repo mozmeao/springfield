@@ -6,6 +6,7 @@
 
 {% set android_url = play_store_url('firefox', 'app-store-banner') %}
 {% set ios_url = app_store_url('firefox', 'app-store-banner') %}
+{% set shows_android_download_options = country_code == "CN" and switch('android-download-options-china') %}
 
 {% if ftl_has_messages('banner-firefox-app-store-title', 'banner-firefox-app-store-free-google-play', 'banner-firefox-app-store-free-app-store', 'ui-view') %}
 <aside class="c-banner hide-from-legacy-ie mzp-t-firefox t-native" id="firefox-app-store-banner" aria-label="{{ ftl('banner-firefox-app-store-label') }}">
@@ -18,12 +19,12 @@
           <div class=c-banner-copy>
             <h2 class="c-banner-title">{{ ftl('banner-firefox-app-store-title') }}</h2>
             <p>{{ ftl('banner-firefox-app-store-mozilla') }}</p>
-            {% if country_code != "CN" %}
+            {% if not shows_android_download_options %}
               <p class="show-android">{{ ftl('banner-firefox-app-store-free-google-play') }}</p>
             {% endif %}
             <p class="show-ios">{{ ftl('banner-firefox-app-store-free-app-store') }}</p>
           </div>
-          {% if country_code == "CN" %}
+          {% if shows_android_download_options %}
             <a class="c-banner-button show-android" href="{{ url('firefox.browsers.mobile.android') }}" data-cta-text="View (Android)" data-cta-type="firefox_mobile" data-cta-position="banner">{{ ftl('ui-view') }}</a>
           {% else %}
             <a class="c-banner-button show-android ga-product-download" href="{{ android_url }}" data-cta-text="View (Android)" data-cta-type="firefox_mobile" data-cta-position="banner">{{ ftl('ui-view') }}</a>

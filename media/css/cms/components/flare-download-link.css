@@ -186,17 +186,17 @@ html.ios .fl-download-firefox-button .fl-store-button.fl-store-button-ios {
     }
 }
 
-.fl-china-download-options {
+.fl-android-download-options {
     display: grid;
     gap: var(--token-spacing-md);
     justify-content: center;
 }
 
-.fl-download-firefox-button .fl-china-download-options {
+.fl-download-firefox-button .fl-android-download-options {
     display: none;
 }
 
-html.android .fl-download-firefox-button .fl-china-download-options {
+html.android .fl-download-firefox-button .fl-android-download-options {
     display: grid;
 }
 
@@ -229,7 +229,8 @@ html.android .fl-download-firefox-button .fl-china-download-options {
     text-align: start;
 }
 
-.fl-store-badge-label span {
+.fl-store-badge-label span,
+.fl-store-badge-label:not(:has(span)) {
     font-size: 16px;
     font-weight: 500;
 }
