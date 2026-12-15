@@ -15,6 +15,8 @@ from springfield.cms.images.ratios import apply_ratio_tags, get_exact_ratio_tag,
         (1080, 1920, "9:16"),
         (1600, 1200, "4:3"),
         (1200, 1600, "3:4"),
+        (1350, 1080, "5:4"),
+        (1080, 1350, "4:5"),
         (1500, 1000, "3:2"),
         (1000, 1500, "2:3"),
         (500, 500, "1:1"),
@@ -41,6 +43,7 @@ def test_get_exact_ratio_tag(width, height, expected):
         (1920, 975, None),  # just outside 10%
         (1450, 1000, "3:2"),  # near both 4:3 and 3:2, closer to 3:2
         (1000, 1450, "2:3"),  # near both 3:4 and 2:3, closer to 2:3
+        (353, 440, "4:5"),  # 1.25px off 441.25, near both 3:4 and 4:5, closer to 4:5
         (1920, 1080, None),  # exact, not near
         (1000, 300, None),
         (0, 0, None),
