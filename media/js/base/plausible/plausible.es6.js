@@ -36,8 +36,9 @@ Plausible.defineQueueStub = () => {
 };
 
 // Vanity URL labels such as mozilla-org or getfirefox-com: letters, digits,
-// hyphens and underscores only. Anything else is dropped so arbitrary query
-// string content is never stored.
+// hyphens and underscores only, up to 50 characters. This rejects values
+// like email addresses or URLs, but it is a format check, not an allowlist,
+// so any short identifier-shaped value still passes.
 const REDIRECT_SOURCE_PATTERN = /^[a-z0-9_-]{1,50}$/i;
 
 /**
