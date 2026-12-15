@@ -1,15 +1,22 @@
+## 2026-12-17
+
+- "Button Row" is now called "Buttons with Layout". Fields that hold buttons are called "Button" when they allow one and "Buttons" when they allow more: Section and Card Gallery's "Call to Action" is now "Button", Showcase's is now "Buttons", and the navigation's "CTA Button" is now "Button". Existing content was converted.
+
 ## 2026-12-16
 
 - Card Gallery has a "Show To" setting, so it can be shown only to some visitors, like a Section or an Intro.
-
-## 2026-12-14
-
-- Image uploads are limited to 20 million pixels (width × height), so a 5000 × 4000 PNG reaches the limit. JPEGs can go up to 25 million pixels, so photos from 24-megapixel cameras and phones are accepted. WebPs are limited to 12 million pixels, because they take more memory to resize. For an animated GIF every frame counts, so a 1000 × 1000 GIF can have at most 20 frames. SVGs have no pixel limit. The upload help text now suggests using a WebM video in an Animation block instead of an animated GIF.
 
 ## 2026-12-15
 
 - Browser Comparison Table on phones: with "Horizontal scroll", columns of plain text stay wide enough to read and the table scrolls sideways instead of breaking words. With "Stacked", every column looks the same: left-aligned, same-size logos, and the highlighted column's text no longer disappears. Plain-text values are a little smaller than the row titles.
 - Showcase tabs on Free Form and article pages have less padding at the sides on phones, so their content gets more room.
+- The text under a Button Row, at the end of a Tab, and under the Comparison and Browser Comparison tables is now called "Supporting text" in every block (it was "Help text", "Note" and "Fine print"). It allows the same short formatting as headings (bold, italic, links and the Firefox logo), so lists, headings, images and embeds can no longer be added to the Button Row's supporting text. Existing text was converted.
+
+## 2026-12-14
+
+- Image uploads are limited to 20 million pixels (width × height), so a 5000 × 4000 PNG reaches the limit. JPEGs can go up to 25 million pixels, so photos from 24-megapixel cameras and phones are accepted. WebPs are limited to 12 million pixels, because they take more memory to resize. For an animated GIF every frame counts, so a 1000 × 1000 GIF can have at most 20 frames. SVGs have no pixel limit. The upload help text now suggests using a WebM video in an Animation block instead of an animated GIF.
+- "Icon position" on buttons, nav links and tags, and the Roadmap button's icon position, now offer "Before text" and "After text". Existing buttons were converted and their icons stay on the same side. In right-to-left languages, "Before text" means the icon comes first in reading order.
+- The Roadmap "Learn more" button now shows its arrow icon.
 
 ## 2026-12-11
 
@@ -77,10 +84,6 @@
 - Article pages have an optional Closing CTA (one Banner or Kit Banner) after the article text, and a Pre-footer group on the Settings tab to hide the pre-footer or change its image.
 - In dark mode, article text sits in a darker section.
 - Every field that sets where a QR code points is now called "QR Code URL", with the same help text: the QR Code block, Mobile Store Button / QR Code, Home Kit Banner, QR Code Modal Button, the Banner, QR Code and Floating QR Code snippets, and the page-level "Override QR Code URL". If you leave off `https://` it is added when you save, `http://` is changed to `https://`, and `tel:`, `mailto:` and `sms:` links are kept as they are. Anything else, like plain text, shows an error.
-- "Icon position" on buttons, nav links and tags, and the Roadmap button's icon position, now offer "Before text" and "After text". Existing buttons were converted and their icons stay on the same side. In right-to-left languages, "Before text" means the icon comes first in reading order.
-- The Roadmap "Learn more" button now shows its arrow icon.
-- The text under a Button Row, at the end of a Tab, and under the Comparison and Browser Comparison tables is now called "Supporting text" in every block (it was "Help text", "Note" and "Fine print"). It allows the same short formatting as headings (bold, italic, links and the Firefox logo), so lists, headings, images and embeds can no longer be added to the Button Row's supporting text. Existing text was converted.
-- "Button Row" is now called "Buttons with Layout". Fields that hold buttons are called "Button" when they allow one and "Buttons" when they allow more: Section and Card Gallery's "Call to Action" is now "Button", Showcase's is now "Buttons", and the navigation's "CTA Button" is now "Button". Existing content was converted.
 
 ## 2026-11-17
 
