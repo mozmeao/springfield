@@ -40,8 +40,13 @@
 .fl-browser-comparison-table thead th,
 .fl-browser-comparison-table thead td {
     font-weight: var(--fl-theme-heading-font-weight);
-    min-inline-size: 200px;
     text-transform: uppercase;
+}
+
+@media (--viewport-md-up) {
+    .fl-browser-comparison-table thead :is(th, td) {
+        min-inline-size: 200px;
+    }
 }
 
 .fl-browser-comparison-table thead th:not(:first-child) {
@@ -178,7 +183,7 @@
     margin: 0;
 }
 
-.fl-browser-comparison-table-fine-print {
+.fl-browser-comparison-table-supporting-text {
     color: var(--browser-comparison-table-text-color);
     font-size: var(--fl-theme-font-size-body-2xs);
     margin-block-start: var(--token-spacing-md);
@@ -195,23 +200,27 @@
         font-size: 10px;
     }
 
-    .fl-browser-comparison-table {
-        table-layout: fixed;
-    }
-
     /* Scoped through the wrapper so it outranks the desktop
-       `thead th:not(:first-child)` rule, which is one type selector more
-       specific and would otherwise keep its width and padding here. */
+       `thead th:not(:first-child)` rule, which would otherwise keep its width
+       and padding here. */
     .fl-browser-comparison-table-wrapper
         .fl-browser-comparison-table
-        th:not(:first-child),
-    .fl-browser-comparison-table-wrapper
-        .fl-browser-comparison-table
-        td:not(:first-child) {
+        :is(th, td):not(:first-child) {
         inline-size: 64px;
         min-inline-size: 0;
-        overflow-wrap: break-word;
         padding-inline: var(--token-spacing-xs);
+    }
+
+    /* Text columns keep a readable width; the wrapper scrolls if they don't fit. */
+    .fl-browser-comparison-table-wrapper:not(.stacked)
+        .fl-browser-comparison-table
+        td.text:not(:first-child) {
+        min-inline-size: 112px;
+    }
+
+    .fl-browser-comparison-table td.text {
+        font-size: var(--fl-theme-font-size-body-xs);
+        line-height: 1.4;
     }
 
     /* Stacked mobile behavior */
@@ -220,9 +229,11 @@
     .fl-browser-comparison-table-wrapper.stacked tbody {
         display: block;
         inline-size: 100%;
+        overflow-wrap: break-word;
     }
 
     .fl-browser-comparison-table-wrapper.stacked thead tr {
+        column-gap: var(--token-spacing-lg);
         display: flex;
         inline-size: 100%;
     }
@@ -234,54 +245,102 @@
 
     .fl-browser-comparison-table-wrapper.stacked thead th {
         flex: 1;
-        text-align: center;
     }
 
     .fl-browser-comparison-table-wrapper.stacked tbody tr {
+        column-gap: var(--token-spacing-lg);
         display: flex;
         flex-wrap: wrap;
         inline-size: 100%;
+    }
+
+    /* Rows with no title, text or result only extend the highlight, which is
+       off when stacked. */
+    .fl-browser-comparison-table-wrapper.stacked
+        tbody
+        tr:not(:has(th, .text, .fl-comparison-result)) {
+        display: none;
     }
 
     .fl-browser-comparison-table-wrapper.stacked tbody th:first-child,
     .fl-browser-comparison-table-wrapper.stacked tbody td:first-child {
         display: block;
         flex: 0 0 100%;
-        padding-block-end: 0;
-        text-align: center;
+        padding-block: var(--token-spacing-xl) 0;
+        padding-inline: var(--token-spacing-xs);
     }
 
-    .fl-browser-comparison-table-wrapper.stacked tbody td:not(:first-child) {
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        tbody
+        td:not(:first-child) {
         flex: 1;
-        min-inline-size: 0;
-        text-align: center;
+        padding-block: var(--token-spacing-sm) var(--token-spacing-xl);
+    }
+
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .fl-comparison-image-header,
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .fl-comparison-result {
+        align-items: flex-start;
+    }
+
+    /* The highlight is off when stacked, so the highlighted column looks like
+       the others: same colours, same logo size, logo in the flow. */
+    .fl-browser-comparison-table-wrapper.stacked {
+        --browser-comparison-table-highlighted-logo-offset: 0;
     }
 
     .fl-browser-comparison-table-wrapper.stacked
         .fl-browser-comparison-table
         .highlighted {
         background-color: unset;
-    }
-
-    .fl-browser-comparison-table-wrapper.stacked
-        .fl-browser-comparison-table
-        thead
-        .highlighted,
-    .fl-browser-comparison-table-wrapper.stacked
-        .fl-browser-comparison-table
-        tbody
-        tr:last-child
-        .highlighted {
         border-radius: 0;
-        padding: var(--token-spacing-lg);
     }
 
-    /* Keep the label lined up with the other columns' labels, which the
-       padding shorthand above would otherwise reset. */
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .highlighted:not(:first-child) {
+        color: var(--browser-comparison-table-text-color);
+    }
+
     .fl-browser-comparison-table-wrapper.stacked
         .fl-browser-comparison-table
         thead
         .highlighted {
-        padding-block-start: var(--browser-comparison-table-label-offset);
+        padding-block: var(--token-spacing-lg);
+    }
+
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .highlighted:first-child {
+        color: var(--fl-theme-color-text);
+        padding-block: var(--token-spacing-xl) 0;
+    }
+
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .highlighted
+        .fl-comparison-image-header-text {
+        color: var(--fl-theme-color-text);
+    }
+
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .highlighted
+        .fl-comparison-image-header-media {
+        block-size: var(--browser-comparison-table-logo-size);
+        margin-block-end: var(--token-spacing-sm);
+        position: static;
+    }
+
+    .fl-browser-comparison-table-wrapper.stacked
+        .fl-browser-comparison-table
+        .highlighted
+        .fl-comparison-image-header-media
+        img {
+        inline-size: var(--browser-comparison-table-logo-size);
     }
 }

@@ -162,6 +162,9 @@ class PreFooterCTAFormSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnipp
 class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, models.Model):
     """A snippet to render a banner with a QR code."""
 
+    # A banner's heading is always an h2, so a page starting with one would have no h1 first.
+    can_start_page = False
+
     kit_theme = models.BooleanField(default=False, help_text="Use the Kit theme for this banner.")
     heading = RichTextField(
         features=HEADING_TEXT_FEATURES,

@@ -240,7 +240,7 @@ _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 _BTN_SETTINGS = {
     "theme": "",
     "icon": "",
-    "icon_position": "right",
+    "icon_position": "after",
     "analytics_id": "00000000-0000-0000-0000-000000000001",
 }
 
@@ -405,10 +405,10 @@ def assert_button_attributes(
     if icon:
         icon_span = button_element.find("span", class_="fl-icon")
         assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
-        if icon_position == "left":
-            assert "fl-icon-left" in icon_span["class"]
+        if icon_position == "before":
+            assert "fl-icon-before" in icon_span["class"]
         else:
-            assert "fl-icon-right" in icon_span["class"]
+            assert "fl-icon-after" in icon_span["class"]
     assert button_element["data-cta-uid"] == analytics_id
     if cta_position:
         assert button_element["data-cta-position"] == cta_position
@@ -462,10 +462,10 @@ def assert_download_button_attributes(
     if icon:
         icon_span = button_element.find("span", class_="fl-icon")
         assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
-        if icon_position == "left":
-            assert "fl-icon-left" in icon_span["class"]
+        if icon_position == "before":
+            assert "fl-icon-before" in icon_span["class"]
         else:
-            assert "fl-icon-right" in icon_span["class"]
+            assert "fl-icon-after" in icon_span["class"]
     assert button_element["data-cta-uid"] == analytics_id
     if cta_position:
         assert button_element["data-cta-position"] == cta_position
@@ -521,9 +521,9 @@ def assert_tag_attributes(tag_element: BeautifulSoup, tag_data: dict):
     icon_span = tag_element.find("span", class_="fl-icon")
     assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
     if icon_position == "before":
-        assert "icon-left" in icon_span["class"]
+        assert "fl-icon-before" in icon_span["class"]
     else:
-        assert "icon-right" in icon_span["class"]
+        assert "fl-icon-after" in icon_span["class"]
 
 
 def assert_section_heading_attributes(section_element: BeautifulSoup, heading_data: dict, index: int):
@@ -1761,7 +1761,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
 
-    for region_name, region, variants in [("upper", upper, upper_variants), ("lower", lower, lower_variants)]:
+    # The upper region opens with an intro, so its topic lists start at block 2.
+    for region_name, region, variants, first_block_number in [("upper", upper, upper_variants, 2), ("lower", lower, lower_variants, 1)]:
         topic_lists = region.find_all("div", class_="fl-topic-list")
         assert len(topic_lists) == len(variants)
 
@@ -1800,7 +1801,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
                 button_elements = section.find_all("a", class_="fl-button")
                 for button_index, button in enumerate(buttons):
                     button_element = button_elements[button_index]
-                    cta_position = f"{region_name}-block-{block_index + 1}-topic_list.topic-{topic_index + 1}.button-{button_index + 1}"
+                    block_position = f"{region_name}-block-{first_block_number + block_index}-topic_list"
+                    cta_position = f"{block_position}.topic-{topic_index + 1}.button-{button_index + 1}"
                     cta_text = f"{heading_text.strip()} - {button['value']['custom_label'].strip()}"
                     assert_button_attributes(
                         button_element=button_element,
@@ -2443,7 +2445,9 @@ def test_mobile_store_qr_code_block(index_page, placeholder_images, rf):
     assert qr_code_div, "QR code div should be present"
     assert qr_code_div.find("svg"), "QR code SVG should be rendered inside the QR code div"
 
-    assert upper_qr.find("div", class_="fl-mobile-store-buttons"), "Store buttons should render"
+    buttons = upper_qr.find("div", class_="fl-mobile-store-buttons")
+    assert buttons.select_one('.condition-android a[data-cta-text="Play Store"]'), "Play Store button should show only on Android"
+    assert buttons.select_one('.condition-ios a[data-cta-text="App Store"]'), "App Store button should show only on iOS"
 
     mobile_image_div = upper_qr.find("div", class_="fl-mobile-store-mobile-image")
     assert mobile_image_div, "Mobile image div should be present"
@@ -2459,7 +2463,9 @@ def test_mobile_store_qr_code_block(index_page, placeholder_images, rf):
     assert qr_code_div, "QR code div should be present"
     assert qr_code_div.find("svg"), "QR code SVG should be rendered inside the QR code div"
 
-    assert lower_qr_section.find("div", class_="fl-mobile-store-buttons"), "Store buttons should render"
+    buttons = lower_qr_section.find("div", class_="fl-mobile-store-buttons")
+    assert buttons.select_one('.condition-android a[data-cta-text="Play Store"]'), "Play Store button should show only on Android"
+    assert buttons.select_one('.condition-ios a[data-cta-text="App Store"]'), "App Store button should show only on iOS"
 
     lower_mobile_image_div = lower_qr_section.find("div", class_="fl-mobile-store-mobile-image")
     assert lower_mobile_image_div, "Mobile image div should be present"
@@ -4385,7 +4391,7 @@ def comparison_cell_is_filled(cell_data: dict) -> bool:
 
 
 def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_class: str = "fl-comparison-table"):
-    """Assert a comparison table's cells, highlight and fine print.
+    """Assert a comparison table's cells, highlight and supporting text.
 
     Shared by the comparison table and the browser comparison table, which render
     the same rows into their own set of classes.
@@ -4440,12 +4446,12 @@ def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_c
             if cell_data["column_span"] > 1:
                 assert cell_el.get("colspan") == str(cell_data["column_span"])
 
-    fine_print = value.get("fine_print")
-    fine_print_el = wrapper_el.find("div", class_=f"{table_class}-fine-print")
-    if fine_print:
-        assert fine_print_el.get_text(strip=True) == BeautifulSoup(fine_print, "html.parser").get_text(strip=True)
+    supporting_text = value.get("supporting_text")
+    supporting_text_el = wrapper_el.find("div", class_=f"{table_class}-supporting-text")
+    if supporting_text:
+        assert supporting_text_el.get_text(strip=True) == BeautifulSoup(supporting_text, "html.parser").get_text(strip=True)
     else:
-        assert fine_print_el is None
+        assert supporting_text_el is None
 
 
 def test_comparison_table_variants(index_page, rf):
@@ -4530,7 +4536,8 @@ def _render_browser_comparison_table(header_cells, content_rows, mobile_behavior
             "content_rows": content_rows,
         }
     )
-    return BeautifulSoup(block.render(value), "html.parser")
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    return BeautifulSoup(block.render(value, context=context), "html.parser")
 
 
 def _render_comparison_result_row(cell_data):
@@ -4577,6 +4584,82 @@ def test_comparison_cell_optional_content_replaces_plain_text():
     value_cell = soup.find("tbody").find_all(["th", "td"])[1]
     assert "Ignored text" not in value_cell.get_text()
     assert_comparison_result(value_cell, cell_data["value"]["optional_content"][0]["value"])
+
+
+def test_comparison_body_cells_mark_plain_text_only():
+    result_with_fallback_text = browser_table_result_cell(result="yes", cell_id="c1")
+    result_with_fallback_text["value"]["content"] = "Ignored text"
+    soup = _render_browser_comparison_table(
+        header_cells=[
+            browser_table_cell(content="", cell_id=""),
+            browser_table_cell(content="Firefox", cell_id=""),
+            browser_table_cell(content="Other browsers", cell_id=""),
+        ],
+        content_rows=[
+            table_row(
+                cells=[
+                    browser_table_cell(content="Price", cell_id=""),
+                    browser_table_cell(content="Free", cell_id=""),
+                    browser_table_cell(content="Paid", cell_id=""),
+                ],
+                row_id="r0",
+            ),
+            table_row(
+                cells=[
+                    browser_table_cell(content="Trackers", cell_id=""),
+                    result_with_fallback_text,
+                    browser_table_result_cell(result="no", cell_id="c2"),
+                ],
+                row_id="r1",
+            ),
+            table_row(
+                cells=[
+                    browser_table_cell(content="", cell_id=""),
+                    browser_table_cell(content="", cell_id=""),
+                    browser_table_cell(content="", cell_id=""),
+                ],
+                row_id="r2",
+            ),
+        ],
+        highlighted_column=2,
+    )
+
+    for header_cell in soup.select("thead th, thead td"):
+        assert "text" not in header_cell.get("class", [])
+
+    text_row, result_row, spacer_row = soup.select("tbody tr")
+    assert text_row.select_one("th").get("class") is None
+    _, highlighted_text_cell, text_cell = text_row.select("th, td")
+    assert highlighted_text_cell.get("class") == ["highlighted", "text"]
+    assert text_cell.get("class") == ["text"]
+    _, highlighted_result_cell, result_cell = result_row.select("th, td")
+    assert highlighted_result_cell.get("class") == ["highlighted"]
+    assert result_cell.get("class") is None
+    _, highlighted_empty_cell, empty_cell = spacer_row.select("th, td")
+    assert highlighted_empty_cell.get("class") == ["highlighted"]
+    assert empty_cell.get("class") is None
+
+
+@pytest.mark.parametrize(("mobile_behavior", "is_scroll_region"), (("scroll", True), ("stacked", False)))
+def test_browser_comparison_table_scroll_region_is_keyboard_reachable(mobile_behavior, is_scroll_region):
+    """A table that scrolls sideways on phones is a named region keyboard users can focus and scroll."""
+    soup = _render_browser_comparison_table(
+        header_cells=[browser_table_cell(content="", cell_id=""), browser_table_cell(content="Firefox", cell_id="")],
+        content_rows=[
+            table_row(cells=[browser_table_cell(content="Price", cell_id=""), browser_table_cell(content="Free", cell_id="")], row_id="r0")
+        ],
+        mobile_behavior=mobile_behavior,
+    )
+
+    wrapper = soup.select_one(".fl-browser-comparison-table-wrapper")
+    if is_scroll_region:
+        assert wrapper.get("role") == "region"
+        assert wrapper.get("tabindex") == "0"
+        assert wrapper.get("aria-label")
+    else:
+        assert wrapper.get("role") is None
+        assert wrapper.get("tabindex") is None
+        assert wrapper.get("aria-label") is None
 
 
 def test_comparison_header_cell_with_image_header_is_a_column_header(placeholder_images):
@@ -4652,7 +4735,8 @@ def test_browser_comparison_table_renders_cells_saved_before_optional_content_ex
 
     assert len(value["content_rows"][0]["cells"][0]["optional_content"]) == 0
 
-    soup = BeautifulSoup(block.render(value), "html.parser")
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    soup = BeautifulSoup(block.render(value, context=context), "html.parser")
 
     assert soup.find("div", class_="fl-comparison-result") is None
     assert soup.find("thead").find("th").get_text(strip=True) == "PREMIUM"
@@ -5072,7 +5156,7 @@ _DOWNLOAD_BUTTON_CONTEXT = {
     "cta_text": "Get Firefox",
     "block_position": "test-position",
     "icon_name": "",
-    "icon_position": "right",
+    "icon_position": "after",
     "exclude_unsupported_content": True,
     "enable_marketing_attribution": False,
     "show_default_browser_checkbox": False,
@@ -5177,14 +5261,14 @@ def test_uitour_button_treatment_tag_name_is_not_translatable():
     assert UITourButtonBlock().child_blocks["treatment_tag_name"].get_translatable_segments("wnp-show-callout") == []
 
 
-def _make_button_row_raw(count=1, spacing="", alignment="", help_text="", auto_width_buttons=False):
+def _make_button_row_raw(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btnrow-{i}") for i in range(count)]
     return {
         "spacing": spacing,
         "alignment": alignment,
         "buttons": buttons,
-        "help_text": help_text,
+        "supporting_text": supporting_text,
         "auto_width_buttons": auto_width_buttons,
     }
 
@@ -5222,16 +5306,16 @@ def test_button_row_no_spacing_class_when_empty(rf):
     assert "fl-buttons-spacing" not in html
 
 
-def test_button_row_renders_help_text(rf):
-    raw = _make_button_row_raw(help_text='<p data-block-key="test">Help text here.</p>')
+def test_button_row_renders_supporting_text(rf):
+    raw = _make_button_row_raw(supporting_text='<p data-block-key="test">Supporting text here.</p>')
     html = _render_button_row(raw, rf)
-    assert "fl-button-row-help-text" in html
-    assert "Help text here." in html
+    assert "fl-button-row-supporting-text" in html
+    assert "Supporting text here." in html
 
 
-def test_button_row_omits_help_text_div_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(help_text=""), rf)
-    assert "fl-button-row-help-text" not in html
+def test_button_row_omits_supporting_text_div_when_empty(rf):
+    html = _render_button_row(_make_button_row_raw(supporting_text=""), rf)
+    assert "fl-button-row-supporting-text" not in html
 
 
 def test_button_row_renders_auto_width_buttons_class(rf):
@@ -5413,6 +5497,8 @@ def test_roadmap_list_section_block(index_page, rf):
                 assert learn_more_button["href"] == add_utm_parameters(context, learn_more_url)
                 expected_learn_more_text = f"{item_value['title']} - Learn more"
                 assert learn_more_button["data-cta-text"] == expected_learn_more_text
+                learn_more_icon = learn_more_button.find("span", class_="fl-icon-forward")
+                assert learn_more_icon and "fl-icon-after" in learn_more_icon["class"]
                 learn_more_analytics_id = item_value.get("learn_more_analytics_id", "")
                 if learn_more_analytics_id:
                     assert learn_more_button["data-cta-uid"] == learn_more_analytics_id
@@ -5431,11 +5517,11 @@ def test_roadmap_list_section_block(index_page, rf):
                 if secondary_analytics_id:
                     assert secondary_button["data-cta-uid"] == secondary_analytics_id
                 secondary_icon = item_value.get("secondary_button_icon", "")
-                secondary_icon_position = item_value.get("secondary_button_icon_position", "right")
+                secondary_icon_position = item_value.get("secondary_button_icon_position", "after")
                 if secondary_icon:
-                    assert item_el.find("span", class_=f"fl-icon-{secondary_icon}")
-                    icon_wrapper = item_el.find("span", class_=f"fl-icon-{secondary_icon_position}")
-                    assert icon_wrapper, f"Expected icon position {secondary_icon_position} for item {item_number}"
+                    secondary_icon_el = secondary_button.find("span", class_=f"fl-icon-{secondary_icon}")
+                    assert secondary_icon_el, f"Expected icon {secondary_icon} on the secondary button of item {item_number}"
+                    assert f"fl-icon-{secondary_icon_position}" in secondary_icon_el["class"]
 
 
 # ---------------------------------------------------------------------------
@@ -5712,7 +5798,7 @@ def _tab_value(referral_controls=True, **overrides):
         "tab_name": "First tab",
         "heading": "<p>Tab heading</p>",
         "description": "<p>Tab description</p>",
-        "note": "<p>Tab note</p>",
+        "supporting_text": "<p>Tab supporting text</p>",
         "referral_controls": [],
     }
     if referral_controls is True:
@@ -6096,7 +6182,7 @@ def test_tab_block_renders_when_referral_controls_key_absent_from_stored_json():
         "tab_name": "Legacy tab",
         "heading": "<p>Legacy heading</p>",
         "description": "<p>Legacy description</p>",
-        "note": "<p>Legacy note</p>",
+        "supporting_text": "<p>Legacy supporting text</p>",
     }
     value = block.to_python(legacy_raw)
 
@@ -6118,7 +6204,7 @@ def test_tab_block_omits_referral_controls_when_invite_url_missing():
     assert soup.find("button", attrs={"data-js": "fl-copy-to-clipboard"}) is None
 
 
-def test_tab_block_renders_referral_controls_between_description_and_note():
+def test_tab_block_renders_referral_controls_between_description_and_supporting_text():
     soup = BeautifulSoup(_render_tab(), "html.parser")
     panel = soup.find("div", class_="fl-tab")
 
@@ -6129,10 +6215,10 @@ def test_tab_block_renders_referral_controls_between_description_and_note():
             order.append("description")
         elif "fl-referral-controls" in classes:
             order.append("controls")
-        elif "fl-tab-note" in classes:
-            order.append("note")
+        elif "fl-tab-supporting-text" in classes:
+            order.append("supporting_text")
 
-    assert order == ["description", "controls", "note"]
+    assert order == ["description", "controls", "supporting_text"]
 
 
 # Impact dashboard / badges (inside TabBlock)
@@ -6336,7 +6422,7 @@ def test_tab_block_renders_badge_without_image():
     assert _badge_elements(soup)[0].find("div", class_="fl-badge-media") is None
 
 
-def test_tab_block_renders_impact_dash_between_referral_controls_and_note():
+def test_tab_block_renders_impact_dash_between_referral_controls_and_supporting_text():
     html = _render_tab(install_count=5, impact_dash=_impact_dash([_badge(1)]))
     panel = BeautifulSoup(html, "html.parser").find("div", class_="fl-tab")
 
@@ -6349,10 +6435,10 @@ def test_tab_block_renders_impact_dash_between_referral_controls_and_note():
             order.append("controls")
         elif "fl-impact-dash" in classes:
             order.append("impact_dash")
-        elif "fl-tab-note" in classes:
-            order.append("note")
+        elif "fl-tab-supporting-text" in classes:
+            order.append("supporting_text")
 
-    assert order == ["description", "controls", "impact_dash", "note"]
+    assert order == ["description", "controls", "impact_dash", "supporting_text"]
 
 
 @pytest.mark.django_db
@@ -7665,3 +7751,16 @@ def test_code_block_saved_without_a_caption_can_be_translated():
     value = block.to_python({"code": "print('hi')"})
 
     assert StreamFieldSegmentExtractor(None).handle_block(block, value)[0].string.data == ""
+
+
+@pytest.mark.parametrize("icon_position", ["before", "after"])
+def test_button_renders_its_icon_before_or_after_the_label(rf, icon_position):
+    block, raw = _button_block_and_value("button", custom_label="Download")
+    raw["settings"].update(icon="forward", icon_position=icon_position)
+
+    soup = BeautifulSoup(block.render(block.to_python(raw), context=_render_context(rf.get("/"))), "html.parser")
+
+    icon = soup.find("span", class_="fl-icon-forward")
+    assert f"fl-icon-{icon_position}" in icon["class"]
+    html = soup.a.decode_contents()
+    assert (html.index("fl-icon-forward") < html.index("Download")) == (icon_position == "before")

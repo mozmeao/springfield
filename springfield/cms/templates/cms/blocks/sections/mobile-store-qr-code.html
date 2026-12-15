@@ -7,6 +7,7 @@
 {% from "macros.html" import google_play_button, apple_app_store_button with context %}
 
 {% set block_position = block_position or "mobile-store-qr" %}
+{% set campaign = (utm_parameters or {}).get("utm_campaign", "firefox-mobile") %}
 
 <include:mobile-store-qr-code
   block_position="{{ block_position }}"
@@ -17,13 +18,12 @@
       {% include_block value.heading %}
     {% endwith %}
   </content:heading>
-  <content:store_buttons>
-    {% set campaign = (utm_parameters or {}).get("utm_campaign", "firefox-mobile") %}
-    {% set android_url = play_store_url('firefox', campaign) %}
-    {% set ios_url = app_store_url('firefox', campaign) %}
-    {{ google_play_button(href=android_url, class_name="fl-store-button") }}
-    {{ apple_app_store_button(href=ios_url, class_name="fl-store-button") }}
-  </content:store_buttons>
+  <content:android_button>
+    {{ google_play_button(href=play_store_url('firefox', campaign), class_name="fl-store-button") }}
+  </content:android_button>
+  <content:ios_button>
+    {{ apple_app_store_button(href=app_store_url('firefox', campaign), class_name="fl-store-button") }}
+  </content:ios_button>
   <content:mobile_image>
     {{ srcset_image(
         value.mobile_image,

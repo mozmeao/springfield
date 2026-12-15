@@ -56,7 +56,7 @@ from springfield.base.i18n import normalize_language, split_path_and_normalize_l
 from springfield.cms.icon_utils import icon_css_name, icon_value_fn
 from springfield.cms.models.locale import SpringfieldLocale
 from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT, QR_CODE_URL_LABEL, normalize_qr_code_url, validate_qr_code_url
-from springfield.cms.rich_text import RichTextBlock
+from springfield.cms.rich_text import PageRichTextBlock, RichTextBlock
 from springfield.cms.utils import current_request
 from springfield.cms.views import wagtail_serve_with_locale_fallback
 
@@ -82,6 +82,8 @@ HEADING_TEXT_FEATURES = [
     "fxa",
     "fx-logo",
 ]
+
+LIMITED_TEXT_FEATURES = HEADING_TEXT_FEATURES
 
 EXPANDED_TEXT_FEATURES = [
     *HEADING_TEXT_FEATURES,
@@ -689,6 +691,12 @@ class VideoSourceMixin(blocks.StructBlock):
         value_class = VideoSourceValue
 
 
+class IconPositionBlock(blocks.ChoiceBlock):
+    def __init__(self, default="after", **kwargs):
+        kwargs.setdefault("label", "Icon position")
+        super().__init__(choices=(("before", "Before text"), ("after", "After text")), default=default, **kwargs)
+
+
 class IconChoiceBlock(ThumbnailChoiceBlock):
     def __init__(self, thumbnail_size=20, **kwargs):
         super().__init__(
@@ -737,14 +745,40 @@ class SpringfieldStructValue(blocks.StructValue):
 
     @property
     def can_start_page(self) -> bool:
-        """True when the block may be the first on a page, which takes its h1 from its first heading block."""
-        return True
+        """True when the block may come before the page's h1, which is the heading of its first block with a heading.
+
+        A block without its own heading skips a level: its inner headings sit a level below the block, so above the
+        h1 they would be h2s with no h1 before them.
+        """
+        return self.has_heading
+
+    @property
+    def has_blank_heading(self) -> bool:
+        """True when the block has a heading the editor left blank."""
+        heading = self.get("heading")
+        if isinstance(heading, blocks.StructValue):
+            return not heading.get("heading_text")
+        return "headline" in self and not self.get("headline")
 
 
 class NotificationValue(SpringfieldStructValue):
     @property
     def has_heading(self) -> bool:
         """A notification renders its headline as plain text, never as a heading element."""
+        return False
+
+    @property
+    def can_start_page(self) -> bool:
+        """A notification renders no heading elements, so the page's first heading block still gets the h1."""
+        return True
+
+
+class InnerHeadingsValue(SpringfieldStructValue):
+    """A block with no heading of its own and that has items with headings, a level below the block."""
+
+    @property
+    def can_start_page(self) -> bool:
+        """The page would start with the items' headings (usually h2) instead of an h1."""
         return False
 
 
@@ -1000,12 +1034,7 @@ def BaseButtonSettings(themes=BUTTON_THEMES, **kwargs):
             inline_form=True,
         )
         icon = IconChoiceBlock(required=False)
-        icon_position = blocks.ChoiceBlock(
-            choices=(("left", "Left"), ("right", "Right")),
-            default="right",
-            label="Icon Position",
-            inline_form=True,
-        )
+        icon_position = IconPositionBlock(inline_form=True)
         analytics_id = UUIDBlock(
             label="Analytics ID",
             help_text="Unique identifier for analytics tracking. Leave blank to auto-generate.",
@@ -1396,12 +1425,7 @@ def DownloadFirefoxButtonSettings(themes=BUTTON_THEMES, **kwargs):
             label="Button Size",
             inline_form=True,
         )
-        icon_position = blocks.ChoiceBlock(
-            choices=(("left", "Left"), ("right", "Right")),
-            default="right",
-            label="Icon Position",
-            inline_form=True,
-        )
+        icon_position = IconPositionBlock(inline_form=True)
         icon = IconChoiceBlock(required=False)
         analytics_id = UUIDBlock(
             label="Analytics ID",
@@ -1589,14 +1613,19 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
             min_num=1,
             max_num=max_buttons,
         )
-        help_text = blocks.RichTextBlock(required=False)
+        supporting_text = RichTextBlock(
+            features=LIMITED_TEXT_FEATURES,
+            required=False,
+            label="Supporting text",
+            help_text="Optional short text shown below the buttons.",
+        )
 
         class Meta:
             label = "Button Row"
             label_format = "Button Row"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
-                children=["buttons", "help_text"],
+                children=["buttons", "supporting_text"],
                 settings=["orientation", "spacing", "alignment", "auto_width_buttons"],
             )
 
@@ -1635,12 +1664,7 @@ class CTABlock(blocks.StructBlock):
 class TagBlock(blocks.StructBlock):
     title = blocks.CharBlock()
     icon = IconChoiceBlock()
-    icon_position = blocks.ChoiceBlock(
-        choices=(("before", "Before"), ("after", "After")),
-        default="before",
-        label="Icon Position",
-        inline_form=True,
-    )
+    icon_position = IconPositionBlock(default="before", inline_form=True)
     color = blocks.ChoiceBlock(
         choices=[
             ("purple", "Purple"),
@@ -1746,18 +1770,18 @@ class ComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(ComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(ComparisonTableRowBlock, min_num=1)
-    fine_print = RichTextBlock(
-        features=HEADING_TEXT_FEATURES,
+    supporting_text = RichTextBlock(
+        features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Fine print",
-        help_text="Optional text displayed below the table.",
+        label="Supporting text",
+        help_text="Optional short text shown below the table.",
     )
 
     class Meta:
         template = "cms/blocks/comparison-table.html"
         label = "Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "fine_print"],
+            children=["header_row", "content_rows", "supporting_text"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -1903,18 +1927,18 @@ class BrowserComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1)
-    fine_print = RichTextBlock(
-        features=HEADING_TEXT_FEATURES,
+    supporting_text = RichTextBlock(
+        features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Fine print",
-        help_text="Optional text displayed below the table.",
+        label="Supporting text",
+        help_text="Optional short text shown below the table.",
     )
 
     class Meta:
         template = "cms/blocks/browser-comparison-table.html"
         label = "Browser Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "fine_print"],
+            children=["header_row", "content_rows", "supporting_text"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -2501,7 +2525,12 @@ class TabBlock(blocks.StructBlock):
     impact_dash = TabImpactDashBlock(max_num=1, min_num=0, required=False)
     comparison_table = TabComparisonTableBlock(max_num=1, min_num=0, required=False)
     browser_comparison_table = TabBrowserComparisonTableBlock(max_num=1, min_num=0, required=False)
-    note = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
+    supporting_text = RichTextBlock(
+        features=LIMITED_TEXT_FEATURES,
+        required=False,
+        label="Supporting text",
+        help_text="Optional short text shown at the end of the tab.",
+    )
 
     class Meta:
         label = "Tab"
@@ -3071,6 +3100,7 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
         )
 
         class Meta:
+            value_class = InnerHeadingsValue
             template = "cms/blocks/cards-list.html"
             label = "Cards List"
             label_format = "Cards List"
@@ -3098,6 +3128,7 @@ class LineCardsBlock(blocks.StructBlock):
     cards = blocks.ListBlock(CardLineItemBlock())
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/line-cards.html"
         label = "Line Cards"
         label_format = "Line Cards"
@@ -3127,6 +3158,7 @@ class ResourcesBlock(blocks.StructBlock):
     columns = blocks.ListBlock(ResourcesColumnBlock(), min_num=1)
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/resources.html"
         icon = "list-ul"
         label = "Resources"
@@ -3780,6 +3812,7 @@ def TopicListBlock(allow_uitour=False, *args, **kwargs):
         topics = blocks.ListBlock(TopicBlock(allow_uitour=allow_uitour), min=1)
 
         class Meta:
+            value_class = InnerHeadingsValue
             template = "cms/blocks/sections/topic-list.html"
             label = "Topic List"
             label_format = "{heading}"
@@ -4041,19 +4074,12 @@ class SlidingCarouselItemBlock(blocks.StructBlock):
         label_format = "{heading}"
 
 
-class SlidingCarouselValue(SpringfieldStructValue):
-    @property
-    def can_start_page(self) -> bool:
-        """The carousel has no heading of its own, so a page starting with it would miss the h1."""
-        return False
-
-
 class SlidingCarouselBlock(blocks.StructBlock):
     settings = CarouselSettings()
     slides = blocks.ListBlock(SlidingCarouselItemBlock(), min_num=2, max_num=6)
 
     class Meta:
-        value_class = SlidingCarouselValue
+        value_class = InnerHeadingsValue
         template = "cms/blocks/sliding-carousel.html"
         label = "Sliding Carousel"
         label_format = "Sliding Carousel"
@@ -4265,9 +4291,7 @@ class RoadmapItemBlock(blocks.StructBlock):
     # to make it more flexible like the figma designs.
     secondary_button_link = SpringfieldLinkBlock(required=False, label="Primary Button Link")
     secondary_button_icon = IconChoiceBlock(required=False, label="Primary Button Icon")
-    secondary_button_icon_position = blocks.ChoiceBlock(
-        choices=[("left", "Left"), ("right", "Right")], default="right", label="Primary Button Icon Position"
-    )
+    secondary_button_icon_position = IconPositionBlock(label="Primary Button Icon Position")
     secondary_button_label = blocks.CharBlock(required=False, label="Primary Button Label")
     secondary_button_analytics_id = UUIDBlock(
         label="Primary Button Analytics ID",
@@ -4835,12 +4859,7 @@ class NavLinkValue(blocks.StructValue):
 class NavLinkBlock(LabelSourceMixin, blocks.StructBlock):
     link = SpringfieldLinkBlock()
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4879,12 +4898,7 @@ class NavWhatsNewLinkBlock(LabelSourceMixin, blocks.StructBlock):
     """A link to the What's New Index page when available for the active locale"""
 
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4912,12 +4926,7 @@ class NavWhatsNextLinkBlock(LabelSourceMixin, blocks.StructBlock):
     """A link to the What's Next page when available for the active locale"""
 
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -5040,7 +5049,7 @@ def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
         ("image_caption", ImageCaptionBlock(group="Media")),
         (
             "rich_text",
-            RichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL, group="Main", template="cms/blocks/sections/rich-text-section.html"),
+            PageRichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL, group="Main", template="cms/blocks/sections/rich-text-section.html"),
         ),
     ]
     if allow_kit_intro:

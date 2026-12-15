@@ -47,13 +47,13 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
         - label: "Learn More"
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Banner with Media"
@@ -80,7 +80,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Banner with Media After"
@@ -106,7 +106,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Banner with Video"
@@ -133,7 +133,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Default Banner"
@@ -165,7 +165,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Dark Purple Gradient Banner"
@@ -197,7 +197,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Dark Purple Gradient Inverted Banner"
@@ -223,7 +223,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Purple QR Code Banner"
@@ -272,13 +272,13 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
         - label: "Learn More"
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Purple Banner with Media"
@@ -305,7 +305,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Purple Banner with Media After"
@@ -331,7 +331,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Default Banner with Image (Centralize Content)"
@@ -364,7 +364,7 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
 
     - title: "Purple Banner with Video"
@@ -391,5 +391,5 @@ context:
           link: "/"
           external: false
           icon_name: "forward"
-          icon_position: "right"
+          icon_position: "after"
           theme_class: ""
