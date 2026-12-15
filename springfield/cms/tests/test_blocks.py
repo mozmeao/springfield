@@ -5018,30 +5018,30 @@ def test_article_card_pictogram_renders_an_empty_alt(article_detail_page, placeh
     assert pictogram["alt"] == ""
 
 
-def _make_button_row_value(count, allow_uitour=False):
+def build_buttons_with_layout_value(count, allow_uitour=False):
     block = ButtonRowBlock(allow_uitour=allow_uitour)
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btn-{i}") for i in range(count)]
     return block.to_python({"buttons": buttons})
 
 
-def test_button_row_block_three_buttons_is_valid():
+def test_buttons_with_layout_block_three_buttons_is_valid():
     block = ButtonRowBlock()
-    block.clean(_make_button_row_value(3))
+    block.clean(build_buttons_with_layout_value(3))
 
 
-def test_button_row_block_four_buttons_raises():
+def test_buttons_with_layout_block_four_buttons_raises():
     block = ButtonRowBlock()
     with pytest.raises(StructBlockValidationError):
-        block.clean(_make_button_row_value(4))
+        block.clean(build_buttons_with_layout_value(4))
 
 
-def test_button_row_block_honours_max_buttons_override():
+def test_buttons_with_layout_block_honours_max_buttons_override():
     block = ButtonRowBlock(max_buttons=5)
-    block.clean(_make_button_row_value(5))
+    block.clean(build_buttons_with_layout_value(5))
 
     with pytest.raises(StructBlockValidationError):
-        block.clean(_make_button_row_value(6))
+        block.clean(build_buttons_with_layout_value(6))
 
 
 def test_cards_list_block_passes_max_buttons_down_to_cards():
@@ -5053,7 +5053,7 @@ def test_cards_list_block_passes_max_buttons_down_to_cards():
     assert button_row.child_blocks["buttons"].meta.max_num == 5
 
 
-def test_section_block_accepts_button_row():
+def test_section_block_accepts_buttons_with_layout():
     block = SectionBlock(require_heading=False)
     child_block_names = [name for name, _ in block.declared_blocks["content"].child_blocks.items()]
     assert "button_row" in child_block_names
@@ -5148,7 +5148,7 @@ def test_freeform_page_fixture_section_renders_a_pictogram(index_page, rf):
     assert image["alt"] == "", "The fixture pictogram is decorative, so its alt is empty"
 
 
-def test_two_column_card_accepts_button_row():
+def test_two_column_card_accepts_buttons_with_layout():
     block = TwoColumnCardBlock()
     child_block_names = list(block.declared_blocks["content"].child_blocks.keys())
     assert "button_row" in child_block_names
@@ -5202,7 +5202,7 @@ def test_download_button_forced_versions_produce_direct_url(rf, specific_version
     assert link["data-version-forced"] == "true"
 
 
-def test_button_row_block_allow_uitour_exposes_uitour_type():
+def test_buttons_with_layout_block_allow_uitour_exposes_uitour_type():
     block_with = ButtonRowBlock(allow_uitour=True)
     block_without = ButtonRowBlock(allow_uitour=False)
     button_types_with = list(block_with.declared_blocks["buttons"].child_blocks.keys())
@@ -5267,7 +5267,7 @@ def test_uitour_button_treatment_tag_name_is_not_translatable():
     assert UITourButtonBlock().child_blocks["treatment_tag_name"].get_translatable_segments("wnp-show-callout") == []
 
 
-def _make_button_row_raw(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
+def build_buttons_with_layout_raw_value(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btnrow-{i}") for i in range(count)]
     return {
@@ -5279,58 +5279,58 @@ def _make_button_row_raw(count=1, spacing="", alignment="", supporting_text="", 
     }
 
 
-def _render_button_row(raw_value, rf):
+def render_buttons_with_layout(raw_value, rf):
     request = rf.get("/en-US/")
     block = ButtonRowBlock()
     bound = block.to_python(raw_value)
     return block.render(bound, context=_render_context(request))
 
 
-def test_button_row_renders_center_class_by_default(rf):
-    html = _render_button_row(_make_button_row_raw(alignment=""), rf)
+def test_buttons_with_layout_renders_center_class_by_default(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment=""), rf)
     assert "is-center" in html
 
 
-def test_button_row_renders_start_alignment(rf):
-    html = _render_button_row(_make_button_row_raw(alignment="start"), rf)
+def test_buttons_with_layout_renders_start_alignment(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment="start"), rf)
     assert "is-start" in html
 
 
-def test_button_row_renders_end_alignment(rf):
-    html = _render_button_row(_make_button_row_raw(alignment="end"), rf)
+def test_buttons_with_layout_renders_end_alignment(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment="end"), rf)
     assert "is-end" in html
 
 
 @pytest.mark.parametrize("spacing", ["small", "large"])
-def test_button_row_renders_spacing_class(spacing, rf):
-    html = _render_button_row(_make_button_row_raw(spacing=spacing), rf)
+def test_buttons_with_layout_renders_spacing_class(spacing, rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(spacing=spacing), rf)
     assert f"fl-buttons-spacing-{spacing}" in html
 
 
-def test_button_row_no_spacing_class_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(spacing=""), rf)
+def test_buttons_with_layout_no_spacing_class_when_empty(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(spacing=""), rf)
     assert "fl-buttons-spacing" not in html
 
 
-def test_button_row_renders_supporting_text(rf):
-    raw = _make_button_row_raw(supporting_text='<p data-block-key="test">Supporting text here.</p>')
-    html = _render_button_row(raw, rf)
+def test_buttons_with_layout_renders_supporting_text(rf):
+    raw = build_buttons_with_layout_raw_value(supporting_text='<p data-block-key="test">Supporting text here.</p>')
+    html = render_buttons_with_layout(raw, rf)
     assert "fl-button-row-supporting-text" in html
     assert "Supporting text here." in html
 
 
-def test_button_row_omits_supporting_text_div_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(supporting_text=""), rf)
+def test_buttons_with_layout_omits_supporting_text_div_when_empty(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(supporting_text=""), rf)
     assert "fl-button-row-supporting-text" not in html
 
 
-def test_button_row_renders_auto_width_buttons_class(rf):
-    html = _render_button_row(_make_button_row_raw(auto_width_buttons=True), rf)
+def test_buttons_with_layout_renders_auto_width_buttons_class(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(auto_width_buttons=True), rf)
     assert "auto-width-buttons" in html
 
 
-def test_button_row_omits_auto_width_buttons_class_by_default(rf):
-    html = _render_button_row(_make_button_row_raw(auto_width_buttons=False), rf)
+def test_buttons_with_layout_omits_auto_width_buttons_class_by_default(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(auto_width_buttons=False), rf)
     assert "auto-width-buttons" not in html
 
 

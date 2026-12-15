@@ -8,7 +8,7 @@ from springfield.cms.fixtures.button_fixtures import get_button_variants
 from springfield.cms.models import FreeFormPage2026
 
 
-def get_button_row_blocks() -> list[dict]:
+def get_buttons_with_layout_blocks() -> list[dict]:
     buttons = get_button_variants()
     return [
         section(
@@ -115,10 +115,10 @@ def get_button_row_blocks() -> list[dict]:
     ]
 
 
-def get_button_row_test_page() -> FreeFormPage2026:
+def get_buttons_with_layout_test_page() -> FreeFormPage2026:
     index_page = get_flare_blocks_docs_page()
 
-    slug = "test-button-row"
+    slug = "test-buttons-with-layout"
     page = get_or_create_page(
         FreeFormPage2026,
         slug=slug,
@@ -128,7 +128,7 @@ def get_button_row_test_page() -> FreeFormPage2026:
         },
     )
 
-    blocks = get_button_row_blocks()
+    blocks = get_buttons_with_layout_blocks()
     page.upper_content = with_fresh_ids(blocks)
     page.content = with_fresh_ids(blocks)
     page.docs = (
