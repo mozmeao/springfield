@@ -2445,7 +2445,9 @@ def test_mobile_store_qr_code_block(index_page, placeholder_images, rf):
     assert qr_code_div, "QR code div should be present"
     assert qr_code_div.find("svg"), "QR code SVG should be rendered inside the QR code div"
 
-    assert upper_qr.find("div", class_="fl-mobile-store-buttons"), "Store buttons should render"
+    buttons = upper_qr.find("div", class_="fl-mobile-store-buttons")
+    assert buttons.select_one('.condition-android a[data-cta-text="Play Store"]'), "Play Store button should show only on Android"
+    assert buttons.select_one('.condition-ios a[data-cta-text="App Store"]'), "App Store button should show only on iOS"
 
     mobile_image_div = upper_qr.find("div", class_="fl-mobile-store-mobile-image")
     assert mobile_image_div, "Mobile image div should be present"
@@ -2461,7 +2463,9 @@ def test_mobile_store_qr_code_block(index_page, placeholder_images, rf):
     assert qr_code_div, "QR code div should be present"
     assert qr_code_div.find("svg"), "QR code SVG should be rendered inside the QR code div"
 
-    assert lower_qr_section.find("div", class_="fl-mobile-store-buttons"), "Store buttons should render"
+    buttons = lower_qr_section.find("div", class_="fl-mobile-store-buttons")
+    assert buttons.select_one('.condition-android a[data-cta-text="Play Store"]'), "Play Store button should show only on Android"
+    assert buttons.select_one('.condition-ios a[data-cta-text="App Store"]'), "App Store button should show only on iOS"
 
     lower_mobile_image_div = lower_qr_section.find("div", class_="fl-mobile-store-mobile-image")
     assert lower_mobile_image_div, "Mobile image div should be present"
