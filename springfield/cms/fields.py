@@ -6,9 +6,12 @@ import json
 import os
 import re
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import models
 from django.template.defaultfilters import filesizeformat
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 import defusedxml.ElementTree as ET
@@ -167,6 +170,12 @@ class SanitizingWagtailImageField(WagtailImageField):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.help_text = format_lazy(
+            "{} {}",
+            self.help_text,
+            _("Avoid animated GIFs: use a WebM video in an Animation block instead, which respects reduced-motion settings."),
+        )
+
         # Add custom error messages for SVG sanitization
         self.error_messages["svg_dangerous_content"] = _(
             "This SVG file contains dangerous content (scripts, event handlers, or javascript: URLs). "
@@ -178,6 +187,19 @@ class SanitizingWagtailImageField(WagtailImageField):
         self.error_messages["svg_sanitized_too_large"] = _(
             "This SVG file is too large after sanitization (%(file_size)s). Maximum filesize is %(max_filesize)s."
         )
+
+    def check_image_pixel_size(self, uploaded_file: UploadedFile) -> None:
+        # The pixel cap guards rendition memory. SVG renditions stay vector, so a large
+        # declared size costs nothing to render.
+        if self._is_svg_file(uploaded_file):
+            return
+        # Formats differ in how much memory they take to render per pixel, so some get their own cap.
+        default_max_image_pixels = self.max_image_pixels
+        self.max_image_pixels = settings.MAX_IMAGE_PIXELS_BY_FORMAT.get(uploaded_file.image.format_name, default_max_image_pixels)
+        try:
+            super().check_image_pixel_size(uploaded_file)
+        finally:
+            self.max_image_pixels = default_max_image_pixels
 
     def _is_svg_file(self, f) -> bool:
         """
