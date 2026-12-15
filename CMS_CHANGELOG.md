@@ -1,4 +1,9 @@
 
+## 2026-12-15
+
+- Browser Comparison Table on phones: with "Horizontal scroll", columns of plain text stay wide enough to read and the table scrolls sideways instead of breaking words. With "Stacked", every column looks the same: left-aligned, same-size logos, and the highlighted column's text no longer disappears. Plain-text values are a little smaller than the row titles.
+- Showcase tabs on Free Form and article pages have less padding at the sides on phones, so their content gets more room.
+
 ## 2026-12-11
 
 - On Free Form 2026 and What's New 2026 pages, the page's main heading must come before any other heading. Only blocks that show no headings, such as a Notification, Rich Text without headings or a Button Row, can go above the first block with a heading. Saving is refused when a Sliding Carousel, Cards List, Topic List, Line Cards, Resources, Banner Snippet, Rich Text with headings, or a block whose heading is left blank sits above it. The check runs when you publish, not when you save a draft. The check runs from the upper content into the main content.

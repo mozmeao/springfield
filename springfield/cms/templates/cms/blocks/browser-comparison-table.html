@@ -53,8 +53,10 @@
               colspan="{{ cell.column_span }}"
             {% endif %}
 
-            {% if value.highlighted_column and value.highlighted_column|int == loop.index %}
-              class="highlighted"
+            {% set is_highlighted = value.highlighted_column and value.highlighted_column|int == loop.index %}
+            {% set is_text = cell.content and not cell.optional_content and not loop.first %}
+            {% if is_highlighted or is_text %}
+              class="{{ 'highlighted' if is_highlighted }} {{ 'text' if is_text }}"
             {% endif %}
           >
             {% if cell.optional_content %}

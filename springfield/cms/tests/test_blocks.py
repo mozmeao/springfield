@@ -4532,7 +4532,8 @@ def _render_browser_comparison_table(header_cells, content_rows, mobile_behavior
             "content_rows": content_rows,
         }
     )
-    return BeautifulSoup(block.render(value), "html.parser")
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    return BeautifulSoup(block.render(value, context=context), "html.parser")
 
 
 def _render_comparison_result_row(cell_data):
@@ -4579,6 +4580,82 @@ def test_comparison_cell_optional_content_replaces_plain_text():
     value_cell = soup.find("tbody").find_all(["th", "td"])[1]
     assert "Ignored text" not in value_cell.get_text()
     assert_comparison_result(value_cell, cell_data["value"]["optional_content"][0]["value"])
+
+
+def test_comparison_body_cells_mark_plain_text_only():
+    result_with_fallback_text = browser_table_result_cell(result="yes", cell_id="c1")
+    result_with_fallback_text["value"]["content"] = "Ignored text"
+    soup = _render_browser_comparison_table(
+        header_cells=[
+            browser_table_cell(content="", cell_id=""),
+            browser_table_cell(content="Firefox", cell_id=""),
+            browser_table_cell(content="Other browsers", cell_id=""),
+        ],
+        content_rows=[
+            table_row(
+                cells=[
+                    browser_table_cell(content="Price", cell_id=""),
+                    browser_table_cell(content="Free", cell_id=""),
+                    browser_table_cell(content="Paid", cell_id=""),
+                ],
+                row_id="r0",
+            ),
+            table_row(
+                cells=[
+                    browser_table_cell(content="Trackers", cell_id=""),
+                    result_with_fallback_text,
+                    browser_table_result_cell(result="no", cell_id="c2"),
+                ],
+                row_id="r1",
+            ),
+            table_row(
+                cells=[
+                    browser_table_cell(content="", cell_id=""),
+                    browser_table_cell(content="", cell_id=""),
+                    browser_table_cell(content="", cell_id=""),
+                ],
+                row_id="r2",
+            ),
+        ],
+        highlighted_column=2,
+    )
+
+    for header_cell in soup.select("thead th, thead td"):
+        assert "text" not in header_cell.get("class", [])
+
+    text_row, result_row, spacer_row = soup.select("tbody tr")
+    assert text_row.select_one("th").get("class") is None
+    _, highlighted_text_cell, text_cell = text_row.select("th, td")
+    assert highlighted_text_cell.get("class") == ["highlighted", "text"]
+    assert text_cell.get("class") == ["text"]
+    _, highlighted_result_cell, result_cell = result_row.select("th, td")
+    assert highlighted_result_cell.get("class") == ["highlighted"]
+    assert result_cell.get("class") is None
+    _, highlighted_empty_cell, empty_cell = spacer_row.select("th, td")
+    assert highlighted_empty_cell.get("class") == ["highlighted"]
+    assert empty_cell.get("class") is None
+
+
+@pytest.mark.parametrize(("mobile_behavior", "is_scroll_region"), (("scroll", True), ("stacked", False)))
+def test_browser_comparison_table_scroll_region_is_keyboard_reachable(mobile_behavior, is_scroll_region):
+    """A table that scrolls sideways on phones is a named region keyboard users can focus and scroll."""
+    soup = _render_browser_comparison_table(
+        header_cells=[browser_table_cell(content="", cell_id=""), browser_table_cell(content="Firefox", cell_id="")],
+        content_rows=[
+            table_row(cells=[browser_table_cell(content="Price", cell_id=""), browser_table_cell(content="Free", cell_id="")], row_id="r0")
+        ],
+        mobile_behavior=mobile_behavior,
+    )
+
+    wrapper = soup.select_one(".fl-browser-comparison-table-wrapper")
+    if is_scroll_region:
+        assert wrapper.get("role") == "region"
+        assert wrapper.get("tabindex") == "0"
+        assert wrapper.get("aria-label")
+    else:
+        assert wrapper.get("role") is None
+        assert wrapper.get("tabindex") is None
+        assert wrapper.get("aria-label") is None
 
 
 def test_comparison_header_cell_with_image_header_is_a_column_header(placeholder_images):
@@ -4654,7 +4731,8 @@ def test_browser_comparison_table_renders_cells_saved_before_optional_content_ex
 
     assert len(value["content_rows"][0]["cells"][0]["optional_content"]) == 0
 
-    soup = BeautifulSoup(block.render(value), "html.parser")
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    soup = BeautifulSoup(block.render(value, context=context), "html.parser")
 
     assert soup.find("div", class_="fl-comparison-result") is None
     assert soup.find("thead").find("th").get_text(strip=True) == "PREMIUM"
