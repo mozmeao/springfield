@@ -40,7 +40,8 @@ class CMSLocaleFallbackMiddleware:
 
     2. Accept-Language redirect: if no alias fallback is found, redirect to
        the best available locale based on the user's Accept-Language header,
-       falling back to settings.LANGUAGE_CODE.
+       falling back to settings.LANGUAGE_CODE. When only the trailing slash is
+       missing, the URL's locale is tried first.
 
     Note: for alias locales where Wagtail itself cannot produce a correct
     response (no Locale DB record, or no live root page translation), the
@@ -129,8 +130,12 @@ class CMSLocaleFallbackMiddleware:
                 # canonicalised has no page to redirect to.
                 return response
 
-            # Route the path from each candidate locale's root page, in order of the
-            # visitor's preference, the way Wagtail routes any request, so that a
+            if append_slash_needed:
+                # If only the slash is missing, the requested locale's page wins over Accept-Language
+                ranked_locales = [lang_prefix, *(code for code in ranked_locales if code != lang_prefix)]
+
+            # Route the path from each candidate locale's root page, in ranked_locales
+            # order, the way Wagtail routes any request, so that a
             # RoutablePage's routes (e.g. the blog's feed/) are found as well as plain pages.
             # The roots are the site root page's translations, which avoids hard-coding
             # the root slug.
