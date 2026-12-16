@@ -46,6 +46,7 @@ from springfield.blog.models.pages import ARTICLES_PER_PAGE, MAX_HEADER_TOPICS, 
 from springfield.blog.models.snippets import BlogTag, BlogTopic
 from springfield.cms.fixtures.base_fixtures import get_or_create_page, get_placeholder_images
 from springfield.cms.models.images import SpringfieldImage
+from springfield.cms.structured_data import ORGANIZATION_ID, get_json_ld_node
 
 pytestmark = [pytest.mark.django_db]
 
@@ -1338,6 +1339,56 @@ def test_blog_article_without_authors_renders_no_byline(single_article, rf):
     soup = BeautifulSoup(response.content, "html.parser")
 
     assert soup.select_one(".fl-blog-byline") is None
+
+
+def test_blog_article_json_ld_data_adds_a_blog_posting_by_its_authors(single_article, rf):
+    _, article = single_article
+    authors = get_blog_authors()
+    article.article_authors.set(
+        [
+            BlogArticleAuthor(author=authors["ada-lovelace"]),
+            BlogArticleAuthor(author=authors["grace-hopper"]),
+        ]
+    )
+    article.updated_date = date(2026, 5, 1)
+    article.save_revision().publish()
+
+    json_ld_data = article.get_json_ld_data(rf.get(article.get_full_url()))
+
+    webpage = get_json_ld_node(json_ld_data, "WebPage")
+    blog_posting = get_json_ld_node(json_ld_data, "BlogPosting")
+    expected_authors = [
+        {"@type": "Person", "name": authors["ada-lovelace"].name},
+        {"@type": "Person", "name": authors["grace-hopper"].name},
+    ]
+    assert blog_posting["headline"] == article.title
+    assert blog_posting["author"] == expected_authors
+    assert blog_posting["publisher"] == {"@id": ORGANIZATION_ID}
+    assert blog_posting["datePublished"] == article.first_published_at.isoformat()
+    assert blog_posting["dateModified"] == "2026-05-01"
+    assert blog_posting["image"] == webpage["primaryImageOfPage"]
+    assert blog_posting["mainEntityOfPage"] == {"@id": webpage["@id"]}
+
+
+def test_blog_article_json_ld_data_without_authors_or_update_date(single_article, rf):
+    """An article with no authors credits the organization, and one never updated was last
+    modified when it was last published."""
+    _, article = single_article
+
+    json_ld_data = article.get_json_ld_data(rf.get(article.get_full_url()))
+
+    blog_posting = get_json_ld_node(json_ld_data, "BlogPosting")
+    assert blog_posting["author"] == {"@id": ORGANIZATION_ID}
+    assert blog_posting["dateModified"] == article.last_published_at.isoformat()
+
+
+def test_blog_article_renders_article_og_type(single_article, rf):
+    _, article = single_article
+
+    response = article.serve(rf.get(article.get_full_url()))
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    assert soup.select_one("meta[property='og:type']")["content"] == "article"
 
 
 def test_blog_article_renders_text_block(single_article, rf):

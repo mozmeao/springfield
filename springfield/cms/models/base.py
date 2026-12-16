@@ -2,12 +2,14 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import copy
 from collections import defaultdict
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.http import HttpRequest
 from django.utils import translation
 from django.utils.cache import add_never_cache_headers
 from django.utils.decorators import method_decorator
@@ -20,10 +22,14 @@ from wagtail.search import index
 from wagtail_localize.fields import SynchronizedField
 
 from lib import l10n_utils
+from springfield.base.context_processors import canonical_path, i18n
 from springfield.base.i18n import normalize_language
+from springfield.base.templatetags.helpers import static
 from springfield.cms.fields import StreamField
 from springfield.cms.forms import SpringfieldCopyForm
+from springfield.cms.structured_data import ORGANIZATION_ID, WEBSITE_ID, WEBSITE_NODE
 from springfield.cms.utils import current_request, get_cms_page_content_locales, get_locales_with_aliases
+from springfield.firefox.templatetags.misc import absolute_url
 
 
 class TypeScale(models.TextChoices):
@@ -188,6 +194,9 @@ class AbstractSpringfieldCMSPage(WagtailBasePage):
 
     # Page types for dense or utility content set this to TypeScale.COMPACT.
     default_type_scale = TypeScale.REGULAR
+
+    # The schema.org type of the WebPage node in the page's JSON-LD graph.
+    json_ld_webpage_type = "WebPage"
 
     internal_title = models.CharField(
         max_length=255,
@@ -481,6 +490,46 @@ class AbstractSpringfieldCMSPage(WagtailBasePage):
             if self.url_path.startswith(site_root_path.root_path):
                 return self.get_ancestors().live().public().filter(url_path__startswith=site_root_path.root_path).order_by("path")
         return WagtailBasePage.objects.none()
+
+    def get_json_ld_data(self, request: HttpRequest) -> dict:
+        """The schema.org JSON-LD graph describing this page: the website, the page and its
+        breadcrumbs. Page types extend the graph by modifying or appending to the nodes this returns.
+        """
+        canonical_lang = i18n(request)["CANONICAL_LANG"]
+        webpage_url = f"{settings.CANONICAL_URL}/{canonical_lang}{canonical_path(request)['canonical_path']}"
+        if self.og_image:
+            image_url = self.og_image.get_rendition("width-1200").url
+        else:
+            image_url = static("img/firefox/flare/og.png")
+        webpage = {
+            "@type": self.json_ld_webpage_type,
+            "@id": f"{webpage_url}#webpage",
+            "url": webpage_url,
+            "name": self.og_title,
+            "inLanguage": canonical_lang,
+            "primaryImageOfPage": absolute_url(image_url),
+            "isPartOf": {"@id": WEBSITE_ID},
+            "publisher": {"@id": ORGANIZATION_ID},
+        }
+        if self.og_description:
+            webpage["description"] = self.og_description
+        if modified_at := self.last_published_at or self.first_published_at:
+            webpage["dateModified"] = modified_at.isoformat()
+        graph = [copy.deepcopy(WEBSITE_NODE), webpage]
+
+        breadcrumb_ancestors = list(self.get_breadcrumb_ancestors())
+        if breadcrumb_ancestors:
+            breadcrumb_items = [{"@type": "ListItem", "name": ancestor.title, "item": ancestor.full_url} for ancestor in breadcrumb_ancestors]
+            breadcrumb_items.append({"@type": "ListItem", "name": self.title})
+            breadcrumb_list = {
+                "@type": "BreadcrumbList",
+                "@id": f"{webpage_url}#breadcrumb",
+                "itemListElement": [{**item, "position": position} for position, item in enumerate(breadcrumb_items, start=1)],
+            }
+            webpage["breadcrumb"] = {"@id": breadcrumb_list["@id"]}
+            graph.append(breadcrumb_list)
+
+        return {"@context": "https://schema.org", "@graph": graph}
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)

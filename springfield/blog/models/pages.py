@@ -42,6 +42,7 @@ from springfield.cms.models.base import AbstractSpringfieldCMSPage, ImageAltText
 from springfield.cms.models.locale import SpringfieldLocale
 from springfield.cms.models.pages import UTMParamsMixin
 from springfield.cms.rich_text import RichTextBlock, RichTextField
+from springfield.cms.structured_data import ORGANIZATION_ID, get_json_ld_node
 from springfield.cms.utils import mark_locale_fallback_exempt
 
 ARTICLES_PER_PAGE = 10
@@ -159,6 +160,7 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
     """A page that lists blog posts."""
 
     default_type_scale = TypeScale.COMPACT
+    json_ld_webpage_type = "CollectionPage"
 
     subpage_types = ["blog.BlogArticlePage", "blog.BlogTopicPage"]
     ftl_files = ["blog/blog"]
@@ -631,6 +633,7 @@ class BlogTopicPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
     heading. The automatic article list still renders below it."""
 
     default_type_scale = TypeScale.COMPACT
+    json_ld_webpage_type = "CollectionPage"
 
     parent_page_types = ["blog.BlogIndexPage"]
     subpage_types = []
@@ -1106,6 +1109,26 @@ class BlogArticlePage(ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSP
         )
         related.extend(matching_siblings[: MAX_RELATED_ARTICLES - len(related)])
         return related
+
+    def get_json_ld_data(self, request: HttpRequest) -> dict:
+        json_ld_data = super().get_json_ld_data(request)
+        webpage = get_json_ld_node(json_ld_data, self.json_ld_webpage_type)
+        authors = [{"@type": "Person", "name": author.name} for author in self.get_authors()]
+        blog_posting = {
+            "@type": "BlogPosting",
+            "@id": f"{webpage['url']}#article",
+            "headline": self.title,
+            "image": webpage["primaryImageOfPage"],
+            "author": authors or {"@id": ORGANIZATION_ID},
+            "publisher": {"@id": ORGANIZATION_ID},
+            "mainEntityOfPage": {"@id": webpage["@id"]},
+        }
+        if self.first_published_at:
+            blog_posting["datePublished"] = self.first_published_at.isoformat()
+        if modified_at := self.updated_date or self.last_published_at:
+            blog_posting["dateModified"] = modified_at.isoformat()
+        json_ld_data["@graph"].append(blog_posting)
+        return json_ld_data
 
 
 class BlogArticleAuthor(Orderable):

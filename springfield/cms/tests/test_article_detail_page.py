@@ -20,6 +20,7 @@ from springfield.cms.fixtures.homepage_fixtures import get_cards_list
 from springfield.cms.fixtures.snippet_fixtures import get_pre_footer_cta_form_snippet, get_pre_footer_cta_snippet
 from springfield.cms.models import ArticleDetailPage
 from springfield.cms.models.pages import PRE_FOOTER_IMAGE_GLOBE, PRE_FOOTER_IMAGE_KIT
+from springfield.cms.structured_data import get_json_ld_node
 from springfield.cms.tests.factories import ArticleDetailPageFactory, ArticleIndexPageFactory
 from springfield.cms.tests.test_pages import build_page_save_request
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
@@ -220,6 +221,7 @@ def test_article_without_a_hero_renders_title_and_text(client, article, pre_foot
     article.image = image
     soup = render(client, article)
 
+    assert soup.select_one("meta[property='og:type']")["content"] == "article"
     assert "fl-force-dark-theme" not in soup.select_one("header.fl-header")["class"]
     assert [h1.get_text(strip=True) for h1 in soup.find_all("h1")] == ["Firefox VPN"]
     assert soup.select_one(".fl-article-header .article-featured-image img") is not None
@@ -348,9 +350,8 @@ def test_page_title_and_breadcrumb_keep_the_page_title(client, article):
     soup = render(client, article)
 
     assert soup.title.get_text().startswith("Firefox VPN")
-    breadcrumb = next(
-        json.loads(script.string) for script in soup.find_all("script", type="application/ld+json") if '"BreadcrumbList"' in script.string
-    )
+    json_ld_data = json.loads(soup.select_one("script[type='application/ld+json']").string)
+    breadcrumb = get_json_ld_node(json_ld_data, "BreadcrumbList")
     assert breadcrumb["itemListElement"][-1]["name"] == "Firefox VPN"
 
 

@@ -2,14 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for JSON-LD structured data rendering.
-
-Covers:
-- Homepage entity @graph (Organization, Brand, WebSite, WebPage, SoftwareApplication)
-- WebPage locale-aware @id / url / inLanguage (mirrors canonical-url.html)
-- BreadcrumbList emission on nested CMS pages
-- Absence of structured data when no `page` object is present in context
-"""
+"""Tests for the JSON-LD graph CMS pages describe themselves with, and the
+breadcrumb ancestors it is built from."""
 
 import json
 
@@ -20,146 +14,171 @@ from bs4 import BeautifulSoup
 from wagtail.models import Page, PageViewRestriction
 
 from springfield.cms.fixtures.homepage_fixtures import get_home_test_page
+from springfield.cms.structured_data import ORGANIZATION_ID, SOFTWARE_APPLICATION_ID, WEBSITE_ID, get_json_ld_node
+from springfield.cms.tests.factories import (
+    ArticleDetailPageFactory,
+    ArticleIndexPageFactory,
+    DownloadIndexPageFactory,
+    DownloadPageFactory,
+    WhatsNewIndexPageFactory,
+    WhatsNewPage2026Factory,
+)
+from springfield.firefox.firefox_details import firefox_desktop
 
 pytestmark = [pytest.mark.django_db]
 
 
-def _extract_json_ld(html_content):
-    """Parse rendered HTML and return all <script type='application/ld+json'> blocks
-    as a list of decoded JSON objects."""
-    soup = BeautifulSoup(html_content, "html.parser")
-    scripts = soup.find_all("script", {"type": "application/ld+json"})
-    return [json.loads(s.string) for s in scripts]
+def get_json_ld_types(json_ld_data):
+    return [node["@type"] for node in json_ld_data["@graph"]]
 
 
 # ---------------------------------------------------------------------------
-# Homepage entity graph
+# get_json_ld_data() on AbstractSpringfieldCMSPage and its overrides
 # ---------------------------------------------------------------------------
 
 
-def test_homepage_emits_valid_json_ld_entity_graph(site_homepage, rf):
-    """Homepage renders a single JSON-LD script with a valid @graph containing
-    Organization, Brand, WebSite, WebPage, and SoftwareApplication entities."""
-    test_page = site_homepage
-    request = rf.get(test_page.get_full_url())
-    response = test_page.serve(request)
-    assert response.status_code == 200
+def test_json_ld_data_describes_the_website_page_and_breadcrumbs(tiny_localized_site, rf):
+    home = Page.objects.get(locale__language_code="en-US", slug="home")
+    test_page = home.get_children().get(slug="test-page")
+    child_page = test_page.get_children().get(slug="child-page").specific
+    child_page.search_description = "A child page"
+    child_page.save_revision().publish()
+    child_page.refresh_from_db()
+    expected_url = f"{settings.CANONICAL_URL}/en-US/test-page/child-page/"
 
-    blocks = _extract_json_ld(response.content)
-    assert len(blocks) == 1, "Homepage should emit exactly one JSON-LD script block"
+    json_ld_data = child_page.get_json_ld_data(rf.get(child_page.get_full_url()))
 
-    data = blocks[0]
-    assert data["@context"] == "https://schema.org"
-    assert "@graph" in data
+    assert json_ld_data["@context"] == "https://schema.org"
+    assert get_json_ld_types(json_ld_data) == ["WebSite", "WebPage", "BreadcrumbList"]
 
-    types_present = {entity["@type"] for entity in data["@graph"]}
-    assert types_present == {"Organization", "Brand", "WebSite", "WebPage", "SoftwareApplication"}
+    website = get_json_ld_node(json_ld_data, "WebSite")
+    assert website["@id"] == WEBSITE_ID
+    assert website["publisher"] == {"@id": ORGANIZATION_ID}
 
-
-def test_homepage_website_has_no_inlanguage(site_homepage, rf):
-    """WebSite represents the whole site (locale-agnostic). It must not declare
-    inLanguage, which would imply the entire site is in one language."""
-    test_page = site_homepage
-    request = rf.get(test_page.get_full_url())
-    response = test_page.serve(request)
-
-    data = _extract_json_ld(response.content)[0]
-    website = next(e for e in data["@graph"] if e["@type"] == "WebSite")
-    assert "inLanguage" not in website
-
-
-def test_homepage_webpage_url_is_locale_aware(site_homepage, rf):
-    """WebPage.@id and WebPage.url must be locale-specific (matching the page's
-    canonical URL), so different locales emit different identifiers rather than
-    a single shared site-root URL."""
-    test_page = site_homepage
-    request = rf.get(test_page.get_full_url())
-    response = test_page.serve(request)
-
-    data = _extract_json_ld(response.content)[0]
-    webpage = next(e for e in data["@graph"] if e["@type"] == "WebPage")
-
-    # The WebPage URL should NOT be just the bare site root.
-    assert webpage["url"] != "https://www.firefox.com/"
-    # It should include the locale prefix (e.g. /en-US/).
-    assert webpage["url"].startswith(settings.CANONICAL_URL)
-    assert "/en-US/" in webpage["url"] or webpage["url"].count("/") > 3
-
-    # @id is locale-aware too (same URL with #webpage fragment).
-    assert webpage["@id"].startswith(webpage["url"])
-    assert webpage["@id"].endswith("#webpage")
-
-
-def test_homepage_webpage_inlanguage_matches_canonical_lang(site_homepage, rf):
-    """WebPage.inLanguage should reflect the language of the page's actual
-    content (CANONICAL_LANG), not just the requested locale (LANG)."""
-    test_page = site_homepage
-    request = rf.get(test_page.get_full_url())
-    response = test_page.serve(request)
-
-    data = _extract_json_ld(response.content)[0]
-    webpage = next(e for e in data["@graph"] if e["@type"] == "WebPage")
+    webpage = get_json_ld_node(json_ld_data, "WebPage")
+    breadcrumb_list = get_json_ld_node(json_ld_data, "BreadcrumbList")
+    assert webpage["@id"] == f"{expected_url}#webpage"
+    assert webpage["url"] == expected_url
+    assert webpage["name"] == child_page.title
+    assert webpage["description"] == "A child page"
     assert webpage["inLanguage"] == "en-US"
+    assert webpage["dateModified"] == child_page.last_published_at.isoformat()
+    assert webpage["primaryImageOfPage"] == f"{settings.CANONICAL_URL}/media/img/firefox/flare/og.png"
+    assert webpage["isPartOf"] == {"@id": WEBSITE_ID}
+    assert webpage["publisher"] == {"@id": ORGANIZATION_ID}
+    assert webpage["breadcrumb"] == {"@id": breadcrumb_list["@id"]}
+
+    expected_breadcrumb_items = [
+        {"@type": "ListItem", "position": 1, "name": home.title, "item": home.full_url},
+        {"@type": "ListItem", "position": 2, "name": test_page.title, "item": test_page.full_url},
+        {"@type": "ListItem", "position": 3, "name": child_page.title},
+    ]
+    assert breadcrumb_list["itemListElement"] == expected_breadcrumb_items
 
 
-def test_homepage_entity_ids_are_consistent(site_homepage, rf):
-    """The cross-references via @id should target entities that actually exist
-    in the @graph (no dangling references)."""
-    test_page = site_homepage
-    request = rf.get(test_page.get_full_url())
-    response = test_page.serve(request)
+def test_json_ld_data_uses_the_page_webpage_type(minimal_site, rf):
+    article_index = ArticleIndexPageFactory(parent=minimal_site.root_page, other_articles_heading="<p>More articles</p>")
 
-    data = _extract_json_ld(response.content)[0]
-    declared_ids = {entity["@id"] for entity in data["@graph"]}
+    json_ld_data = article_index.get_json_ld_data(rf.get(article_index.get_full_url()))
 
-    org = next(e for e in data["@graph"] if e["@type"] == "Organization")
-    assert org["brand"]["@id"] in declared_ids
-
-    website = next(e for e in data["@graph"] if e["@type"] == "WebSite")
-    assert website["publisher"]["@id"] in declared_ids
-    assert website["about"]["@id"] in declared_ids
-
-    webpage = next(e for e in data["@graph"] if e["@type"] == "WebPage")
-    assert webpage["isPartOf"]["@id"] in declared_ids
-    assert webpage["about"]["@id"] in declared_ids
-
-    app = next(e for e in data["@graph"] if e["@type"] == "SoftwareApplication")
-    assert app["brand"]["@id"] in declared_ids
-    assert app["publisher"]["@id"] in declared_ids
+    assert "CollectionPage" in get_json_ld_types(json_ld_data)
 
 
-def test_homepage_software_application_has_dynamic_version(site_homepage, rf):
-    """SoftwareApplication.softwareVersion should be populated from product-details
-    via the latest_firefox_version context variable (i.e. not a Jinja placeholder)."""
-    test_page = site_homepage
-    request = rf.get(test_page.get_full_url())
-    response = test_page.serve(request)
+def test_site_homepage_json_ld_data_describes_the_organization_and_app(site_homepage, rf):
+    json_ld_data = site_homepage.get_json_ld_data(rf.get(site_homepage.get_full_url()))
 
-    data = _extract_json_ld(response.content)[0]
-    app = next(e for e in data["@graph"] if e["@type"] == "SoftwareApplication")
-    # Looks like a real version string (digits + dot), not an unrendered template tag.
-    assert app["softwareVersion"]
-    assert "{{" not in app["softwareVersion"]
-    assert "}}" not in app["softwareVersion"]
+    assert sorted(get_json_ld_types(json_ld_data)) == ["Brand", "Organization", "SoftwareApplication", "WebPage", "WebSite"]
+
+    webpage = get_json_ld_node(json_ld_data, "WebPage")
+    assert webpage["about"] == {"@id": SOFTWARE_APPLICATION_ID}
+    assert "breadcrumb" not in webpage
+
+    software_application = get_json_ld_node(json_ld_data, "SoftwareApplication")
+    assert software_application["softwareVersion"] == firefox_desktop.latest_version()
 
 
-def test_homepage_copy_emits_only_breadcrumbs(index_page, rf):
+def test_homepage_copy_json_ld_data_has_only_the_shared_nodes(index_page, rf):
     """A copy of the homepage elsewhere in the tree, such as a landing page, doesn't describe
-    the organization and website; it gets the BreadcrumbList every other CMS page emits."""
-    test_page = get_home_test_page()
-    response = test_page.serve(rf.get(test_page.get_full_url()))
+    the organization and app."""
+    homepage_copy = get_home_test_page()
+    assert not homepage_copy.is_site_homepage
 
-    blocks = _extract_json_ld(response.content)
-    assert [block["@type"] for block in blocks] == ["BreadcrumbList"]
+    json_ld_data = homepage_copy.get_json_ld_data(rf.get(homepage_copy.get_full_url()))
+
+    assert get_json_ld_types(json_ld_data) == ["WebSite", "WebPage", "BreadcrumbList"]
+
+
+def test_article_detail_page_json_ld_data_adds_an_article_by_the_organization(minimal_site, rf):
+    article_index = ArticleIndexPageFactory(parent=minimal_site.root_page, other_articles_heading="<p>More articles</p>")
+    article = ArticleDetailPageFactory(parent=article_index, title="Firefox VPN", slug="vpn")
+    article.save_revision().publish()
+    article.refresh_from_db()
+
+    json_ld_data = article.get_json_ld_data(rf.get(article.get_full_url()))
+
+    webpage = get_json_ld_node(json_ld_data, "WebPage")
+    article_node = get_json_ld_node(json_ld_data, "Article")
+    assert article_node["headline"] == "Firefox VPN"
+    assert article_node["author"] == {"@id": ORGANIZATION_ID}
+    assert article_node["publisher"] == {"@id": ORGANIZATION_ID}
+    assert article_node["datePublished"] == article.first_published_at.isoformat()
+    assert article_node["dateModified"] == article.last_published_at.isoformat()
+    assert article_node["image"] == webpage["primaryImageOfPage"]
+    assert article_node["mainEntityOfPage"] == {"@id": webpage["@id"]}
+
+
+@pytest.fixture
+def download_page(minimal_site):
+    download_index = DownloadIndexPageFactory(parent=minimal_site.root_page)
+    return DownloadPageFactory(parent=download_index)
+
+
+@pytest.fixture
+def whats_new_page(minimal_site):
+    whats_new_index = WhatsNewIndexPageFactory(parent=minimal_site.root_page)
+    return WhatsNewPage2026Factory(parent=whats_new_index, slug="149", version="149")
+
+
+@pytest.mark.parametrize("page_fixture", ["download_page", "whats_new_page"])
+def test_app_pages_json_ld_data_are_about_the_app(page_fixture, request, rf):
+    page = request.getfixturevalue(page_fixture)
+
+    json_ld_data = page.get_json_ld_data(rf.get(page.get_full_url()))
+
+    webpage = get_json_ld_node(json_ld_data, "WebPage")
+    assert webpage["about"] == {"@id": SOFTWARE_APPLICATION_ID}
+
+
+# ---------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------
+
+
+def get_json_ld_scripts(response):
+    soup = BeautifulSoup(response.content, "html.parser")
+    return [json.loads(script.string) for script in soup.select("script[type='application/ld+json']")]
+
+
+def test_flare_page_renders_its_json_ld_data(site_homepage, rf):
+    request = rf.get(site_homepage.get_full_url())
+
+    response = site_homepage.serve(request)
+
+    assert get_json_ld_scripts(response) == [site_homepage.get_json_ld_data(request)]
+
+
+def test_protocol_page_renders_its_json_ld_data(tiny_localized_site, rf):
+    home = Page.objects.get(locale__language_code="en-US", slug="home")
+    test_page = home.get_children().get(slug="test-page").specific
+    request = rf.get(test_page.get_full_url())
+
+    response = test_page.serve(request)
+
+    assert get_json_ld_scripts(response) == [test_page.get_json_ld_data(request)]
 
 
 # ---------------------------------------------------------------------------
 # BreadcrumbList — get_breadcrumb_ancestors() helper on AbstractSpringfieldCMSPage
-#
-# Full template-render coverage is skipped: the fixture pages extend
-# base-protocol.html (no structured_data block). The helper is what actually
-# determines whether the emitted BreadcrumbList is correct, so we cover it
-# directly.
 # ---------------------------------------------------------------------------
 
 
