@@ -204,6 +204,7 @@ UITOUR_BUTTON_SMART_WINDOW = "open_smart_window"
 UITOUR_BUTTON_PIN_TO_TASKBAR = "pin_to_taskbar"
 UITOUR_BUTTON_SET_NEWTAB_WALLPAPER = "set_newtab_wallpaper"
 UITOUR_BUTTON_SET_TREATMENT_TAG = "set_treatment_tag"
+UITOUR_BUTTON_SHOW_PANEL = "show_panel"
 UITOUR_TREATMENT_TAG_PREF_PREFIX = "browser.uitour.treatment."
 UITOUR_BUTTON_CHOICES = (
     (UITOUR_BUTTON_NEW_TAB, "Open New Tab"),
@@ -229,7 +230,27 @@ UITOUR_BUTTON_CHOICES = (
     (UITOUR_BUTTON_PIN_TO_TASKBAR, "Pin to Taskbar (Windows and Mac only)"),
     (UITOUR_BUTTON_SET_NEWTAB_WALLPAPER, "Set New Tab Wallpaper"),
     (UITOUR_BUTTON_SET_TREATMENT_TAG, "Set Treatment Tag"),
+    (UITOUR_BUTTON_SHOW_PANEL, "Show Panel"),
 )
+# The Firefox toolbar panels the Show Panel button can open: (panel id, id of the toolbar widget it opens from, label).
+UITOUR_PANELS = (
+    ("PanelUI-history", "history-panelmenu", "History"),
+    ("PanelUI-remotetabs", "sync-button", "Synced Tabs"),
+    ("PanelUI-panicView", "panic-button", "Forget"),
+    ("fire-button-panel", "fire-button", "Fire Button"),
+    ("toolbar-tabGroupsListView", "tab-groups-button", "Tab Groups"),
+    ("appMenu-libraryView", "library-button", "Library"),
+    ("PanelUI-fxa", "fxa-toolbar-menu-button", "Account"),
+    ("PanelUI-ipprotection", "ipprotection-button", "VPN"),
+    ("remote-control-panel", "remote-control-toolbar-button", "Remote Control"),
+    ("reset-pbm-panel", "reset-pbm-toolbar-button", "End Private Session"),
+    ("ai-window-toggle-view", "ai-window-toggle", "AI Window Switcher"),
+    ("PanelUI-developer-tools", "developer-button", "Developer Tools"),
+    ("PanelUI-profiler", "profiler-button", "Profiler"),
+    ("PanelUI-bookmarks", "bookmarks-menu-button", "Bookmarks"),
+)
+UITOUR_PANEL_CHOICES = [(panel_id, label) for panel_id, _widget_id, label in UITOUR_PANELS]
+UITOUR_PANEL_WIDGET_IDS = {panel_id: widget_id for panel_id, widget_id, _label in UITOUR_PANELS}
 
 UI_TOUR_CLASSES = {
     UITOUR_BUTTON_NEW_TAB: "ui-tour-open-new-tab",
@@ -252,6 +273,7 @@ UI_TOUR_CLASSES = {
     UITOUR_BUTTON_PIN_TO_TASKBAR: "ui-tour-pin-to-taskbar",
     UITOUR_BUTTON_SET_NEWTAB_WALLPAPER: "ui-tour-set-newtab-wallpaper",
     UITOUR_BUTTON_SET_TREATMENT_TAG: "ui-tour-set-treatment-tag",
+    UITOUR_BUTTON_SHOW_PANEL: "ui-tour-show-panel",
 }
 
 BUTTON_TYPE = "button"
@@ -1266,6 +1288,10 @@ class UITourButtonValue(BaseButtonValue):
         theme_classes += " " + UI_TOUR_CLASSES.get(button_type, "")
         return theme_classes
 
+    def get_widget_id(self) -> str:
+        """The toolbar widget Firefox anchors the chosen panel to."""
+        return UITOUR_PANEL_WIDGET_IDS.get(self.get("panel"), "")
+
 
 def UITourButtonBlock(themes=BUTTON_THEMES, **kwargs):
     class _UITourButtonBlock(LabelSourceMixin, blocks.StructBlock):
@@ -1291,6 +1317,12 @@ def UITourButtonBlock(themes=BUTTON_THEMES, **kwargs):
                 f"'{UITOUR_TREATMENT_TAG_PREF_PREFIX}' prefix that Firefox adds, e.g. 'wnp-160-show-callout'."
             ),
         )
+        panel = blocks.ChoiceBlock(
+            required=False,
+            default="",
+            choices=UITOUR_PANEL_CHOICES,
+            help_text="Only used by the 'Show Panel' button type. Firefox versions before 164 don't show the button.",
+        )
 
         class Meta:
             template = "cms/blocks/uitour_button.html"
@@ -1298,7 +1330,7 @@ def UITourButtonBlock(themes=BUTTON_THEMES, **kwargs):
             label_format = "{custom_label} {pretranslated_label}"
             value_class = UITourButtonValue
             form_layout = blocks.BlockGroup(
-                children=["pretranslated_label", "custom_label", "button_type", "wallpaper", "treatment_tag_name"],
+                children=["pretranslated_label", "custom_label", "button_type", "wallpaper", "treatment_tag_name", "panel"],
                 settings=["settings"],
             )
 
@@ -1306,6 +1338,8 @@ def UITourButtonBlock(themes=BUTTON_THEMES, **kwargs):
             value = super().clean(value)
             if value.get("button_type") == UITOUR_BUTTON_SET_NEWTAB_WALLPAPER and not value.get("wallpaper"):
                 raise StructBlockValidationError(block_errors={"wallpaper": ValidationError("A wallpaper is required for this button type.")})
+            if value.get("button_type") == UITOUR_BUTTON_SHOW_PANEL and not value.get("panel"):
+                raise StructBlockValidationError(block_errors={"panel": ValidationError("A panel is required for this button type.")})
             if value.get("button_type") == UITOUR_BUTTON_SET_TREATMENT_TAG:
                 tag_name = value.get("treatment_tag_name") or ""
                 if not tag_name:

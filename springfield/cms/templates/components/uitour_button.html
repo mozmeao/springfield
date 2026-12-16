@@ -4,7 +4,7 @@ License, v. 2.0. If a copy of the MPL was not distributed with this
 file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{# props label="", icon_name="", icon_position="", theme_class="", size_class="", disabled=0, analytics_text="", analytics_position="", analytics_id="", next_url="", wallpaper="", treatment_tag_name="" #}
+{# props label="", icon_name="", icon_position="", theme_class="", size_class="", disabled=0, analytics_text="", analytics_position="", analytics_id="", next_url="", wallpaper="", treatment_tag_name="", panel_id="", widget_id="" #}
 
 <div class="ui-tour is-hidden">
   <button
@@ -24,6 +24,10 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
     {% endif %}
     {% if treatment_tag_name %}
       data-treatment-tag-name="{{ treatment_tag_name|escape }}"
+    {% endif %}
+    {% if panel_id %}
+      data-panel-id="{{ panel_id }}"
+      data-widget-id="{{ widget_id }}"
     {% endif %}
   >
     {% if icon_name and icon_position == "before" %}

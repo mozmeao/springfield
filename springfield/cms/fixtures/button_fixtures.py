@@ -5,6 +5,7 @@
 
 from wagtail.models import Locale
 
+from springfield.cms.blocks import UITOUR_BUTTON_SHOW_PANEL, UITOUR_PANELS
 from springfield.cms.fixtures.base_fixtures import get_flare_blocks_docs_page, get_or_create_page, get_test_document, with_fresh_ids
 from springfield.cms.fixtures.snippet_fixtures import get_pretranslated_phrase_snippets
 from springfield.cms.management.commands.create_pretranslated_phrases import PHRASES
@@ -541,6 +542,25 @@ def get_cta_variants() -> dict[str, dict]:
 
 
 def get_button_blocks() -> list[dict]:
+    show_panel_buttons = [
+        {
+            "type": "uitour_button",
+            "value": {
+                "settings": {
+                    "theme": "secondary",
+                    "icon": "",
+                    "icon_position": "after",
+                    "analytics_id": f"uitour07-0000-0000-0000-{panel_index + 10:012d}",
+                },
+                "button_type": UITOUR_BUTTON_SHOW_PANEL,
+                "panel": panel_id,
+                "pretranslated_label": None,
+                "custom_label": f"Show Panel: {label}",
+            },
+            "id": f"uitour07-0000-0000-0000-{panel_index + 10:012d}",
+        }
+        for panel_index, (panel_id, _widget_id, label) in enumerate(UITOUR_PANELS)
+    ]
     buttons = get_button_variants(full=True)
     return [
         {
@@ -1043,38 +1063,6 @@ def get_button_blocks() -> list[dict]:
                                 },
                                 "id": "uitour02-0000-0000-0000-000000000019",
                             },
-                            {
-                                "type": "uitour_button",
-                                "value": {
-                                    "settings": {
-                                        "theme": "secondary",
-                                        "icon": "sparkle-single",
-                                        "icon_position": "before",
-                                        "analytics_id": "uitour02-0000-0000-0000-000000000020",
-                                    },
-                                    "button_type": "set_newtab_wallpaper",
-                                    "wallpaper": "Wrexham",
-                                    "pretranslated_label": None,
-                                    "custom_label": "Set Wallpaper: Wrexham",
-                                },
-                                "id": "uitour02-0000-0000-0000-000000000020",
-                            },
-                            {
-                                "type": "uitour_button",
-                                "value": {
-                                    "settings": {
-                                        "theme": "secondary",
-                                        "icon": "",
-                                        "icon_position": "after",
-                                        "analytics_id": "uitour02-0000-0000-0000-000000000021",
-                                    },
-                                    "button_type": "set_treatment_tag",
-                                    "treatment_tag_name": "wnp-test-show-callout",
-                                    "pretranslated_label": None,
-                                    "custom_label": "Set Treatment Tag",
-                                },
-                                "id": "uitour02-0000-0000-0000-000000000021",
-                            },
                         ],
                     },
                 ],
@@ -1212,6 +1200,124 @@ def get_button_blocks() -> list[dict]:
                 ],
             },
             "id": "uitour05-0000-0000-0000-000000000000",
+        },
+        {
+            "type": "intro",
+            "value": {
+                "settings": {"layout": "vertical", "slim": False, "anchor_id": ""},
+                "media": [],
+                "heading": {
+                    "superheading_text": "",
+                    "heading_text": '<p data-block-key="uitour08h">UI Tour: Set New Tab Wallpaper</p>',
+                    "subheading_text": "",
+                },
+                "content": [
+                    {
+                        "type": "rich_text",
+                        "id": "uitour08-0000-0000-0000-000000000001",
+                        "value": '<p data-block-key="uitour08t">Calls <code>Mozilla.UITour.setNewtabWallpaper()</code> to set the New Tab wallpaper, '
+                        "then opens the New Tab customization panel. "
+                        "The button is hidden on other browsers and on Firefox versions before 157.</p>",
+                    },
+                    {
+                        "type": "buttons",
+                        "id": "uitour08-0000-0000-0000-000000000002",
+                        "value": [
+                            {
+                                "type": "uitour_button",
+                                "value": {
+                                    "settings": {
+                                        "theme": "",
+                                        "icon": "sparkle-single",
+                                        "icon_position": "before",
+                                        "analytics_id": "uitour08-0000-0000-0000-000000000010",
+                                    },
+                                    "button_type": "set_newtab_wallpaper",
+                                    "wallpaper": "Wrexham",
+                                    "pretranslated_label": None,
+                                    "custom_label": "Set Wallpaper: Wrexham",
+                                },
+                                "id": "uitour08-0000-0000-0000-000000000010",
+                            },
+                        ],
+                    },
+                ],
+            },
+            "id": "uitour08-0000-0000-0000-000000000000",
+        },
+        {
+            "type": "intro",
+            "value": {
+                "settings": {"layout": "vertical", "slim": False, "anchor_id": ""},
+                "media": [],
+                "heading": {
+                    "superheading_text": "",
+                    "heading_text": '<p data-block-key="uitour06h">UI Tour: Set Treatment Tag</p>',
+                    "subheading_text": "",
+                },
+                "content": [
+                    {
+                        "type": "rich_text",
+                        "id": "uitour06-0000-0000-0000-000000000001",
+                        "value": '<p data-block-key="uitour06t">Calls <code>Mozilla.UITour.setTreatmentTag()</code> to store a new random value '
+                        "in the <code>browser.uitour.treatment.&lt;name&gt;</code> pref, which Firefox messaging can observe. "
+                        "The button is hidden on other browsers.</p>",
+                    },
+                    {
+                        "type": "buttons",
+                        "id": "uitour06-0000-0000-0000-000000000002",
+                        "value": [
+                            {
+                                "type": "uitour_button",
+                                "value": {
+                                    "settings": {
+                                        "theme": "",
+                                        "icon": "",
+                                        "icon_position": "after",
+                                        "analytics_id": "uitour06-0000-0000-0000-000000000010",
+                                    },
+                                    "button_type": "set_treatment_tag",
+                                    "treatment_tag_name": "wnp-test-show-callout",
+                                    "pretranslated_label": None,
+                                    "custom_label": "Set Treatment Tag",
+                                },
+                                "id": "uitour06-0000-0000-0000-000000000010",
+                            },
+                        ],
+                    },
+                ],
+            },
+            "id": "uitour06-0000-0000-0000-000000000000",
+        },
+        {
+            "type": "intro",
+            "value": {
+                "settings": {"layout": "vertical", "slim": False, "anchor_id": ""},
+                "media": [],
+                "heading": {
+                    "superheading_text": "",
+                    "heading_text": '<p data-block-key="uitour07h">UI Tour: Show Panel</p>',
+                    "subheading_text": "",
+                },
+                "content": [
+                    {
+                        "type": "rich_text",
+                        "id": "uitour07-0000-0000-0000-000000000001",
+                        "value": '<p data-block-key="uitour07t">Calls <code>Mozilla.UITour.showPanel()</code> to open a Firefox toolbar panel, '
+                        "anchored to its toolbar button, or to the app menu when that button isn't in the toolbar. "
+                        "The button is hidden on other browsers and on Firefox versions before 164.</p>",
+                    },
+                    *[
+                        {
+                            "type": "buttons",
+                            "id": f"uitour07-0000-0000-0000-{row_index + 2:012d}",
+                            "value": show_panel_buttons[first_button_index : first_button_index + 5],
+                        }
+                        for row_index, first_button_index in enumerate(range(0, len(show_panel_buttons), 5))
+                    ],
+                ],
+            },
+            "id": "uitour07-0000-0000-0000-000000000000",
         },
     ]
 
