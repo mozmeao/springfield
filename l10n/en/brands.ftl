@@ -129,10 +129,8 @@
 
 ## Huawei products
 
-# Huawei's app store. Its official Chinese name is 华为应用市场.
 -brand-name-huawei-appgallery = Huawei AppGallery
 
 ## Xiaomi products
 
-# Xiaomi's app store. Its official Chinese name is 小米应用商店.
 -brand-name-xiaomi-getapps = Xiaomi GetApps

@@ -13,7 +13,6 @@ download-button-google-play = Get it on { -brand-name-google-play }
 download-button-download-on-google-play = Download on <span>{ -brand-name-google-play }</span>
 download-button-download-on-xiaomi-getapps = Download on <span>{ -brand-name-xiaomi-getapps }</span>
 download-button-download-on-huawei-appgallery = Download on <span>{ -brand-name-huawei-appgallery }</span>
-# An APK is the file that installs an app on Android.
 download-button-download-apk = Download the APK
 download-button-download-app-store = Download on the { -brand-name-app-store }
 download-button-download-firefox = Download { -brand-name-firefox }
