@@ -2,6 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -95,7 +96,21 @@ def test_upload_form_asks_only_for_what_the_video_blocks_use():
     form = build_upload_form(file_name="red-pandas.webm", content=WEBM_HEADER)
 
     assert list(form.fields) == ["title", "file", "tags"]
-    assert form.fields["file"].help_text == "A WebM video of 5.0\xa0MB or less."
+    expected_help_text = "A WebM, MP4 or MOV video. Your browser converts it to a web-ready WebM if it needs to. Uploads over 5.0\xa0MB are rejected."
+    assert form.fields["file"].help_text == expected_help_text
+
+
+def test_upload_form_accepts_convertible_video_types():
+    form = build_upload_form(file_name="red-pandas.webm", content=WEBM_HEADER)
+
+    accept = form.fields["file"].widget.attrs["accept"]
+    assert sorted(accept.split(",")) == [".mov", ".mp4", ".webm"]
+
+
+def test_video_extensions_setting_allows_only_webm():
+    # `FileExtensionValidator` takes its allowed list from this setting, so widening it to match
+    # the file picker would let an unconverted `.mp4` reach storage.
+    assert settings.WAGTAILMEDIA["VIDEO_EXTENSIONS"] == ["webm"]
 
 
 @pytest.fixture
