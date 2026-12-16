@@ -119,6 +119,9 @@ from springfield.cms.fixtures.block_factories import (
     browser_table_cell,
     browser_table_image_header_cell,
     browser_table_result_cell,
+    cards_list,
+    full_width_media_card,
+    icon_card,
     table_cell,
     table_row,
 )
@@ -1913,14 +1916,14 @@ def test_home_pictogram_cards_list_block(index_page, placeholder_images, rf):
     content = response.content
     soup = BeautifulSoup(content, "html.parser")
 
-    cards_list = get_cards_list()
+    cards_list_data = get_cards_list()
 
     cards_list_div = soup.find("div", class_="fl-card-grid")
     assert cards_list_div
 
     card_elements = cards_list_div.find_all("article", class_="fl-card")
 
-    cards = cards_list["value"]["cards"]
+    cards = cards_list_data["value"]["cards"]
     assert len(card_elements) == len(cards)
 
     for index, card in enumerate(cards):
@@ -5045,6 +5048,80 @@ def test_cards_list_block_passes_max_buttons_down_to_cards():
     button_row = card.child_blocks["content"].child_blocks["buttons"]
 
     assert button_row.child_blocks["buttons"].meta.max_num == 5
+
+
+def build_image_media(block_id: str, image) -> dict:
+    return {"type": "image", "value": {"image": image.id, "image_alt": "Card image", "settings": {}}, "id": block_id}
+
+
+def build_video_media(block_id: str, poster, aspect_ratio: str) -> dict:
+    return {
+        "type": "video",
+        "value": {"video_url": "https://www.youtube.com/watch?v=F-nFQryDB0s", "alt": "Card video", "poster": poster.id, "aspect_ratio": aspect_ratio},
+        "id": block_id,
+    }
+
+
+def render_cards_list_grid(cards: list[dict], image_alignment: str) -> BeautifulSoup:
+    block = CardsListBlock()
+    value = block.to_python(cards_list(block_id="cards-list", cards=cards, image_alignment=image_alignment)["value"])
+    grid = BeautifulSoup(block.render(value), "html.parser").select_one(".fl-card-grid")
+    assert grid
+    return grid
+
+
+@pytest.mark.parametrize(
+    ("image_alignment", "expected_aspect_ratio"),
+    [
+        ("tallest", "3 / 5"),
+        ("smallest", "16 / 9"),
+    ],
+)
+def test_cards_list_aligns_full_width_images(placeholder_images, image_alignment, expected_aspect_ratio):
+    """The landscape placeholder image is 800x450 (16 / 9) and the portrait one is 300x500 (3 / 5)."""
+    cards = [
+        full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        full_width_media_card(block_id="card-2", media=build_image_media(block_id="image-2", image=placeholder_images.mobile_image)),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment=image_alignment)
+
+    assert grid["data-media-alignment"] == image_alignment
+    assert grid["data-media-aspect-ratio"] == expected_aspect_ratio
+
+
+@pytest.mark.parametrize(
+    ("video_aspect_ratio", "expected_aspect_ratio"),
+    [
+        ("", "17 / 20"),
+        ("9/16", "9 / 16"),
+    ],
+)
+def test_cards_list_aligns_videos_by_their_aspect_ratio(placeholder_images, video_aspect_ratio, expected_aspect_ratio):
+    """A video left at the default aspect ratio shows at 17 / 20 inside a card."""
+    cards = [
+        full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        full_width_media_card(
+            block_id="card-2", media=build_video_media(block_id="video-1", poster=placeholder_images.image, aspect_ratio=video_aspect_ratio)
+        ),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert grid["data-media-aspect-ratio"] == expected_aspect_ratio
+
+
+def test_cards_list_leaves_media_unaligned_when_a_card_has_no_full_width_media(placeholder_images):
+    cards = [
+        full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        icon_card(block_id="card-2", icon="activity", content="Card with an icon"),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert grid.select_one(".fl-card-top-media img")
+    assert not grid.has_attr("data-media-alignment")
+    assert not grid.has_attr("data-media-aspect-ratio")
 
 
 def test_section_block_accepts_button_row():

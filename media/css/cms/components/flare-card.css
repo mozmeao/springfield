@@ -537,6 +537,20 @@ Card media containers
     object-fit: cover;
 }
 
+@media (--viewport-sm-up) {
+    .fl-card-grid[data-media-aspect-ratio] .fl-card-top-media {
+        align-content: end;
+        aspect-ratio: var(--fl-card-media-aspect-ratio);
+        display: grid;
+    }
+
+    .fl-card-grid[data-media-alignment='smallest'] .fl-card-top-media {
+        align-content: center;
+        border-radius: var(--token-border-radius-sm);
+        overflow: hidden;
+    }
+}
+
 /* Outline/filled cards: break out of padding, clip to top card corners only. */
 .fl-card.fl-card-outline
     .fl-card-top-media:not(:has(.fl-card-media-pictogram)) {
