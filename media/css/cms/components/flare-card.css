@@ -549,6 +549,16 @@ Card media containers
         border-radius: var(--token-border-radius-sm);
         overflow: hidden;
     }
+
+    .fl-card-grid[data-media-alignment='smallest']
+        .fl-card-top-media
+        .image-variants-display
+        img {
+        aspect-ratio: var(--fl-card-media-aspect-ratio);
+        block-size: auto;
+        object-fit: cover;
+        object-position: var(--focal-point, center);
+    }
 }
 
 /* Outline/filled cards: break out of padding, clip to top card corners only. */

@@ -11,7 +11,7 @@
 {% set classes = image_variant_classes(value.settings.dark_mode_image, value.settings.mobile_image, value.settings.dark_mode_mobile_image, break_at=break_at) %}
 {% set image_alt = alt_text(value.image_alt, value.image) %}
 
-<div class="image-variants-display">
+<div class="image-variants-display"{% if value.image.has_focal_point() %} data-focal-point="{{ value.image.get_focal_point_position() }}"{% endif %}>
 {# Default/desktop light mode image #}
 {{ srcset_image(
     value.image,

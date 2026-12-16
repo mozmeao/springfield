@@ -1,6 +1,6 @@
 ## 2026-12-16
 
-- Cards List has an "Image alignment" setting. When every card has full width media, the media line up so the card text starts at the same height. "Tallest image" (the default) leaves space above the shorter media; "Smallest image" crops the taller media to match the shortest one. A video left at the default aspect ratio counts as 17:20. Media on phones keep their own height.
+- Cards List has an "Image alignment" setting. When every card has full width media, the media line up so the card text starts at the same height. "Tallest image" (the default) leaves space above the shorter media; "Smallest image" crops the taller media to match the shortest one, keeping each image's focal point in view (videos are cropped around their centre). A video left at the default aspect ratio counts as 17:20. Media on phones keep their own height.
 
 ## 2026-12-14
 

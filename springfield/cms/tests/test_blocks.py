@@ -888,6 +888,19 @@ def test_image_variants_block_renders_one_alt_on_every_variant(placeholder_image
         assert rendered_image["alt"] == "Firefox running on a laptop"
 
 
+def test_image_variants_block_renders_the_image_focal_point(placeholder_images):
+    """The placeholder image is 800x450, so a focal point centred at (200, 90) sits at 25% across and 20% down."""
+    image = placeholder_images.image
+    image.focal_point_x, image.focal_point_y, image.focal_point_width, image.focal_point_height = 200, 90, 10, 10
+    image.save()
+    block = ImageVariantsBlock()
+    value = block.to_python({"image": image.id, "image_alt": "Firefox running on a laptop", "settings": {}})
+
+    images_display = BeautifulSoup(block.render(value), "html.parser").select_one(".image-variants-display")
+
+    assert images_display["data-focal-point"] == "25.0% 20.0%"
+
+
 def test_image_variants_block_rejects_a_blank_alt_for_a_non_decorative_image(placeholder_images):
     block = ImageVariantsBlock()
     with pytest.raises(StructBlockValidationError) as excinfo:
