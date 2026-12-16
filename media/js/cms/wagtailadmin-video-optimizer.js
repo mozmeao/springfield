@@ -32,9 +32,21 @@ export const MAX_LONG_EDGE = 1920;
 export const PROBE_WIDTH = 160;
 export const PROBE_HEIGHT = 120;
 export const PROBE_FRAME_COUNT = 5;
-const PROBE_FRAME_RATE = 5;
+export const PROBE_FRAME_RATE = 5;
 const PROBE_QUANTIZER = 40;
 const PROBE_BITRATE_BITS_PER_SECOND = 200000;
+
+// The lowest quantizer whose output fits WEB_READY_BUDGET_BYTES. Chrome 158
+// scales VP9 quantizers over 0-255 and encodes a 1400x674 60 fps 1,564 KB
+// screen capture to 1,669,700 bytes at 160, 1,062,974 at 188 and 982,184
+// at 189.
+const OUTPUT_QUANTIZER = 189;
+
+// Chromium before 145 caps the VP9 quantizer at 63, which puts
+// OUTPUT_QUANTIZER out of range and hands the encode to this bitrate instead,
+// at 997,950 bytes for the same capture. Firefox honours neither: it returns
+// 1,922,992 bytes for that capture whatever both are set to.
+const OUTPUT_BITRATE_BITS_PER_SECOND = 500000;
 
 /**
  * Reports whether an uploaded video already meets every encoding preset limit
@@ -180,6 +192,116 @@ export async function encodeProbeClip() {
     await conversion.execute();
 
     return new Blob([convertedOutput.target.buffer], { type: 'video/webm' });
+}
+
+async function getRequiredVideoTrack(sourceInput) {
+    const videoTrack = await sourceInput.getPrimaryVideoTrack();
+    if (!videoTrack) {
+        throw new Error('This file has no video track to convert.');
+    }
+    return videoTrack;
+}
+
+async function getTrackMetadata(videoTrack, fileSizeInBytes) {
+    // computeFrameRateMetrics derives a frame rate from the timestamps of the
+    // first 256 packets, which is the only frame rate a track reports.
+    const frameRateMetrics = await videoTrack.computeFrameRateMetrics();
+    return {
+        codec: await videoTrack.getCodec(),
+        frameRate: frameRateMetrics.bestGuessFrameRate,
+        width: await videoTrack.getDisplayWidth(),
+        height: await videoTrack.getDisplayHeight(),
+        size: fileSizeInBytes,
+        canBeTransparent: await videoTrack.canBeTransparent()
+    };
+}
+
+/**
+ * Reads everything isAlreadyWebReady judges an uploaded file on, together with
+ * whether its video track may carry transparency.
+ *
+ * Throws an error if the file holds no video track.
+ */
+export async function readSourceMetadata(file) {
+    const sourceInput = new Input({
+        source: new BlobSource(file),
+        formats: ALL_FORMATS
+    });
+    const sourceTrack = await getRequiredVideoTrack(sourceInput);
+    return getTrackMetadata(sourceTrack, file.size);
+}
+
+/**
+ * Encodes a video file to a VP9 WebM blob that meets the preset limits, and
+ * returns it with the name to store it under.
+ *
+ * Audio is dropped. maxLongEdge overrides the preset cap. onProgress is
+ * called with the completed fraction of the encode.
+ *
+ * Throws an error if the file holds no video track.
+ */
+export async function convertVideo(
+    file,
+    { onProgress, maxLongEdge = MAX_LONG_EDGE } = {}
+) {
+    const sourceInput = new Input({
+        source: new BlobSource(file),
+        formats: ALL_FORMATS
+    });
+    const sourceTrack = await getRequiredVideoTrack(sourceInput);
+    const sourceMetadata = await getTrackMetadata(sourceTrack, file.size);
+    const { width, height } = getOutputDimensions(
+        sourceMetadata.width,
+        sourceMetadata.height,
+        maxLongEdge
+    );
+
+    // canBeTransparent reports that the track may carry alpha, not that any
+    // pixel is transparent, so a wholly opaque source with an alpha channel
+    // encodes with one and earns a Safari poster it does not need. Sampling
+    // decoded frames instead risks stripping `-alpha` from an animation that
+    // is transparent only in the frames the sample missed, which breaks the
+    // Safari fallback for a video that depends on it.
+    const hasAlpha = sourceMetadata.canBeTransparent;
+
+    const convertedOutput = new Output({
+        format: new WebMOutputFormat(),
+        target: new BufferTarget()
+    });
+    const conversion = await Conversion.init({
+        input: sourceInput,
+        output: convertedOutput,
+        video: {
+            codec: VIDEO_CODEC,
+            width,
+            height,
+            fit: 'contain',
+            frameRate: getOutputFrameRate(sourceMetadata.frameRate),
+            alpha: hasAlpha ? 'keep' : 'discard',
+            // A quantizer passed alongside codec rather than inside Quality is
+            // dropped, which makes every value encode to identical bytes.
+            quality: new Quality({
+                quantizer: OUTPUT_QUANTIZER,
+                bitrate: OUTPUT_BITRATE_BITS_PER_SECOND
+            }),
+            forceTranscode: true
+        },
+        audio: { discard: true }
+    });
+    if (onProgress) {
+        conversion.onProgress = onProgress;
+    }
+    await conversion.execute();
+
+    return {
+        blob: new Blob([convertedOutput.target.buffer], {
+            type: 'video/webm'
+        }),
+        name: getOutputName(file.name, hasAlpha),
+        hasAlpha,
+        width,
+        height
+    };
 }
 
 // Webpack tree-shakes an entry's exports away when no bundled module imports
