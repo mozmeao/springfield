@@ -22,7 +22,7 @@ _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _DROP_CONTENT_TAGS = frozenset({"script", "style"})
 
 # URL rule for safe schemes
-_URL_RULE = UrlRule(allowed_schemes=["http", "https", "mailto", "tel"])
+_URL_RULE = UrlRule(allowed_schemes=["http", "https", "mailto", "tel"], handling="allow")
 
 # URL policy for allowing safe URLs in common attributes
 _URL_POLICY = UrlPolicy(
