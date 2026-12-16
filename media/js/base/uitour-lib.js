@@ -397,4 +397,28 @@ if (typeof window.Mozilla === 'undefined') {
             wallpaper: wallpaper
         });
     };
+
+    /**
+     * Opens a panel subview anchored to a toolbar button.
+     *
+     * @param {string} panelId - ID of the panelview to show, e.g.
+     *   "PanelUI-bookmarks".
+     * @param {object} [options]
+     * @param {string} [options.anchorId] - ID of the node to anchor the panel to.
+     * @param {string} [options.widgetId] - ID of the toolbar widget to anchor the
+     *   panel to. Ignored if anchorId is given.
+     * @param {boolean} [options.fallbackToAppMenu=false] - Anchor the panel to the
+     *   app menu button if no other anchor is found.
+     *
+     * @since 164
+     */
+    Mozilla.UITour.showPanel = function (panelId, options) {
+        options = options || {};
+        _sendEvent('showPanel', {
+            panelId: panelId,
+            anchorId: options.anchorId,
+            widgetId: options.widgetId,
+            fallbackToAppMenu: !!options.fallbackToAppMenu
+        });
+    };
 })();

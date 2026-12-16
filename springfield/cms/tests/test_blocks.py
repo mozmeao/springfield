@@ -48,6 +48,7 @@ from springfield.cms.blocks import (
     UITOUR_BUTTON_NEW_TAB,
     UITOUR_BUTTON_SET_NEWTAB_WALLPAPER,
     UITOUR_BUTTON_SET_TREATMENT_TAG,
+    UITOUR_BUTTON_SHOW_PANEL,
     ArticleBlock,
     BannerBlock,
     BaseArticleValue,
@@ -1674,6 +1675,9 @@ def test_uitour_buttons_2026(index_page, rf):
 
         expected_tag_name = btn_value.get("treatment_tag_name") or None
         assert button_el.get("data-treatment-tag-name") == expected_tag_name, f"{analytics_id}: unexpected data-treatment-tag-name on button"
+
+        expected_panel_id = btn_value.get("panel") or None
+        assert button_el.get("data-panel-id") == expected_panel_id, f"{analytics_id}: unexpected data-panel-id on button"
 
 
 def test_banner_block(index_page, placeholder_images, rf):
@@ -5255,6 +5259,36 @@ def test_uitour_button_validates_treatment_tag_only_for_set_treatment_tag_type(b
         with pytest.raises(StructBlockValidationError) as exc_info:
             UITourButtonBlock().clean(value)
         assert "treatment_tag_name" in exc_info.value.block_errors
+
+
+@pytest.mark.parametrize(
+    ("button_type", "panel", "is_valid"),
+    [
+        (UITOUR_BUTTON_SHOW_PANEL, "PanelUI-ipprotection", True),
+        (UITOUR_BUTTON_SHOW_PANEL, "", False),
+        (UITOUR_BUTTON_NEW_TAB, "", True),
+    ],
+)
+def test_uitour_button_requires_panel_only_for_show_panel_type(button_type, panel, is_valid):
+    value = {"button_type": button_type, "panel": panel, "pretranslated_label": None, "custom_label": "Go", "settings": {}}
+
+    if is_valid:
+        UITourButtonBlock().clean(value)
+    else:
+        with pytest.raises(StructBlockValidationError) as exc_info:
+            UITourButtonBlock().clean(value)
+        assert "panel" in exc_info.value.block_errors
+
+
+def test_uitour_show_panel_button_renders_the_panel_toolbar_widget(rf):
+    block = UITourButtonBlock()
+    value = block.to_python({"button_type": UITOUR_BUTTON_SHOW_PANEL, "panel": "PanelUI-ipprotection", "custom_label": "VPN", "settings": {}})
+
+    soup = BeautifulSoup(block.render(value, context=_render_context(rf.get("/en-US/"))), "html.parser")
+
+    button = soup.select_one("button.ui-tour-show-panel")
+    assert button["data-panel-id"] == "PanelUI-ipprotection"
+    assert button["data-widget-id"] == "ipprotection-button"
 
 
 def test_uitour_button_treatment_tag_name_is_not_translatable():

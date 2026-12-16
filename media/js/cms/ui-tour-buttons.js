@@ -380,6 +380,49 @@ function init() {
             );
         });
 
+        // Find any buttons that should open the Firefox toolbar panel named in
+        // their data-panel-id attribute, anchored to the widget in data-widget-id.
+        const showPanelButtons = document.querySelectorAll(
+            '.ui-tour-show-panel'
+        );
+        if (showPanelButtons.length) {
+            Mozilla.UITour.getConfiguration('appinfo', (data) => {
+                // showPanel ships in Firefox 164.
+                if (data && data.version && parseFloat(data.version) < 164) {
+                    showPanelButtons.forEach((button) => {
+                        const wrapper = button.closest('.ui-tour');
+                        if (wrapper) {
+                            wrapper.classList.add('is-hidden');
+                        }
+                    });
+                    return;
+                }
+
+                showPanelButtons.forEach((button) => {
+                    const { panelId, widgetId } = button.dataset;
+
+                    // Listen on the card when the button expands to fill one, so a
+                    // click on the button opens the panel once rather than twice.
+                    const clickTarget =
+                        button.closest('.fl-card-expand-link') || button;
+                    clickTarget.addEventListener(
+                        'click',
+                        (e) => {
+                            e.preventDefault();
+
+                            // A widget the user removed from the toolbar has no
+                            // anchor, so the panel opens from the app menu instead.
+                            Mozilla.UITour.showPanel(panelId, {
+                                widgetId,
+                                fallbackToAppMenu: true
+                            });
+                        },
+                        false
+                    );
+                });
+            });
+        }
+
         // Find any openSmartWindowButtons that should open the  Firefox Accounts sign-in flow for the AI Window feature.
         const openSmartWindowButtons = document.querySelectorAll(
             '.ui-tour-open-smart-window'
