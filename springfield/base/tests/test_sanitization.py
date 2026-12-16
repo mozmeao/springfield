@@ -165,9 +165,24 @@ class TestUrlSchemeValidation:
             ('<a href="http://example.com">safe</a>', '<a href="http://example.com">safe</a>'),
             ('<a href="mailto:test@example.com">email</a>', '<a href="mailto:test@example.com">email</a>'),
             ('<a href="tel:+1234567890">call</a>', '<a href="tel:+1234567890">call</a>'),
+            # Relative and fragment URLs should pass through
+            ('<a href="/en-US/">rel</a>', '<a href="/en-US/">rel</a>'),
+            ('<a href="#x">frag</a>', '<a href="#x">frag</a>'),
+            # Every URL attribute in _URL_POLICY keeps a safe URL
+            (
+                '<img srcset="https://a.example/1.png 1x, https://a.example/2.png 2x">',
+                '<img srcset="https://a.example/1.png 1x, https://a.example/2.png 2x">',
+            ),
+            ('<video poster="https://a.example/p.png"></video>', '<video poster="https://a.example/p.png"></video>'),
+            (
+                '<video src="https://a.example/v.mp4"><source src="https://a.example/v.webm"></video>',
+                '<video src="https://a.example/v.mp4"><source src="https://a.example/v.webm"></video>',
+            ),
+            # ...and strips an unsafe one
+            ('<img srcset="javascript:alert(1) 1x">', "<img>"),
         ],
     )
     def test_url_scheme_validation(self, html, expected):
-        allowed_tags = {"a", "img"}
-        allowed_attributes = {"a": ["href"], "img": ["src"]}
+        allowed_tags = {"a", "img", "video", "source"}
+        allowed_attributes = {"a": ["href"], "img": ["src", "srcset"], "video": ["src", "poster"], "source": ["src"]}
         assert sanitize_html(html, allowed_tags, allowed_attributes) == expected
