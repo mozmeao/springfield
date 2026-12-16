@@ -102,6 +102,8 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **Tests go where the code's tests already are.** Look for test files that already exist for that code. Don't start a per-feature test file. Before adding an end-to-end test, check whether an existing unit test already covers it.
 
+**Don't commit tests for migrations.** Test a migration's own helper functions with doctests in the migration file, so they're deleted along with the migration. CI doesn't run doctests, so run them with `pytest --doctest-modules <migration file>`. Check the migration against a database locally before merging, and keep those tests out of the commit. The older migration tests in `springfield/cms/tests/` predate this rule and aren't a pattern to follow.
+
 **A test that something is left out first shows it exists.** Assert the precondition (the page exists and is live, or is listed before the change) before asserting it's excluded, so the test can't pass on an empty fixture.
 
 **Follow instructions on "Writing Code" for test helpers.** In particular, the rules about functions: function and method names start with a verb; functions should have simple and explicit contracts, perform specialized actions and return meaningful objects; a function should return a single value described by its name.

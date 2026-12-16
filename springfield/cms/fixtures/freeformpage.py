@@ -109,7 +109,7 @@ def get_mobile_browsers_cards():
                     {"type": "content", "value": content, "id": f"{card_id[:8]}-0000-0000-0000-000000000003"},
                     {
                         "type": "buttons",
-                        "value": {"orientation": "horizontal", "spacing": "", "buttons": [button], "help_text": ""},
+                        "value": {"orientation": "horizontal", "spacing": "", "buttons": [button], "supporting_text": ""},
                         "id": f"{card_id[:8]}-0000-0000-0000-000000000004",
                     },
                 ],
@@ -164,7 +164,8 @@ def get_mobile_store_qr_code_test_page() -> FreeFormPage2026:
         "<p>The Mobile Store QR Code block displays a QR code with a branded Kit treatment, a heading, and copy. "
         "The code is generated from a URL that should link to the iOS / Android app stores. "
         "Use it on pages that promote the Firefox mobile app to desktop visitors.</p>"
-        "<p>On iOS and Android devices, it displays the &ldquo;Mobile Image&rdquo; instead of the QR code and buttons linking to both app stores.</p>"
+        "<p>On iOS and Android devices, it displays the &ldquo;Mobile Image&rdquo; instead of the QR code, "
+        "with a button for that device's app store.</p>"
     )
     page.save_revision().publish()
     return page
