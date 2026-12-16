@@ -23,14 +23,91 @@ import {
 
 const VIDEO_CODEC = 'vp9';
 
-// VP9 4:2:0 chroma subsampling requires even dimensions.
+// Re-encoding is skipped below this size. The upload validator accepts up to
+// 5 MB, which is far more than a page should load.
+export const WEB_READY_BUDGET_BYTES = 1024 * 1024;
+export const MAX_FRAME_RATE = 15;
+export const MAX_LONG_EDGE = 1920;
+
 export const PROBE_WIDTH = 160;
 export const PROBE_HEIGHT = 120;
-
 export const PROBE_FRAME_COUNT = 5;
 const PROBE_FRAME_RATE = 5;
 const PROBE_QUANTIZER = 40;
 const PROBE_BITRATE_BITS_PER_SECOND = 200000;
+
+/**
+ * Reports whether an uploaded video already meets every encoding preset limit
+ * and is small enough that re-encoding it would buy nothing.
+ */
+export function isAlreadyWebReady({ codec, frameRate, width, height, size }) {
+    return (
+        codec === VIDEO_CODEC &&
+        frameRate <= MAX_FRAME_RATE &&
+        Math.max(width, height) <= MAX_LONG_EDGE &&
+        size <= WEB_READY_BUDGET_BYTES
+    );
+}
+
+// VP9 4:2:0 chroma subsampling requires even dimensions.
+function roundUpToEvenPixels(length) {
+    return Math.ceil(length / 2) * 2;
+}
+
+/**
+ * Returns the encoded dimensions for a source of the given size, capping the
+ * long edge at maxLongEdge and keeping the aspect ratio.
+ *
+ * A source already within the cap keeps its dimensions.
+ */
+export function getOutputDimensions(
+    width,
+    height,
+    maxLongEdge = MAX_LONG_EDGE
+) {
+    const scale = Math.min(1, maxLongEdge / Math.max(width, height));
+    // Clamping before the rounding keeps the cap exact. A long edge of 2094
+    // scaled by 1920 / 2094 comes back as 1920.0000000000002, which rounds up
+    // to 1922 and then fails isAlreadyWebReady.
+    const getScaledLength = (length) =>
+        roundUpToEvenPixels(Math.min(length * scale, maxLongEdge));
+    return {
+        width: getScaledLength(width),
+        height: getScaledLength(height)
+    };
+}
+
+/**
+ * Returns the encoded frame rate for a source shot at sourceFrameRate.
+ *
+ * A source slower than the cap keeps its own rate rather than having frames
+ * interpolated into it.
+ */
+export function getOutputFrameRate(
+    sourceFrameRate,
+    maxFrameRate = MAX_FRAME_RATE
+) {
+    return Math.min(sourceFrameRate, maxFrameRate);
+}
+
+// media/js/cms/components/flare-animations.es6.js matches `-alpha` in a
+// stored filename to swap the video for its poster image on Safari.
+// A stored file carries a random 7-character suffix, as `name-alpha_a1b2c3d`,
+// and re-uploading a downloaded copy stacks another one on the end.
+const TRAILING_ALPHA_MARKER = /-alpha(?:_[A-Za-z0-9]{7})*$/i;
+
+/**
+ * Returns the `.webm` filename to save an encode of originalName under, with
+ * the `-alpha` marker present exactly when the encode kept transparency.
+ *
+ * An opaque file that keeps the marker shows a still picture on Safari where
+ * it should play.
+ */
+export function getOutputName(originalName, outputHasAlpha) {
+    const withoutExtension = originalName.replace(/\.[^.]*$/, '');
+    const baseName = withoutExtension.replace(TRAILING_ALPHA_MARKER, '');
+    return `${baseName}${outputHasAlpha ? '-alpha' : ''}.webm`;
+}
 
 /**
  * Encodes a few synthetic frames to a WebM blob, then re-encodes that blob.
