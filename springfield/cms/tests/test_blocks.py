@@ -3383,6 +3383,13 @@ def test_card_gallery_block(index_page, placeholder_images, rf):
             gallery = gallery_el.find("div", class_="fl-card-gallery")
             assert gallery
 
+            firefox_condition = variant["value"]["show_to"]["firefox"]
+            conditional_wrapper = gallery_el.find_parent("div", class_="conditional-display")
+            if firefox_condition:
+                assert f"condition-{firefox_condition}" in conditional_wrapper["class"]
+            else:
+                assert conditional_wrapper is None
+
             # Gallery heading: first gallery in upper region gets h1, all others get h2
             heading_text = BeautifulSoup(variant["value"]["heading"]["heading_text"], "html.parser").get_text()
             heading_tag = "h1" if (region_index == 0 and gallery_index == 0) else "h2"

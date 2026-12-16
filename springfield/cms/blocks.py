@@ -4152,6 +4152,10 @@ class CardGalleryCallout(blocks.StructBlock):
 
 
 class CardGalleryBlock(SpringfieldStructBlock):
+    show_to = ConditionalDisplayBlock(
+        label="Show To",
+        help_text="Control which users can see this content block",
+    )
     heading = HeadingBlock()
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
@@ -4167,6 +4171,10 @@ class CardGalleryBlock(SpringfieldStructBlock):
         template = "cms/blocks/sections/card-gallery.html"
         label = "Card Gallery"
         label_format = "{heading}"
+        form_layout = blocks.BlockGroup(
+            children=["heading", "main_card", "secondary_card", "callout_card", "cta"],
+            settings=["show_to"],
+        )
 
 
 class HomeKitBannerSettings(blocks.StructBlock):
