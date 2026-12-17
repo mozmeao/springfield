@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import copy
 import functools
 import hashlib
 import hmac
@@ -21,7 +22,7 @@ from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.db import DatabaseError, models
 from django.db.models.expressions import F
-from django.http import Http404
+from django.http import Http404, HttpRequest
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -95,6 +96,14 @@ from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT
 from springfield.cms.rich_text import RichTextBlock, RichTextField
 from springfield.cms.routing.arming import OrganicArmingCondition, QueryParamValueArmingCondition
 from springfield.cms.routing.mixins import RoutingMixin, RoutingPageForm
+from springfield.cms.structured_data import (
+    BRAND_NODE,
+    ORGANIZATION_ID,
+    ORGANIZATION_NODE,
+    SOFTWARE_APPLICATION_ID,
+    SOFTWARE_APPLICATION_NODE,
+    get_json_ld_node,
+)
 from springfield.cms.utils import mark_locale_fallback_exempt
 from springfield.firefox.firefox_details import firefox_desktop
 from springfield.firefox.referral import crypto
@@ -484,6 +493,24 @@ class HomePage(PromotedPageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
         # get_localized() can return None if the snippet isn't translated and published
         return [snippet for snippet in snippets if snippet]
 
+    def get_json_ld_data(self, request: HttpRequest) -> dict:
+        """The site homepage also describes the organization, the brand and the app, and has no
+        breadcrumbs. Copies of the homepage, such as landing pages, describe only themselves."""
+        json_ld_data = super().get_json_ld_data(request)
+        if not self.is_site_homepage:
+            return json_ld_data
+
+        webpage = get_json_ld_node(json_ld_data, self.json_ld_webpage_type)
+        webpage.pop("breadcrumb", None)
+        webpage["about"] = {"@id": SOFTWARE_APPLICATION_ID}
+        json_ld_data["@graph"] = [
+            copy.deepcopy(ORGANIZATION_NODE),
+            copy.deepcopy(BRAND_NODE),
+            *(node for node in json_ld_data["@graph"] if node["@type"] != "BreadcrumbList"),
+            {**copy.deepcopy(SOFTWARE_APPLICATION_NODE), "softwareVersion": firefox_desktop.latest_version()},
+        ]
+        return json_ld_data
+
 
 class DownloadIndexPage(AbstractSpringfieldCMSPage):
     subpage_types = ["cms.DownloadPage"]
@@ -665,6 +692,11 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
         context["platform_links"] = platform_links
         return context
 
+    def get_json_ld_data(self, request: HttpRequest) -> dict:
+        json_ld_data = super().get_json_ld_data(request)
+        get_json_ld_node(json_ld_data, self.json_ld_webpage_type)["about"] = {"@id": SOFTWARE_APPLICATION_ID}
+        return json_ld_data
+
 
 class ThanksPage(UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage):
     """A thank you page displayed after the user downloads Firefox."""
@@ -756,6 +788,7 @@ class ThanksPage(UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfield
 
 class ArticleIndexPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
     default_type_scale = TypeScale.COMPACT
+    json_ld_webpage_type = "CollectionPage"
 
     subpage_types = ["cms.ArticleDetailPage", "cms.ArticleThemePage"]
 
@@ -1188,9 +1221,30 @@ class ArticleDetailPage(ImageAltTextMixin, PreFooterImageMixin, UTMParamsMixin, 
         # get_localized() can return None if the snippet isn't translated and published
         return [snippet for snippet in snippets if snippet]
 
+    def get_json_ld_data(self, request: HttpRequest) -> dict:
+        json_ld_data = super().get_json_ld_data(request)
+        webpage = get_json_ld_node(json_ld_data, self.json_ld_webpage_type)
+        article = {
+            "@type": "Article",
+            "@id": f"{webpage['url']}#article",
+            "headline": self.title,
+            "image": webpage["primaryImageOfPage"],
+            "author": {"@id": ORGANIZATION_ID},
+            "publisher": {"@id": ORGANIZATION_ID},
+            "mainEntityOfPage": {"@id": webpage["@id"]},
+        }
+        if self.first_published_at:
+            article["datePublished"] = self.first_published_at.isoformat()
+        if self.last_published_at:
+            article["dateModified"] = self.last_published_at.isoformat()
+        json_ld_data["@graph"].append(article)
+        return json_ld_data
+
 
 class ArticleThemePage(UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page that displays articles related to a specific theme."""
+
+    json_ld_webpage_type = "CollectionPage"
 
     upper_content = StreamField(
         [
@@ -1673,6 +1727,11 @@ class WhatsNewPage2026(
         parent = self.get_parent() if self.pk else None
         return bool(parent and isinstance(parent.specific, WhatsNewIndexPage))
 
+    def get_json_ld_data(self, request: HttpRequest) -> dict:
+        json_ld_data = super().get_json_ld_data(request)
+        get_json_ld_node(json_ld_data, self.json_ld_webpage_type)["about"] = {"@id": SOFTWARE_APPLICATION_ID}
+        return json_ld_data
+
 
 class SmartWindowPage(ImageAltTextMixin, PromotedPageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page to promote Smart Window"""
@@ -2098,6 +2157,7 @@ class ContactPage(PageThemeMixin, AbstractSpringfieldCMSPage):
     """A CMS-editable contact form page with a configurable StreamField form builder."""
 
     default_type_scale = TypeScale.COMPACT
+    json_ld_webpage_type = "ContactPage"
 
     base_form_class = ContactPageForm
 

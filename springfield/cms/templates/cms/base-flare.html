@@ -64,7 +64,7 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
     {%- if page_desc_content %}
     <meta name="description" content="{{ page_desc_content }}">
     {%- endif %}
-    <meta property="og:type" content="website">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
     <meta property="og:site_name" content="Firefox">
     <meta property="og:locale" content="{{ LANG|replace("-", "_") }}">
     <meta property="og:url" content="{% filter trim|absolute_url %}{% block page_og_url %}{{ settings.CANONICAL_URL + '/' + LANG + canonical_path }}{% endblock %}{% endfilter %}">
@@ -95,34 +95,7 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
     {% block canonical_urls %}{% include 'includes/canonical-url.html' %}{% endblock %}
     {% endblock shared_meta %}
 
-    {% block structured_data %}
-      {% if page is defined %}
-        {% set breadcrumb_ancestors = page.get_breadcrumb_ancestors() %}
-        {% if breadcrumb_ancestors %}
-        <script type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {% for ancestor in breadcrumb_ancestors %}
-            {
-              "@type": "ListItem",
-              "position": {{ loop.index }},
-              "name": {{ ancestor.title|tojson }},
-              "item": {{ ancestor.full_url|tojson }}
-            },
-            {% endfor %}
-            {
-              "@type": "ListItem",
-              "position": {{ breadcrumb_ancestors|length + 1 }},
-              "name": {{ page.title|tojson }}
-            }
-          ]
-        }
-        </script>
-        {% endif %}
-      {% endif %}
-    {% endblock %}
+    {% if page is defined %}{% include 'cms/includes/structured-data.html' %}{% endif %}
 
     {% block site_css %}
     {% if settings.FLARECSS_LEGACY_MODE %}

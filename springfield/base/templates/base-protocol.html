@@ -57,6 +57,7 @@
     <link rel="me" href="https://mastodon.social/@FirefoxOfficial">
     {% block canonical_urls %}{% include 'includes/canonical-url.html' %}{% endblock %}
     {% endblock shared_meta %}
+    {% if page is defined %}{% include 'cms/includes/structured-data.html' %}{% endif %}
 
     {{ l10n_css() }}
 
