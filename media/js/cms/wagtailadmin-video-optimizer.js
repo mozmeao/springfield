@@ -17,14 +17,24 @@ import {
     Input,
     Output,
     Quality,
+    WebMInputFormat,
     WebMOutputFormat,
     canEncodeVideo
 } from 'mediabunny';
 
 const VIDEO_CODEC = 'vp9';
 
-// Re-encoding is skipped below this size. The upload validator accepts up to
-// 5 MB, which is far more than a page should load.
+/**
+ * A conversion that stopped, carrying a message written for the editor who
+ * picked the file.
+ */
+export class VideoOptimizerError extends Error {
+    name = 'VideoOptimizerError';
+}
+
+// The size an encode has to come in under, and the size below which a
+// conforming file is sent as it is. The upload validator accepts up to 5 MB,
+// which is far more than a page should load.
 export const WEB_READY_BUDGET_BYTES = 1024 * 1024;
 export const MAX_FRAME_RATE = 15;
 export const MAX_LONG_EDGE = 1920;
@@ -194,10 +204,39 @@ export async function encodeProbeClip() {
     return new Blob([convertedOutput.target.buffer], { type: 'video/webm' });
 }
 
+// Rounding up keeps a file a byte over the budget from printing as the budget.
+const getKilobyteLabel = (sizeInBytes) => `${Math.ceil(sizeInBytes / 1024)} KB`;
+
+const MANUAL_CONVERSION_INSTRUCTION =
+    'Either convert this video to a .webm file, or ask whoever prepares your ' +
+    'videos for a web-ready .webm, then upload that instead.';
+
+const UNSUPPORTED_ENGINE_MESSAGE =
+    'This browser cannot convert video, so nothing was uploaded. Try again in ' +
+    'Firefox or Chrome.';
+
+const UNEXPECTED_FAILURE_MESSAGE =
+    'This video could not be converted to a .webm file, so nothing was uploaded. ' +
+    MANUAL_CONVERSION_INSTRUCTION;
+
+const NO_VIDEO_TRACK_MESSAGE =
+    'This file has no video in it, so nothing was uploaded. Pick a video file ' +
+    'and try again.';
+
+const getOverBudgetMessage = ({ blob, width, height }) =>
+    `Even at ${width}x${height} this video is ${getKilobyteLabel(blob.size)}, ` +
+    `over the ${getKilobyteLabel(WEB_READY_BUDGET_BYTES)} a page can carry, ` +
+    `so nothing was uploaded. ${MANUAL_CONVERSION_INSTRUCTION}`;
+
+const getReducedResolutionMessage = ({ width, height }) =>
+    `This video came out over ${getKilobyteLabel(WEB_READY_BUDGET_BYTES)}, ` +
+    `so it was encoded again at ${width}x${height}. That smaller version is ` +
+    'the one that will be uploaded, so check it looks right before you publish.';
+
 async function getRequiredVideoTrack(sourceInput) {
     const videoTrack = await sourceInput.getPrimaryVideoTrack();
     if (!videoTrack) {
-        throw new Error('This file has no video track to convert.');
+        throw new VideoOptimizerError(NO_VIDEO_TRACK_MESSAGE);
     }
     return videoTrack;
 }
@@ -218,9 +257,10 @@ async function getTrackMetadata(videoTrack, fileSizeInBytes) {
 
 /**
  * Reads everything isAlreadyWebReady judges an uploaded file on, together with
- * whether its video track may carry transparency.
+ * whether its video track may carry transparency and whether it arrived in a
+ * WebM container.
  *
- * Throws an error if the file holds no video track.
+ * Throws a VideoOptimizerError if the file holds no video track.
  */
 export async function readSourceMetadata(file) {
     const sourceInput = new Input({
@@ -228,7 +268,13 @@ export async function readSourceMetadata(file) {
         formats: ALL_FORMATS
     });
     const sourceTrack = await getRequiredVideoTrack(sourceInput);
-    return getTrackMetadata(sourceTrack, file.size);
+    const sourceFormat = await sourceInput.getFormat();
+    return {
+        ...(await getTrackMetadata(sourceTrack, file.size)),
+        // Read from the bytes, not the extension: an .mp4 renamed .webm is
+        // still an .mp4 file.
+        isWebMContainer: sourceFormat instanceof WebMInputFormat
+    };
 }
 
 /**
@@ -238,7 +284,7 @@ export async function readSourceMetadata(file) {
  * Audio is dropped. maxLongEdge overrides the preset cap. onProgress is
  * called with the completed fraction of the encode.
  *
- * Throws an error if the file holds no video track.
+ * Throws a VideoOptimizerError if the file holds no video track.
  */
 export async function convertVideo(
     file,
@@ -304,6 +350,113 @@ export async function convertVideo(
     };
 }
 
-// Webpack tree-shakes an entry's exports away when no bundled module imports
-// them, which would leave the encoder out of the built file entirely.
-window.springfieldVideoOptimizerProbe = encodeProbeClip;
+// optimizeVideo reaches WebCodecs only through this object, so a caller can
+// hand it output sizes instead of running an encode.
+export const BROWSER_VIDEO_ENCODER = {
+    isSupported: () => canEncodeVideo(VIDEO_CODEC),
+    convertVideo
+};
+
+// Halving the long edge quarters the pixel count, which is as deep as one
+// retry can cut.
+const RETRY_LONG_EDGE_SCALE = 0.5;
+
+// A file is stored under the extension it arrives with, and
+// wagtailmedia's FileExtensionValidator rejects everything but .webm.
+const getWebMFileName = (originalName) =>
+    `${originalName.replace(/\.[^.]*$/, '')}.webm`;
+
+/**
+ * Returns the web-ready blob for an uploaded file, the name to store it under,
+ * and the message to show the editor when a second, smaller encode was needed.
+ *
+ * The blob is the file itself when it already conforms, otherwise an encode
+ * that fits WEB_READY_BUDGET_BYTES.
+ */
+async function getWebReadyVideo(file, { onProgress, encoder }) {
+    const sourceMetadata = await readSourceMetadata(file);
+    // Re-encoding an already-optimised VP9 file inflates it: 135 KB in,
+    // 157 KB out. A file cut by hand leaves here, so the encoder probe below
+    // must not get the chance to reject it.
+    const isSubmittableAsIs =
+        sourceMetadata.isWebMContainer && isAlreadyWebReady(sourceMetadata);
+    if (isSubmittableAsIs) {
+        // The name keeps everything but its extension, so a -alpha marker
+        // survives into the stored file.
+        return { blob: file, name: getWebMFileName(file.name) };
+    }
+
+    if (!(await encoder.isSupported())) {
+        throw new VideoOptimizerError(UNSUPPORTED_ENGINE_MESSAGE);
+    }
+
+    const firstEncode = await encoder.convertVideo(file, { onProgress });
+    if (firstEncode.blob.size <= WEB_READY_BUDGET_BYTES) {
+        return { blob: firstEncode.blob, name: firstEncode.name };
+    }
+
+    // Retry smaller rather than at lower quality: Firefox returns
+    // byte-identical output whatever OUTPUT_QUANTIZER and
+    // OUTPUT_BITRATE_BITS_PER_SECOND are set to, so a quality retry would
+    // report a change it had not made. Chromium before 145 shrinks little
+    // either, encoding to OUTPUT_BITRATE_BITS_PER_SECOND at any frame size;
+    // those encodes fall through to the throw below.
+    const reducedEncode = await encoder.convertVideo(file, {
+        onProgress,
+        maxLongEdge: Math.round(
+            Math.max(firstEncode.width, firstEncode.height) *
+                RETRY_LONG_EDGE_SCALE
+        )
+    });
+    if (reducedEncode.blob.size > WEB_READY_BUDGET_BYTES) {
+        throw new VideoOptimizerError(getOverBudgetMessage(reducedEncode));
+    }
+
+    return {
+        blob: reducedEncode.blob,
+        name: reducedEncode.name,
+        reducedResolutionNotice: getReducedResolutionMessage(reducedEncode)
+    };
+}
+
+/**
+ * Returns {blob, name}: a web-ready WebM for an uploaded file and the name to
+ * store it under.
+ *
+ * onProgress is called with the completed fraction of each encode, onNotice
+ * with a message for the editor when the file had to be encoded smaller than
+ * the preset. encoder stands in for the browser's own.
+ *
+ * Throws a VideoOptimizerError whose message is written for the editor, for
+ * every reason a file can fail to convert.
+ */
+export async function optimizeVideo(file, options = {}) {
+    const { onProgress, onNotice, encoder = BROWSER_VIDEO_ENCODER } = options;
+    let webReadyVideo;
+    try {
+        webReadyVideo = await getWebReadyVideo(file, { onProgress, encoder });
+    } catch (conversionFailure) {
+        if (conversionFailure instanceof VideoOptimizerError) {
+            throw conversionFailure;
+        }
+        // A truncated file, an undecodable codec and an encoder that dies
+        // part-way all surface as mediabunny's own errors, which name
+        // internals the editor cannot act on.
+        throw new VideoOptimizerError(UNEXPECTED_FAILURE_MESSAGE, {
+            cause: conversionFailure
+        });
+    }
+
+    // Outside the catch: a notice callback that throws is the caller's bug,
+    // not a conversion that failed.
+    if (onNotice && webReadyVideo.reducedResolutionNotice) {
+        onNotice(webReadyVideo.reducedResolutionNotice);
+    }
+    return { blob: webReadyVideo.blob, name: webReadyVideo.name };
+}
+
+// webpack.config.js sets no output.library, so the init script cannot import
+// this module from its own bundle and reads the API off window instead.
+// The assignment also keeps webpack from tree-shaking an entry's exports away,
+// which here would drop the encoder from the built file entirely.
+window.springfieldVideoOptimizer = { VideoOptimizerError, optimizeVideo };
