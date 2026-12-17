@@ -117,6 +117,8 @@ repos:
       - id: eslint
         additional_dependencies:
           - "eslint-config-prettier@10.1.8"
+          - "@eslint/js@^10.0.1"
+          - "globals@^17.14.0"
   #       Additional excludes in /.eslintignore file
   - repo: https://github.com/mozmeao/pre-commit-hooks-django
     rev: v0.4.1a  # this is OUR micro-bumped release of the fork
