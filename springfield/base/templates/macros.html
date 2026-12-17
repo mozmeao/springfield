@@ -61,7 +61,7 @@
       logo_width=21,
       label=ftl('download-button-download-on-google-play', fallback='download-button-google-play'),
       cta_text='Play Store',
-      class_name='ga-product-download fl-store-button-android',
+      class_name='ga-product-download fl-store-button-android ' ~ class_name,
       id=id,
   ) }}
   {% if settings.MI_STORE_FIREFOX_LINK %}
