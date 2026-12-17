@@ -11,7 +11,7 @@ import springfield.cms.rich_text
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0181_rename_cta_fields_to_buttons"),
+        ("cms", "0182_tag_image_aspect_ratios_5_4_4_5_20_17_and_17_20"),
     ]
 
     operations = [
