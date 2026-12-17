@@ -91,6 +91,25 @@
     max-inline-size: 100%;
 }
 
+.fl-article-image {
+    display: flex;
+}
+
+.fl-article-image img {
+    block-size: auto;
+    max-inline-size: 100%;
+}
+
+.fl-article-image-default img {
+    inline-size: 100%;
+}
+
+.fl-article-image.fl-article-image-small img {
+    block-size: 134px;
+    inline-size: 152px;
+    object-fit: contain;
+}
+
 .fl-article-main .fl-comparison-table-wrapper,
 .fl-article-main .fl-browser-comparison-table-wrapper {
     inline-size: 100vw;

@@ -1,0 +1,12 @@
+{#
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{# Matches .fl-article-main: content width min(725px, 100vw) minus its 16px inline padding. #}
+{% set sizes = "152px" if value.size == "small" else "(min-width: 757px) 693px, calc(100vw - 32px)" %}
+
+<div class="fl-article-image fl-article-image-{{ value.size }}">
+  {% include_block value.image %}
+</div>
