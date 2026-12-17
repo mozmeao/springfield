@@ -1078,6 +1078,34 @@ def test_download_page_featured_image_variants(
     _check_image_variant_classes(variants_div, primary_classes, dark_classes, mobile_classes, dark_mobile_classes)
 
 
+def test_download_page_heading_replaces_the_platform_picker(minimal_site, client):
+    heading_text = "Get the official Firefox for Android"
+    root_page = SimpleRichTextPage.objects.first()
+    download_index = DownloadIndexPageFactory(parent=root_page, slug="download")
+    download_page_without_heading = DownloadPageFactory(parent=download_index, slug="android", platform="android")
+    download_page_with_heading = DownloadPageFactory(parent=download_index, slug="windows", platform="windows", heading=f"<p>{heading_text}</p>")
+
+    intro_without_heading = BeautifulSoup(client.get(download_page_without_heading.url).content, "html.parser").select_one(".fl-download-intro")
+    intro_with_heading = BeautifulSoup(client.get(download_page_with_heading.url).content, "html.parser").select_one(".fl-download-intro")
+
+    assert intro_without_heading.select_one(".fl-platform-dropdown") is not None
+    assert intro_with_heading.select_one("h1").get_text(strip=True) == heading_text
+    assert intro_with_heading.select_one(".fl-platform-dropdown") is None
+
+
+def test_only_android_download_pages_can_show_all_android_download_options(minimal_site):
+    root_page = SimpleRichTextPage.objects.first()
+    download_index = DownloadIndexPageFactory(parent=root_page, slug="download")
+    android_download_page = DownloadPageFactory(parent=download_index, slug="android", platform="android", show_all_android_download_options=True)
+    windows_download_page = DownloadPageFactory(parent=download_index, slug="windows", platform="windows")
+    windows_download_page.show_all_android_download_options = True
+
+    android_download_page.clean()
+    with pytest.raises(ValidationError) as error:
+        windows_download_page.clean()
+    assert list(error.value.message_dict) == ["show_all_android_download_options"]
+
+
 # Snippets
 def test_get_localized_snippet_returns_translation(minimal_site):
     en_us_locale = Locale.objects.get(language_code="en-US")

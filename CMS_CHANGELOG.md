@@ -8,6 +8,9 @@
 
 ## 2026-12-15
 
+- Added Heading to download pages. It replaces the "Download Firefox for" heading and its platform picker.
+- Added "Show all Android download options" to Android download pages. Every visitor sees Google Play, Xiaomi GetApps, Huawei AppGallery and the APK link, not only visitors in China. A store only shows once its link is set.
+- To make the 火狐 page for people moving off MozillaOnline (the old China-only Firefox), copy the Simplified Chinese Android download page under itself. Set the slug to `huohu` and tick "Show all Android download options".
 - Browser Comparison Table on phones: with "Horizontal scroll", columns of plain text stay wide enough to read and the table scrolls sideways instead of breaking words. With "Stacked", every column looks the same: left-aligned, same-size logos, and the highlighted column's text no longer disappears. Plain-text values are a little smaller than the row titles.
 - Showcase tabs on Free Form and article pages have less padding at the sides on phones, so their content gets more room.
 - The text under a Button Row, at the end of a Tab, and under the Comparison and Browser Comparison tables is now called "Supporting text" in every block (it was "Help text", "Note" and "Fine print"). It allows the same short formatting as headings (bold, italic, links and the Firefox logo), so lists, headings, images and embeds can no longer be added to the Button Row's supporting text. Existing text was converted.

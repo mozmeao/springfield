@@ -54,7 +54,7 @@
 {%- endmacro %}
 
 {% macro android_download_button(href, class_name='', id='', cta_position='') -%}
-{% if shows_android_download_options %}
+{% if shows_android_download_options or (page is defined and page.show_all_android_download_options) %}
 <div class="fl-android-download-options">
   {{ store_badge_button(
       href=href,

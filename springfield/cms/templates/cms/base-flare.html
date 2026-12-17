@@ -10,7 +10,9 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
   lang="{{ LANG }}"
   dir="{{ DIR }}"
   data-country-code="{{ country_code }}"
-  {% if shows_android_download_options %}
+  {% if page is defined and page.show_all_android_download_options %}
+  data-android-download-options-url="{{ page.url }}"
+  {% elif shows_android_download_options %}
   data-android-download-options-url="{{ url('firefox.browsers.mobile.android') }}"
   {% endif %}
   data-needs-consent="{{ needs_data_consent(country_code) }}"

@@ -23,6 +23,9 @@
 <div class="fl-page">
   <div class="fl-main">
     <section class="fl-split-page-upper has-gradient-bottom fl-download-intro">
+      {% if page.heading %}
+      <h1 class="fl-heading fl-heading-display">{{ page.heading|richtext|remove_p_tag }}</h1>
+      {% else %}
       <h1 class="fl-heading fl-heading-display">
         {% if LANG.startswith('en-') %}
         Download <span class="prevent-line-break"><span class="fl-fx-logo">‍</span> Firefox</span> for
@@ -52,6 +55,7 @@
           </ul>
         </div>
       </div>
+      {% endif %}
 
       <p class="fl-subheading">{{ page.subheading|richtext|remove_p_tag }}</p>
 

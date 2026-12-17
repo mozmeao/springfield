@@ -174,9 +174,31 @@ def get_download_page(platform) -> DownloadPage:
     return page
 
 
+def get_huohu_download_page(android_page: DownloadPage) -> DownloadPage:
+    page = get_or_create_page(
+        DownloadPage,
+        slug="huohu",
+        parent=android_page,
+        defaults={
+            "title": "Download 火狐 Firefox for Android",
+        },
+    )
+
+    page.platform = "android"
+    page.show_all_android_download_options = True
+    page.title = "Download 火狐 Firefox for Android"
+    page.search_description = "Get the official 火狐 Firefox for Android from Google Play, Xiaomi GetApps, Huawei AppGallery or as an APK."
+    page.heading = '<p data-block-key="heading">Get the official 火狐 Firefox for Android</p>'
+    page.subheading = '<p data-block-key="subheading">Download Firefox from a store you trust to get the latest version.</p>'
+    page.content = with_fresh_ids([get_cards_list_section()])
+    page.save_revision().publish()
+    return page
+
+
 def get_download_pages() -> dict:
     pages = {}
     for platform, _ in DownloadPage.PLATFORM_CHOICES:
         page = get_download_page(platform)
         pages[platform] = page
+    pages["huohu"] = get_huohu_download_page(pages["android"])
     return pages
