@@ -121,6 +121,25 @@ if (typeof window.Mozilla === 'undefined') {
     };
 
     /**
+     * Point the Play Store badges at `campaign`, keeping each badge's package
+     * id, so a campaign forwarded in the URL (e.g. by the /browsers/mobile/app/
+     * redirect) reaches the Play Store referrer.
+     */
+    MobileAttribution.rewriteAndroidStoreBadges = function (root, campaign) {
+        var badges = root.querySelectorAll('.fl-store-button-android');
+        for (var i = 0; i < badges.length; i++) {
+            var idMatch = (badges[i].getAttribute('href') || '').match(
+                /[?&]id=([^&]+)/
+            );
+            var packageId = idMatch ? decodeURIComponent(idMatch[1]) : null;
+            badges[i].setAttribute(
+                'href',
+                MobileAttribution.getStoreUrl(campaign, true, null, packageId)
+            );
+        }
+    };
+
+    /**
      * Fire the download event on click and let the browser follow the href,
      * matching the shared .ga-product-download handler in
      * datalayer-productdownload-init.es6.js. These CTAs don't carry that
@@ -164,6 +183,15 @@ if (typeof window.Mozilla === 'undefined') {
                 ? androidDownloadOptionsUrl
                 : MobileAttribution.getStoreUrl(campaign, isAndroid);
         MobileAttribution.rewriteLinks(document, storeUrl);
+
+        // Only a URL campaign replaces the campaign the server rendered.
+        if (
+            isAndroid &&
+            androidDownloadOptionsUrl &&
+            /[?&]utm_campaign=/.test(window.location.search)
+        ) {
+            MobileAttribution.rewriteAndroidStoreBadges(document, campaign);
+        }
     };
 
     Mozilla.MobileAttribution = MobileAttribution;
