@@ -128,8 +128,11 @@ repos:
         # If specified in args, below, this hook will work only on those
         # branches, otherwise it will work on all branches
         # args: ["--branches", "main", "other_branch"]
+    # These need the app's environment; the script falls back to Docker.
     -   id: check-unapplied-migrations
+        entry: bin/precommit-manage.sh migrate --check
     -   id: check-absent-migrations
+        entry: bin/precommit-manage.sh makemigrations --check --dry-run
   - repo: https://github.com/asottile/pyupgrade
     rev: "v3.21.2"
     hooks:
