@@ -6,7 +6,6 @@
 
 {% set android_url = play_store_url('firefox', 'app-store-banner') %}
 {% set ios_url = app_store_url('firefox', 'app-store-banner') %}
-{% set shows_android_download_options = country_code == "CN" and switch('android-download-options-china') %}
 
 {% if ftl_has_messages('banner-firefox-app-store-title', 'banner-firefox-app-store-free-google-play', 'banner-firefox-app-store-free-app-store', 'ui-view') %}
 <aside class="c-banner hide-from-legacy-ie mzp-t-firefox t-native" id="firefox-app-store-banner" aria-label="{{ ftl('banner-firefox-app-store-label') }}">
