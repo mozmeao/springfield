@@ -353,7 +353,7 @@ def icon_card(block_id, icon, content, headline=""):
     )
 
 
-def full_width_media_card(block_id, media):
+def build_full_width_media_card(block_id, media):
     """A Card showing ``media`` (one image, video or animation block) as its full width media."""
     return card(
         block_id,

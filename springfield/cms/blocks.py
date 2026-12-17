@@ -3130,7 +3130,8 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
             ],
             default="tallest",
             help_text="When every card has full width media, line the media up to the tallest one, leaving space above "
-            "the shorter ones, or to the smallest one, cropping the taller ones.",
+            "the shorter ones, or to the smallest one, cropping the taller ones. The light mode desktop images set the "
+            "shape, so give dark mode images the same shape.",
         )
 
         class Meta:

@@ -537,7 +537,20 @@ Card media containers
     object-fit: cover;
 }
 
+/* "Smallest image" grids resize videos and animations instead of cropping
+   them, so their controls stay visible. flare-card-grid-media.es6.js moves an
+   editor-chosen ratio into --fl-video-aspect-ratio. */
+.fl-card-grid[data-media-alignment='smallest'] .fl-card-top-media .fl-video {
+    aspect-ratio: var(--fl-video-aspect-ratio, 17 / 20);
+}
+
 @media (--viewport-sm-up) {
+    .fl-card-grid[data-media-alignment='smallest']
+        .fl-card-top-media
+        .fl-video {
+        aspect-ratio: var(--fl-card-media-aspect-ratio);
+    }
+
     .fl-card-grid[data-media-aspect-ratio] .fl-card-top-media {
         align-content: end;
         aspect-ratio: var(--fl-card-media-aspect-ratio);
