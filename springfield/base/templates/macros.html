@@ -53,7 +53,8 @@
 </a>
 {%- endmacro %}
 
-{% macro android_download_options(href, id='', cta_position='') -%}
+{% macro android_download_button(href, class_name='', id='', cta_position='') -%}
+{% if shows_android_download_options or (page is defined and page.show_all_android_download_options) %}
 <div class="fl-android-download-options">
   {{ store_badge_button(
       href=href,
@@ -99,11 +100,6 @@
     >{{ ftl('download-button-download-apk') }}</a>
   {% endif %}
 </div>
-{%- endmacro %}
-
-{% macro android_download_button(href, class_name='', id='', cta_position='') -%}
-{% if shows_android_download_options %}
-{{ android_download_options(href=href, id=id, cta_position=cta_position) }}
 {% else %}
 {{ google_play_button(href=href, class_name=class_name, id=id) }}
 {% endif %}

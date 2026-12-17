@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 from waffle.testutils import override_switch
 
 from springfield.cms.fixtures.button_fixtures import get_button_variants
+from springfield.cms.fixtures.download_page_fixtures import get_cards_list_section
 from springfield.cms.fixtures.freeformpage import get_mobile_store_qr_code_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_kit_banner
 from springfield.cms.models import SimpleRichTextPage
@@ -282,3 +283,27 @@ def test_visitor_outside_china_gets_every_android_download_option_on_a_page_show
     assert_store_badge(links[2], href_prefix=HUAWEI_APPGALLERY_LINK, logo="logo-huawei-appgallery.svg", cta_text="Huawei AppGallery")
     assert links[3]["href"] == APK_LINK
     assert links[3]["data-cta-position"] == "download-intro"
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=False)
+def test_visitor_outside_china_gets_every_android_download_option_from_a_store_button_on_a_page_showing_all_of_them(
+    all_options_download_page, channel_links, client
+):
+    section = get_cards_list_section()
+    section["value"]["cta"] = [get_button_variants()["store_android"]]
+    all_options_download_page.content = [section]
+    all_options_download_page.save_revision().publish()
+
+    soup = get_soup(client, path=all_options_download_page.url, country_code="US")
+
+    assert len(soup.select(".fl-android-download-options")) == 2
+    assert find_official_google_play_badges(soup) == []
+
+
+@override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=False)
+def test_visitor_outside_china_gets_the_page_itself_as_the_android_download_options_url_on_a_page_showing_all_of_them(
+    all_options_download_page, client
+):
+    html = get_soup(client, path=all_options_download_page.url, country_code="US").select_one("html")
+
+    assert html["data-android-download-options-url"] == all_options_download_page.url
