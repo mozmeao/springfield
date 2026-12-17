@@ -180,7 +180,9 @@ if (typeof window.Mozilla === 'undefined') {
         );
         var storeUrl =
             isAndroid && androidDownloadOptionsUrl
-                ? androidDownloadOptionsUrl
+                ? androidDownloadOptionsUrl +
+                  '?utm_campaign=' +
+                  encodeURIComponent(campaign)
                 : MobileAttribution.getStoreUrl(campaign, isAndroid);
         MobileAttribution.rewriteLinks(document, storeUrl);
 

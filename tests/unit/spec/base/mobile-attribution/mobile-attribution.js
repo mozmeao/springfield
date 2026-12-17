@@ -517,7 +517,28 @@ describe('mobile-attribution.js', function () {
 
             const callArgs =
                 Mozilla.MobileAttribution.rewriteLinks.calls.mostRecent().args;
-            expect(callArgs[1]).toBe('/en-US/download/android/');
+            expect(callArgs[1]).toBe(
+                '/en-US/download/android/?utm_campaign=fxcomdefault'
+            );
+        });
+
+        it('keeps the campaign on the Android download options URL', function () {
+            html.setAttribute('data-stub-attribution-campaign', 'test 19');
+            html.setAttribute(
+                'data-android-download-options-url',
+                '/en-US/download/android/'
+            );
+            spyOnProperty(navigator, 'userAgent', 'get').and.returnValue(
+                ANDROID_UA
+            );
+
+            Mozilla.MobileAttribution.init();
+
+            const callArgs =
+                Mozilla.MobileAttribution.rewriteLinks.calls.mostRecent().args;
+            expect(callArgs[1]).toBe(
+                '/en-US/download/android/?utm_campaign=test%2019'
+            );
         });
 
         it('leaves the Play Store badges alone when the URL has no campaign', function () {
