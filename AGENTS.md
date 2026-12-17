@@ -86,6 +86,8 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **Tests describe the code as it is now.** Assert what the code does; never assert that removed behaviour is absent ("the count badge is no longer rendered", "field X is gone"). A negative assertion about history passes forever while documenting nothing, and the next reader has no context for what was removed. When a change makes a test describe behaviour that no longer exists, rewrite it to the new behaviour or delete it.
 
+**Don't test what a definition declares.** A test that reads a settings value from the implementation of a framework's entity only restates the definition. A Block/Field/View's `label`, `help_text`, `default`, `choices`, etc, are properties handled by the framework. The test passes whenever the definition and the test say the same thing.
+
 **Each test builds only the data it needs.** Write a small pytest fixture with the minimal objects under test. The shared page fixtures in `springfield/cms/fixtures/` are reserved for tests that render a full page and assert on the resulting HTML — a test of a model helper, a validation rule or a block value should not pull in topics, tags, images and every block type.
 
 **Keep assertions where they are rendered.** All content checks for one rendered element (href, classes, data attributes, children) belong inside the single test that renders it, not behind `_get_element(soup)` helpers. Separate test functions are for orthogonal concerns. Where the same component is asserted across many tests, use and extend the shared module-level `assert_*` helpers (see `springfield/cms/tests/test_blocks.py`) rather than adding private per-file ones.

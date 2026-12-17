@@ -164,7 +164,8 @@ def get_mobile_store_qr_code_test_page() -> FreeFormPage2026:
         "<p>The Mobile Store QR Code block displays a QR code with a branded Kit treatment, a heading, and copy. "
         "The code is generated from a URL that should link to the iOS / Android app stores. "
         "Use it on pages that promote the Firefox mobile app to desktop visitors.</p>"
-        "<p>On iOS and Android devices, it displays the &ldquo;Mobile Image&rdquo; instead of the QR code and buttons linking to both app stores.</p>"
+        "<p>On iOS and Android devices, it displays the &ldquo;Mobile Image&rdquo; instead of the QR code, "
+        "with a button for that device's app store.</p>"
     )
     page.save_revision().publish()
     return page
@@ -224,7 +225,7 @@ def get_freeform_page_test_page() -> FreeFormPage2026:
                             "id": "44444444-4444-4444-4444-444444444444",
                         }
                     ],
-                    "cta": [],
+                    "buttons": [],
                 },
                 "id": "e5f6a7b8-c9d0-1234-ef01-345678901234",
             },
@@ -508,7 +509,7 @@ def get_scroll_to_see_more_snippet_test_page() -> FreeFormPage2026:
                 }
             ],
             "content": [],
-            "cta": [],
+            "buttons": [],
         },
         "id": "ssm00002-0000-0000-0000-000000000001",
     }

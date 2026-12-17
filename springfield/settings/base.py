@@ -1732,6 +1732,13 @@ WAGTAILIMAGES_EXTENSIONS = [
     "svg",
 ]
 
+# Larger originals run a Prod pod out of memory while building renditions. Wagtail counts
+# width × height × frames, so this also limits animated GIFs.
+WAGTAILIMAGES_MAX_IMAGE_PIXELS = 20_000_000
+# Building renditions costs ~31 bytes per pixel for a PNG, ~25 for a JPEG and ~52 for a still WebP
+# (Pillow decodes WebP with extra buffers), so these caps peak no higher than a 20 MP PNG.
+MAX_IMAGE_PIXELS_BY_FORMAT = {"jpeg": 25_000_000, "webp": 12_000_000}
+
 WAGTAILIMAGES_FORMAT_CONVERSIONS = {
     "png": "webp",
     "jpg": "webp",
