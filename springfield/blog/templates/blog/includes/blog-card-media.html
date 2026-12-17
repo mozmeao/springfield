@@ -25,17 +25,12 @@
   {% set sizes = sizes_override or (sizes_by_count[list_size] if list_size in sizes_by_count else default_sizes) %}
   {% set image = article.get_image() %}
   {% if image %}
-    {% if image.focal_point_x %}
-      {% set focal_point = (image.focal_point_x / image.width * 100)|round(2) ~ "% " ~ (image.focal_point_y / image.height * 100)|round(2) ~ "%" %}
-    {% else %}
-      {% set focal_point = "center" %}
-    {% endif %}
     {% set dark_image = article.get_dark_image() %}
     {% set mobile_image = article.get_mobile_image() %}
     {% set dark_mobile_image = article.get_mobile_dark_image() %}
     {% set classes = image_variant_classes(dark_image, mobile_image, dark_mobile_image) %}
     {% set image_alt = alt_text(article.get_image_alt(), image) %}
-    <div class="image-variants-display" data-focal-point="{{ focal_point }}">
+    <div class="image-variants-display" data-focal-point="{{ image.get_focal_point_position() }}">
       {{ srcset_image(image, filterspec, sizes=sizes, loading="lazy", alt=image_alt, class=classes.primary) }}
       {% if mobile_image %}{{ srcset_image(mobile_image, filterspec, sizes=sizes, loading="lazy", alt=image_alt, class=classes.mobile) }}{% endif %}
       {% if dark_mobile_image %}{{ srcset_image(dark_mobile_image, filterspec, sizes=sizes, loading="lazy", alt=image_alt, class=classes.dark_mode_mobile) }}{% endif %}
@@ -54,15 +49,10 @@
   {% set sizes = sizes_by_count[list_size] if list_size in sizes_by_count else default_sizes %}
   {% set image = article_page.get_listing_image() %}
   {% if image %}
-    {% if image.focal_point_x %}
-      {% set focal_point = (image.focal_point_x / image.width * 100)|round(2) ~ "% " ~ (image.focal_point_y / image.height * 100)|round(2) ~ "%" %}
-    {% else %}
-      {% set focal_point = "center" %}
-    {% endif %}
     {% set variants = article_page.get_listing_image_variants() %}
     {% set classes = image_variant_classes(variants.dark_mode, variants.mobile, variants.dark_mode_mobile) %}
     {% set image_alt = alt_text(article_page.get_listing_image_alt(), image) %}
-    <div class="image-variants-display" data-focal-point="{{ focal_point }}">
+    <div class="image-variants-display" data-focal-point="{{ image.get_focal_point_position() }}">
       {{ srcset_image(image, filterspec, sizes=sizes, loading="lazy", alt=image_alt, class=classes.primary) }}
       {% if variants.mobile %}{{ srcset_image(variants.mobile, filterspec, sizes=sizes, loading="lazy", alt=image_alt, class=classes.mobile) }}{% endif %}
       {% if variants.dark_mode_mobile %}{{ srcset_image(variants.dark_mode_mobile, filterspec, sizes=sizes, loading="lazy", alt=image_alt, class=classes.dark_mode_mobile) }}{% endif %}

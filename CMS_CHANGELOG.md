@@ -1,5 +1,6 @@
 ## 2026-12-17
 
+- Cards List has an "Image alignment" setting. When every card has full width media, the media line up so the card text starts at the same height. "Tallest image" (the default) leaves space above the shorter media; "Smallest image" crops the taller images to match the shortest one, keeping each image's focal point in view. Videos and animations are resized to that shape instead of cropped, so their play button and controls stay visible. A video left at the default aspect ratio counts as 17:20. The shape comes from the light mode desktop images, so dark mode images should have the same shape. Media on phones keep their own height.
 - "Button Row" is now called "Buttons with Layout". Fields that hold buttons are called "Button" when they allow one and "Buttons" when they allow more: Section and Card Gallery's "Call to Action" is now "Button", Showcase's is now "Buttons", and the navigation's "CTA Button" is now "Button". Existing content was converted.
 
 ## 2026-12-16
