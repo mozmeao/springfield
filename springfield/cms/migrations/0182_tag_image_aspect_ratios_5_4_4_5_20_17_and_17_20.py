@@ -13,7 +13,7 @@ tag_aspect_ratios = import_module("springfield.cms.migrations.0174_tag_image_asp
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0179_rename_supporting_text_fields"),
+        ("cms", "0181_rename_cta_fields_to_buttons"),
     ]
 
     operations = [
