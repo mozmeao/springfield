@@ -17,7 +17,7 @@
 
 {% set page_navigation = custom_navigation or get_default_navigation() %}
 
-{% if page_navigation and page_navigation.cta_button %}
+{% if page_navigation and page_navigation.buttons %}
   {% set custom_nav_cta %}
     {% set block_position = "topnav" %}
     {% set utm_parameters = {
@@ -26,7 +26,7 @@
         "utm_campaign": "nav",
         "utm_content": "topnav"
     } %}
-    {% include_block page_navigation.cta_button %}
+    {% include_block page_navigation.buttons %}
   {% endset %}
 {% endif %}
 

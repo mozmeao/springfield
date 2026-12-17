@@ -6,7 +6,7 @@
 
 from wagtail.search import index as search_index
 
-RATIOS = ((16, 9), (9, 16), (4, 3), (3, 4), (3, 2), (2, 3), (1, 1))
+RATIOS = ((16, 9), (9, 16), (4, 3), (3, 4), (5, 4), (4, 5), (20, 17), (17, 20), (3, 2), (2, 3), (1, 1))
 RATIO_TAG_NAMES = frozenset(f"{ratio_width}:{ratio_height}" for ratio_width, ratio_height in RATIOS)
 
 NEAR_TOLERANCE = 0.1
