@@ -231,6 +231,7 @@ def get_card_gallery():
     return {
         "type": "card_gallery",
         "value": {
+            "show_to": SHOW_TO_ALL,
             "heading": {
                 "superheading_text": "",
                 "heading_text": '<p data-block-key="kx74z">A browser built \u2028around you</p>',
