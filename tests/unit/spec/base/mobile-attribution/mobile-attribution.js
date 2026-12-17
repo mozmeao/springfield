@@ -98,6 +98,11 @@ describe('mobile-attribution.js', function () {
             );
         });
 
+        it('ignores a malformed URL utm_campaign', function () {
+            html.setAttribute('data-stub-attribution-campaign', 'page');
+            expect(getCampaign('?utm_campaign=%')).toBe('page');
+        });
+
         it('handles utm_campaign as not the first query param', function () {
             expect(getCampaign('?foo=bar&utm_campaign=second')).toBe('second');
         });

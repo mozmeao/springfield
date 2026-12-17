@@ -40,7 +40,14 @@ if (typeof window.Mozilla === 'undefined') {
      */
     MobileAttribution.getCampaign = function (html, search) {
         var urlMatch = (search || '').match(/[?&]utm_campaign=([^&]+)/);
-        var urlCampaign = urlMatch ? decodeURIComponent(urlMatch[1]) : null;
+        var urlCampaign = null;
+        if (urlMatch) {
+            try {
+                urlCampaign = decodeURIComponent(urlMatch[1]);
+            } catch (e) {
+                // A malformed value such as "%" falls through to the page's campaign.
+            }
+        }
 
         return (
             html.getAttribute('data-stub-attribution-campaign-force') ||
