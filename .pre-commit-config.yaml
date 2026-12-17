@@ -90,6 +90,7 @@ repos:
         types: [text]
         additional_dependencies:
         - prettier@^3.10.1
+        - prettier-plugin-css-order@^2.2.0
   - repo: https://github.com/awebdeveloper/pre-commit-stylelint
     rev: 0.0.2
     hooks:
