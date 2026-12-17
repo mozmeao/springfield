@@ -5,7 +5,7 @@
 #}
 
 {% macro google_play_button(class_name='', extra_data_attributes={}, extra_img_attributes={}, href=settings.GOOGLE_PLAY_FIREFOX_LINK_UTMS, id='', product='Firefox', target='') -%}
-{% set optional_img_attributes = {'alt': ftl('download-button-google-play'), 'width': '152', 'height': '45', 'l10n': True} %}
+{% set optional_img_attributes = {'alt': ftl('download-button-google-play'), 'class': 'store-badge-img', 'width': '152', 'height': '45', 'l10n': True} %}
 {% do optional_img_attributes.update(extra_img_attributes) %}
 <a class="ga-product-download {{ class_name }}"
     {% if id %}id="{{ id }}"{% endif %}
@@ -35,8 +35,74 @@
     {% if product in ['Firefox'] %}data-cta-type="firefox_mobile"{% elif product in ['Focus', 'Klar'] %}data-cta-type="firefox_focus"{% elif product == 'vpn' %}data-cta-type="mozilla_vpn"{% endif %}
     {% for attr, val in extra_data_attributes.items() %} data-{{ attr }}="{{ val }}"{% endfor %}
     >
-  <img src="{{ l10n_img('firefox/ios/btn-app-store.svg') }}" alt="{{ ftl('download-button-download-app-store') }}"{% for attr, val in optional_img_attributes.items() %} {{ attr }}="{{ val }}"{% endfor %}>
+  <img class="store-badge-img" src="{{ l10n_img('firefox/ios/btn-app-store.svg') }}" alt="{{ ftl('download-button-download-app-store') }}"{% for attr, val in optional_img_attributes.items() %} {{ attr }}="{{ val }}"{% endfor %}>
 </a>
+{%- endmacro %}
+
+{% macro store_badge_button(href, logo, logo_width, label, cta_text, class_name='', id='', cta_position='') -%}
+<a class="fl-store-badge {{ class_name }}"
+    {% if id %} id="{{ id }}"{% endif %}
+    rel="external"
+    href="{{ href }}"
+    {% if cta_position %}data-cta-position="{{ cta_position }}"{% endif %}
+    data-cta-text="{{ cta_text }}"
+    data-cta-type="firefox_mobile"
+    >
+  <img class="fl-store-badge-logo" src="{{ static(logo) }}" alt="" width="{{ logo_width }}" height="24">
+  <span class="fl-store-badge-label">{{ label }}</span>
+</a>
+{%- endmacro %}
+
+{% macro android_download_button(href, class_name='', id='', cta_position='') -%}
+{% if shows_android_download_options %}
+<div class="fl-android-download-options">
+  {{ store_badge_button(
+      href=href,
+      logo='img/firefox/android/logo-google-play.svg',
+      logo_width=21,
+      label=ftl('download-button-download-on-google-play', fallback='download-button-google-play'),
+      cta_text='Play Store',
+      class_name='ga-product-download fl-store-button-android',
+      id=id,
+      cta_position=cta_position,
+  ) }}
+  {% if settings.MI_STORE_FIREFOX_LINK %}
+    {{ store_badge_button(
+        href=settings.MI_STORE_FIREFOX_LINK,
+        logo='img/firefox/android/logo-xiaomi-getapps.svg',
+        logo_width=38,
+        label=ftl('download-button-download-on-xiaomi-getapps'),
+        cta_text='Xiaomi GetApps',
+        class_name='ga-product-download',
+        cta_position=cta_position,
+    ) }}
+  {% endif %}
+  {% if settings.HUAWEI_APPGALLERY_FIREFOX_LINK %}
+    {{ store_badge_button(
+        href=settings.HUAWEI_APPGALLERY_FIREFOX_LINK,
+        logo='img/firefox/android/logo-huawei-appgallery.svg',
+        logo_width=24,
+        label=ftl('download-button-download-on-huawei-appgallery'),
+        cta_text='Huawei AppGallery',
+        class_name='ga-product-download',
+        cta_position=cta_position,
+    ) }}
+  {% endif %}
+  {% if settings.FIREFOX_ANDROID_APK_LINK %}
+    <a
+      class="fl-android-apk-link ga-product-download"
+      href="{{ settings.FIREFOX_ANDROID_APK_LINK }}"
+      rel="external"
+      {% if cta_position %}data-cta-position="{{ cta_position }}"{% endif %}
+      data-cta-text="Download the APK"
+      data-cta-type="firefox_mobile"
+      data-cta-uid="android-apk"
+    >{{ ftl('download-button-download-apk') }}</a>
+  {% endif %}
+</div>
+{% else %}
+{{ google_play_button(href=href, class_name=class_name, id=id) }}
+{% endif %}
 {%- endmacro %}
 
 {% macro ms_store_button(class_name='', extra_data_attributes={}, extra_img_attributes={}, href=settings.MICROSOFT_WINDOWS_STORE_FIREFOX_LINK, id='', product='Firefox', campaign='', target='') -%}

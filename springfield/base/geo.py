@@ -7,6 +7,8 @@ from django.core.cache import cache
 
 from product_details import product_details
 
+from springfield.base.waffle import switch
+
 
 def valid_country_code(country):
     _key = f"valid_country_codes_for_{country}"
@@ -47,3 +49,8 @@ def get_country_from_request(request):
     param_code = get_country_from_param(request)
     header_code = get_country_from_header(request)
     return param_code or header_code
+
+
+def shows_android_download_options(country_code):
+    """Whether visitors from `country_code` get the Android download channels beyond Google Play."""
+    return country_code == "CN" and switch("android-download-options-china")

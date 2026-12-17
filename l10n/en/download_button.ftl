@@ -10,6 +10,10 @@ download-button-firefox-nightly = { -brand-name-firefox-nightly }
 download-button-systems-languages = Systems &amp; Languages
 
 download-button-google-play = Get it on { -brand-name-google-play }
+download-button-download-on-google-play = Download on <span>{ -brand-name-google-play }</span>
+download-button-download-on-xiaomi-getapps = Download on <span>{ -brand-name-xiaomi-getapps }</span>
+download-button-download-on-huawei-appgallery = Download on <span>{ -brand-name-huawei-appgallery }</span>
+download-button-download-apk = Download the APK
 download-button-download-app-store = Download on the { -brand-name-app-store }
 download-button-download-firefox = Download { -brand-name-firefox }
 download-button-your-system-may = Your system may not meet the requirements for { -brand-name-firefox }, but you can try one of these versions:
