@@ -4,7 +4,7 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{% set android_url = play_store_url('firefox', 'app-store-banner') %}
+{% set android_url = url('firefox.browsers.mobile.android') if shows_android_download_options else play_store_url('firefox', 'app-store-banner') %}
 {% set ios_url = app_store_url('firefox', 'app-store-banner') %}
 
 {% if ftl_has_messages('banner-firefox-app-store-title', 'banner-firefox-app-store-free-google-play', 'banner-firefox-app-store-free-app-store', 'ui-view') %}
@@ -23,11 +23,7 @@
             {% endif %}
             <p class="show-ios">{{ ftl('banner-firefox-app-store-free-app-store') }}</p>
           </div>
-          {% if shows_android_download_options %}
-            <a class="c-banner-button show-android" href="{{ url('firefox.browsers.mobile.android') }}" data-cta-text="View (Android)" data-cta-type="firefox_mobile" data-cta-position="banner">{{ ftl('ui-view') }}</a>
-          {% else %}
-            <a class="c-banner-button show-android ga-product-download" href="{{ android_url }}" data-cta-text="View (Android)" data-cta-type="firefox_mobile" data-cta-position="banner">{{ ftl('ui-view') }}</a>
-          {% endif %}
+          <a class="c-banner-button show-android{% if not shows_android_download_options %} ga-product-download{% endif %}" href="{{ android_url }}" data-cta-text="View (Android)" data-cta-type="firefox_mobile" data-cta-position="banner">{{ ftl('ui-view') }}</a>
           <a class="c-banner-link show-ios ga-product-download" href="{{ ios_url }}" data-cta-text="View (iOS)" data-cta-type="firefox_mobile" data-cta-position="banner">{{ ftl('ui-view') }}</a>
       </div>
     </div>
