@@ -175,7 +175,7 @@ def get_navigation_snippet() -> NavigationSnippet:
             "logo_alt": "Firefox",
             "logo_dark": build_logo_image("Placeholder Navigation Logo (Dark)", (255, 138, 80)),
             "logo_link": [("link", link_value(link_to="relative_url", relative_url="/"))],
-            "cta_button": [("button", [get_button_variants()["primary"]])],
+            "buttons": [("button", [get_button_variants()["primary"]])],
         },
     )
     snippet.save_revision().publish()

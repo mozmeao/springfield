@@ -8,6 +8,7 @@
 {% set heading_level = 'h' ~ block_level if block_level else 'h2' %}
 {% set card_heading_level = 'h' ~ (block_level + 1) if block_level else 'h3' %}
 
+<include:conditional-display condition_settings={{ value.show_to }}>
 <include:card-gallery>
   <content:heading>
     {% with alignment_class="text-center" %}
@@ -75,11 +76,12 @@
     </div>
   </content:callout_card>
 
-  {% if value.cta %}
-    <content:cta>
+  {% if value.buttons %}
+    <content:buttons>
       {% with buttons_class = "is-horizontal is-center", button_position_label = "cta", size_class = "fl-button-small" %}
-        {% include_block value.cta %}
+        {% include_block value.buttons %}
       {% endwith %}
-    </content:cta>
+    </content:buttons>
   {% endif %}
 </include:card-gallery>
+</include:conditional-display>
