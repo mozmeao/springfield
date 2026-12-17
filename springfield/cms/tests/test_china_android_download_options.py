@@ -290,7 +290,7 @@ def test_visitor_outside_china_gets_every_android_download_option_from_a_store_b
     all_options_download_page, channel_links, client
 ):
     section = get_cards_list_section()
-    section["value"]["cta"] = [get_button_variants()["store_android"]]
+    section["value"]["buttons"] = [get_button_variants()["store_android"]]
     all_options_download_page.content = [section]
     all_options_download_page.save_revision().publish()
 
