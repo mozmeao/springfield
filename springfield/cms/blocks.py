@@ -1540,7 +1540,7 @@ def MixedButtonsBlock(
     min_num: int,
     max_num: int,
     themes=BUTTON_THEMES,
-    label="Buttons",
+    label=None,
     template="cms/blocks/mixed-buttons.html",
     **kwargs,
 ):
@@ -1564,6 +1564,9 @@ def MixedButtonsBlock(
         VIDEO_MODAL_BUTTON_TYPE: VideoModalButtonBlock(themes=themes),
         REFERRAL_DOWNLOAD_BUTTON_TYPE: ReferralDownloadBlock(),
     }
+    if label is None:
+        # Code calls every list of buttons "buttons"; only editors see the singular.
+        label = "Button" if max_num == 1 else "Buttons"
     return blocks.StreamBlock(
         [(button_type, button_blocks[button_type]) for button_type in button_types],
         max_num=max_num,
@@ -1621,8 +1624,8 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
         )
 
         class Meta:
-            label = "Button Row"
-            label_format = "Button Row"
+            label = "Buttons with Layout"
+            label_format = "Buttons with Layout"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
                 children=["buttons", "supporting_text"],
@@ -3715,12 +3718,11 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
             ],
             required=False,
         )
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(allow_uitour),
             min_num=0,
             max_num=1,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -4112,12 +4114,11 @@ def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
         media = MediaBlock(allow_tabs=allow_tabs, allow_referral_tabs=allow_referral_tabs, max_num=1)
         caption_title = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
         caption_description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(),
             min_num=0,
             max_num=2,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -4160,7 +4161,7 @@ class CardGalleryBlock(SpringfieldStructBlock):
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
     callout_card = CardGalleryCallout()
-    cta = MixedButtonsBlock(
+    buttons = MixedButtonsBlock(
         button_types=get_button_types(),
         min_num=0,
         max_num=1,
@@ -4172,7 +4173,7 @@ class CardGalleryBlock(SpringfieldStructBlock):
         label = "Card Gallery"
         label_format = "{heading}"
         form_layout = blocks.BlockGroup(
-            children=["heading", "main_card", "secondary_card", "callout_card", "cta"],
+            children=["heading", "main_card", "secondary_card", "callout_card", "buttons"],
             settings=["show_to"],
         )
 

@@ -98,7 +98,7 @@ def get_windows_section():
                 "subheading_text": '<p data-block-key="hablc">This section will only show to Windows users.</p>',
             },
             "content": [],
-            "cta": [],
+            "buttons": [],
         },
         "id": "9304b845-491a-4a12-8be3-42c783504a4d",
     }
@@ -123,7 +123,7 @@ def get_linux_section():
                 "subheading_text": '<p data-block-key="hablc">This section will only show to Linux users.</p>',
             },
             "content": [],
-            "cta": [],
+            "buttons": [],
         },
         "id": "9304b845-491a-4a12-8be3-42c783504a4d",
     }
@@ -148,7 +148,7 @@ def get_unsupported_section():
                 "subheading_text": '<p data-block-key="hablc">This section will only show to Unsupported OS users.</p>',
             },
             "content": [],
-            "cta": [],
+            "buttons": [],
         },
         "id": "9304b845-491a-4a12-8be3-42c783504a4d",
     }
@@ -173,7 +173,7 @@ def get_other_os_section():
                 "subheading_text": '<p data-block-key="hablc">This section will only show to Other OS users.</p>',
             },
             "content": [],
-            "cta": [],
+            "buttons": [],
         },
         "id": "9304b845-491a-4a12-8be3-42c783504a4d",
     }
@@ -208,7 +208,7 @@ def get_mac_section():
                     "id": "6c4804d1-4129-43cc-aba9-d9500c8e6b97",
                 }
             ],
-            "cta": [buttons["link"]],
+            "buttons": [buttons["link"]],
         },
         "id": "9304b845-491a-4a12-8be3-42c783504a4d",
     }
