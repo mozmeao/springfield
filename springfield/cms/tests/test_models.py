@@ -1101,8 +1101,9 @@ def test_only_android_download_pages_can_show_all_android_download_options(minim
     windows_download_page.show_all_android_download_options = True
 
     android_download_page.clean()
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as error:
         windows_download_page.clean()
+    assert list(error.value.message_dict) == ["show_all_android_download_options"]
 
 
 # Snippets

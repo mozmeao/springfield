@@ -533,7 +533,10 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
     show_all_android_download_options = models.BooleanField(
         default=False,
         verbose_name="Show all Android download options",
-        help_text="Show Google Play, Xiaomi GetApps, Huawei AppGallery and the APK link to every visitor, not only to visitors in China.",
+        help_text=(
+            "Android pages only. Show Google Play, Xiaomi GetApps, Huawei AppGallery and the APK link "
+            "to every visitor, not only to visitors in China."
+        ),
     )
     subheading = RichTextField(default="Subheading", features=HEADING_TEXT_FEATURES)
     intro_footer_text = RichTextField(null=True, blank=True, features=HEADING_TEXT_FEATURES)

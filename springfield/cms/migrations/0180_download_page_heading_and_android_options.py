@@ -27,7 +27,10 @@ class Migration(migrations.Migration):
             name="show_all_android_download_options",
             field=models.BooleanField(
                 default=False,
-                help_text="Show Google Play, Xiaomi GetApps, Huawei AppGallery and the APK link to every visitor, not only to visitors in China.",
+                help_text=(
+                    "Android pages only. Show Google Play, Xiaomi GetApps, Huawei AppGallery and the APK link "
+                    "to every visitor, not only to visitors in China."
+                ),
                 verbose_name="Show all Android download options",
             ),
         ),
