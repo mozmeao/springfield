@@ -4,7 +4,7 @@
 
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseNotFound
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 
 import pytest
 from wagtail.models import Locale, Page, PageViewRestriction, Site
@@ -123,21 +123,68 @@ def test_CMSLocaleFallbackMiddleware_url_path_without_trailing_slash__same_local
     assert response.headers["Location"] == "/en-US/test-page/child-page/"
 
 
+@pytest.mark.parametrize(
+    "request_headers",
+    [
+        pytest.param({"HTTP_ACCEPT_LANGUAGE": "en-US,en;q=0.9"}, id="english_browser"),
+        pytest.param({}, id="no_accept_language"),
+    ],
+)
+def test_CMSLocaleFallbackMiddleware_url_path_without_trailing_slash__requested_locale_beats_accept_language(
+    rf: RequestFactory,
+    tiny_localized_site: None,
+    request_headers: dict[str, str],
+) -> None:
+    # The page exists in fr, so neither the browser's language nor the default locale may take the visitor elsewhere
+    fr_child = Page.objects.get(locale__language_code="fr", slug="child-page")
+    request = rf.get(fr_child.url.rstrip("/"), **request_headers)
+    middleware = CMSLocaleFallbackMiddleware(get_response=get_404_response)
+    response = middleware(request)
+    assert response.status_code == 301
+    assert response.headers["Location"] == fr_child.url
+
+
+def test_CMSLocaleFallbackMiddleware_url_path_without_trailing_slash__requested_locale_page_not_live(
+    rf: RequestFactory,
+    tiny_localized_site: None,
+) -> None:
+    # A draft in the requested locale is not a page to canonicalise to, so Accept-Language decides
+    fr_child = Page.objects.get(locale__language_code="fr", slug="child-page")
+    en_us_child = Page.objects.get(locale__language_code="en-US", slug="child-page")
+    assert fr_child.live
+    fr_child_url_without_slash = fr_child.url.rstrip("/")
+    fr_child.unpublish()
+    request = rf.get(fr_child_url_without_slash, HTTP_ACCEPT_LANGUAGE="en-US")
+    middleware = CMSLocaleFallbackMiddleware(get_response=get_404_response)
+    response = middleware(request)
+    assert response.status_code == 302
+    assert response.headers["Location"] == en_us_child.url
+
+
+@pytest.mark.parametrize(
+    "requested_locale",
+    [
+        pytest.param("en-US", id="same_as_browser"),
+        pytest.param("fr", id="differs_from_browser"),
+    ],
+)
 def test_CMSLocaleFallbackMiddleware_query_string_preserved__same_locale_301(
-    rf,
-    tiny_localized_site,
-):
+    rf: RequestFactory,
+    tiny_localized_site: None,
+    requested_locale: str,
+) -> None:
     # Query strings must survive the redirect — matches Django CommonMiddleware
     # APPEND_SLASH semantics. Critical for the 301 path so tracking/UTM params
     # don't get permanently cached out of existence.
+    child_page = Page.objects.get(locale__language_code=requested_locale, slug="child-page")
     request = rf.get(
-        "/en-US/test-page/child-page?utm_source=test&foo=bar",
+        f"{child_page.url.rstrip('/')}?utm_source=test&foo=bar",
         HTTP_ACCEPT_LANGUAGE="en-US",
     )
     middleware = CMSLocaleFallbackMiddleware(get_response=get_404_response)
     response = middleware(request)
     assert response.status_code == 301
-    assert response.headers["Location"] == "/en-US/test-page/child-page/?utm_source=test&foo=bar"
+    assert response.headers["Location"] == f"{child_page.url}?utm_source=test&foo=bar"
 
 
 def test_CMSLocaleFallbackMiddleware_query_string_preserved__cross_locale_302(
@@ -377,6 +424,24 @@ def test_CMSLocaleFallbackMiddleware_alias_locale_serves_fallback_page_transpare
     assert response.status_code == 200
     assert request.content_locale == "pt-BR"
     assert pt_br_page.title in response.content.decode("utf-8")
+
+
+@override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
+def test_CMSLocaleFallbackMiddleware_alias_locale_url_path_without_trailing_slash(
+    rf: RequestFactory,
+    tiny_localized_site: None,
+) -> None:
+    # The fallback page is not served at the slash-less URL; the alias URL is canonicalised and keeps its query string
+    pt_br_page = Page.objects.get(locale__language_code="pt-BR", slug="child-page")
+    pt_pt_url = pt_br_page.url.replace("pt-BR", "pt-PT")
+    request = rf.get(f"{pt_pt_url.rstrip('/')}?utm_source=test", HTTP_ACCEPT_LANGUAGE="en-US")
+    request.locale = "pt-PT"
+
+    middleware = CMSLocaleFallbackMiddleware(get_response=get_404_response)
+    response = middleware(request)
+
+    assert response.status_code == 301
+    assert response.headers["Location"] == f"{pt_pt_url}?utm_source=test"
 
 
 @override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
