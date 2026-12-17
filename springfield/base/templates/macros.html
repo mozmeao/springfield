@@ -39,11 +39,12 @@
 </a>
 {%- endmacro %}
 
-{% macro store_badge_button(href, logo, logo_width, label, cta_text, class_name='', id='') -%}
+{% macro store_badge_button(href, logo, logo_width, label, cta_text, class_name='', id='', cta_position='') -%}
 <a class="fl-store-badge {{ class_name }}"
     {% if id %} id="{{ id }}"{% endif %}
     rel="external"
     href="{{ href }}"
+    {% if cta_position %}data-cta-position="{{ cta_position }}"{% endif %}
     data-cta-text="{{ cta_text }}"
     data-cta-type="firefox_mobile"
     >
@@ -63,6 +64,7 @@
       cta_text='Play Store',
       class_name='ga-product-download fl-store-button-android ' ~ class_name,
       id=id,
+      cta_position=cta_position,
   ) }}
   {% if settings.MI_STORE_FIREFOX_LINK %}
     {{ store_badge_button(
@@ -71,6 +73,8 @@
         logo_width=38,
         label=ftl('download-button-download-on-xiaomi-getapps'),
         cta_text='Xiaomi GetApps',
+        class_name='ga-product-download',
+        cta_position=cta_position,
     ) }}
   {% endif %}
   {% if settings.HUAWEI_APPGALLERY_FIREFOX_LINK %}
@@ -80,15 +84,18 @@
         logo_width=24,
         label=ftl('download-button-download-on-huawei-appgallery'),
         cta_text='Huawei AppGallery',
+        class_name='ga-product-download',
+        cta_position=cta_position,
     ) }}
   {% endif %}
   {% if settings.FIREFOX_ANDROID_APK_LINK %}
     <a
-      class="fl-android-apk-link"
+      class="fl-android-apk-link ga-product-download"
       href="{{ settings.FIREFOX_ANDROID_APK_LINK }}"
       rel="external"
       {% if cta_position %}data-cta-position="{{ cta_position }}"{% endif %}
       data-cta-text="Download the APK"
+      data-cta-type="firefox_mobile"
       data-cta-uid="android-apk"
     >{{ ftl('download-button-download-apk') }}</a>
   {% endif %}

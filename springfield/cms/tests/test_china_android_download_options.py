@@ -67,6 +67,7 @@ def assert_store_badge(link, href_prefix, logo, cta_text):
     assert link["href"].startswith(href_prefix)
     assert link["data-cta-text"] == cta_text
     assert link["data-cta-type"] == "firefox_mobile"
+    assert "ga-product-download" in link["class"]
     logo_image = link.select_one("img.fl-store-badge-logo")
     assert logo_image["src"].endswith(logo)
     assert logo_image["alt"] == ""
@@ -89,6 +90,10 @@ def test_visitor_in_china_gets_every_android_download_option(home_page, channel_
     assert "fl-android-apk-link" in links[3]["class"]
     assert links[3]["data-cta-text"] == "Download the APK"
     assert links[3]["data-cta-uid"] == "android-apk"
+    assert links[3]["data-cta-type"] == "firefox_mobile"
+    assert "ga-product-download" in links[3]["class"]
+    assert links[3]["data-cta-position"]
+    assert [link.get("data-cta-position") for link in links] == [links[3]["data-cta-position"]] * 4
 
 
 @override_switch(ANDROID_DOWNLOAD_OPTIONS_SWITCH, active=True)

@@ -1049,6 +1049,8 @@ from .appstores import (  # noqa: E402, F401
     MICROSOFT_WINDOWS_STORE_FIREFOX_WEB_LINK,
 )
 
+# Download tracking only recognises these links' hosts, and release APKs on archive.mozilla.org.
+# Update media/js/base/datalayer-productdownload.es6.js if a link moves to another host.
 MI_STORE_FIREFOX_LINK = config("MI_STORE_FIREFOX_LINK", default="")
 HUAWEI_APPGALLERY_FIREFOX_LINK = config("HUAWEI_APPGALLERY_FIREFOX_LINK", default="")
 FIREFOX_ANDROID_APK_LINK = config("FIREFOX_ANDROID_APK_LINK", default="")
