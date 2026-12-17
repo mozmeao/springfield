@@ -184,6 +184,12 @@ class TestSanitizeHtml:
         html = f'<a title="before{character}after">before{character}after</a>'
         assert sanitize_html(html, allowed_tags={"a"}, allowed_attributes={"a": ["title"]}) == html
 
+    @pytest.mark.parametrize("character", KEPT_FORMAT_CHARACTERS)
+    def test_strips_format_character_from_machine_readable_attribute(self, character):
+        html = f'<a href="{character}https://example.com/" class="{character}button">link</a>'
+        expected = '<a href="https://example.com/" class="button">link</a>'
+        assert sanitize_html(html, allowed_tags={"a"}, allowed_attributes={"a": ["href", "class"]}) == expected
+
     @pytest.mark.parametrize("character", STRIPPED_INVISIBLE_CHARACTERS)
     def test_strips_invisible_character(self, character):
         html = f'<a title="before{character}after">before{character}after</a>'

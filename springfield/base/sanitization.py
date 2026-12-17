@@ -28,6 +28,12 @@ _INVISIBLE_UNICODE_RE = re.compile(
     r"\U000E0100-\U000E01EF\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]"
 )
 
+# The characters translations need, listed above. URLs, classes and IDs never
+# do, and a direction isolate at the start of an href turns it into a relative
+# link, so they are removed from every attribute except those people read.
+_FORMAT_CHARACTERS_RE = re.compile(r"[\u061C\u200B-\u200F\u202A-\u202C\u2066-\u2069]")
+_HUMAN_READABLE_ATTRIBUTES = frozenset({"alt", "title"})
+
 # Tags whose content should be completely dropped (not just the tags)
 _DROP_CONTENT_TAGS = frozenset({"script", "style"})
 
@@ -59,8 +65,12 @@ def _remove_invisible_unicode(root: Node) -> None:
         attributes = getattr(node, "attrs", None)
         if attributes:
             for name, value in attributes.items():
-                if value:
-                    attributes[name] = _INVISIBLE_UNICODE_RE.sub("", value)
+                if not value:
+                    continue
+                value = _INVISIBLE_UNICODE_RE.sub("", value)
+                if name not in _HUMAN_READABLE_ATTRIBUTES:
+                    value = _FORMAT_CHARACTERS_RE.sub("", value)
+                attributes[name] = value
         if isinstance(node, Template) and node.template_content:
             nodes.append(node.template_content)
         nodes.extend(node.children or [])
