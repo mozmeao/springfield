@@ -1,4 +1,8 @@
 
+## 2026-12-18
+
+- Video uploads take .mov and .mp4 files as well as .webm, both in the Media library's add form and in the chooser that opens from a Video or Animation block. The browser converts the file to WebM before it is uploaded.
+
 ## 2026-12-14
 
 - The Video and Animation blocks are now "Video (with audio)" and "Animation (no audio)", and start by asking where the video lives: YouTube, an assets.mozilla.net link, or a video upload. This choice determines which other fields appear, and which are required. Aspect Ratio is now in the block's settings, along with Playback and Show pause button on Animation blocks.
