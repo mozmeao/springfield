@@ -6,7 +6,10 @@
 
 import {
     attachVideoOptimizer,
-    attachVideoOptimizerToUploadForms
+    attachVideoOptimizerToUploadForms,
+    startVideoUploadOptimization,
+    startWatchingForUploadForms,
+    stopWatchingForUploadForms
 } from '../../../../media/js/cms/wagtailadmin-video-optimizer-init';
 
 // The init script injects the bundle once per URL, so each spec that watches an
@@ -30,12 +33,13 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     let pendingConversions;
     let originalVideoOptimizer;
     let originalBundleUrl;
+    let pageWideWatcherAttachedChooser;
 
     /**
-     * Builds the Media add form: a file input whose `accept` list is the one
-     * `springfield/cms/media/forms.py` sets, and the Upload button.
+     * Puts the Media add form in the page: a file input whose `accept` list is
+     * the one `springfield/cms/media/forms.py` sets, and the Upload button.
      */
-    function buildVideoUploadForm() {
+    function addVideoUploadFormToPage() {
         const uploadForm = document.createElement('form');
         uploadForm.innerHTML =
             '<input type="file" id="id_file" accept=".webm,.mp4,.mov">' +
@@ -44,8 +48,37 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         return uploadForm;
     }
 
-    /** Builds the Images add form, which takes no video and no conversion. */
-    function buildImageUploadForm() {
+    /**
+     * Builds the video chooser modal, detached, so a spec puts it in the page
+     * itself and sees what that does: wagtailmedia serves its upload form as a
+     * fragment Wagtail drops into a wrapper, which leaves the file input a
+     * descendant of the added node rather than the node.
+     */
+    function buildVideoChooserModal() {
+        const chooserModal = document.createElement('div');
+        chooserModal.className = 'modal-content';
+        chooserModal.innerHTML =
+            '<form>' +
+            '<input type="file" id="id_file" accept=".webm,.mp4,.mov">' +
+            '<button type="submit">Upload</button>' +
+            '</form>';
+        return chooserModal;
+    }
+
+    /** Builds the image chooser modal, detached, which takes no video. */
+    function buildImageChooserModal() {
+        const chooserModal = document.createElement('div');
+        chooserModal.className = 'modal-content';
+        chooserModal.innerHTML =
+            '<form>' +
+            '<input type="file" id="id_file" accept=".png,.jpg,.gif">' +
+            '<button type="submit">Upload</button>' +
+            '</form>';
+        return chooserModal;
+    }
+
+    /** Puts the Images add form in the page, which takes no video. */
+    function addImageUploadFormToPage() {
         const uploadForm = document.createElement('form');
         uploadForm.innerHTML =
             '<input type="file" id="id_file" accept=".png,.jpg,.gif">' +
@@ -115,7 +148,28 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         }
     }
 
+    beforeAll(async function () {
+        // Loading the module is what wires the admin up, and no spec can make
+        // it load a second time, so what it left watching is recorded here —
+        // before the first beforeEach disconnects it.
+        const chooserModal = buildVideoChooserModal();
+        document.body.appendChild(chooserModal);
+        await flushPendingWork();
+
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        selectFile(fileInput, buildPickedVideoFile('pandas.mp4', 'video/mp4'));
+        // A change handler writes its first status line before it awaits
+        // anything, so the panel is there by the time the event has been
+        // dispatched.
+        pageWideWatcherAttachedChooser = getStatusPanel(chooserModal) !== null;
+        chooserModal.remove();
+    });
+
     beforeEach(function () {
+        // Importing the module starts a watcher on document.body that would
+        // otherwise outlive this file and attach to every later spec's
+        // fixtures; each spec here starts one scoped to its own container.
+        stopWatchingForUploadForms();
         container = document.createElement('div');
         document.body.appendChild(container);
         pendingConversions = [];
@@ -126,6 +180,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     afterEach(function () {
+        stopWatchingForUploadForms();
         container.remove();
         window.springfieldVideoOptimizer = originalVideoOptimizer;
         window.VIDEO_OPTIMIZER_BUNDLE_URL = originalBundleUrl;
@@ -142,7 +197,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('replaces the picked file with the converted one', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -161,7 +216,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('leaves a conforming webm selection untouched', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.webm', 'video/webm');
         attachVideoOptimizer(fileInput);
@@ -179,7 +234,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('gives the replacement the webm MIME type whatever the source carried', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         // The optimizer hands back the picked file itself when the file is
         // already web-ready, and the OS typed that file from its .mp4 name.
@@ -198,7 +253,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('shows the editor the failure message and clears the selection on failure', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mov', 'video/mov');
         attachVideoOptimizer(fileInput);
@@ -218,7 +273,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('writes its own message for a failure the optimizer did not report', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mov', 'video/mov');
         attachVideoOptimizer(fileInput);
@@ -237,7 +292,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('ignores a finished encode once the editor has picked a different file', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const submitButton = uploadForm.querySelector('button');
         const firstFile = buildPickedVideoFile('first.mp4', 'video/mp4');
@@ -267,7 +322,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('keeps the converted file when an abandoned encode fails afterwards', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const firstFile = buildPickedVideoFile('first.mp4', 'video/mp4');
         const secondFile = buildPickedVideoFile('second.mp4', 'video/mp4');
@@ -294,7 +349,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('attaches only once when called twice on the same input', function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         // A second change listener cannot be counted through the optimizer: its
         // run would reach the stale check and return before converting.
@@ -311,7 +366,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('leaves a file input that takes no video alone', async function () {
-        const uploadForm = buildImageUploadForm();
+        const uploadForm = addImageUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = new File([new Uint8Array([1])], 'logo.png', {
             type: 'image/png'
@@ -327,7 +382,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('holds the upload back until the conversion finishes', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const submitButton = uploadForm.querySelector('button');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
@@ -347,7 +402,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('tells the editor the conversion has started before any progress arrives', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -361,7 +416,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('announces the status line to a screen reader as it changes', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -378,7 +433,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('shows the editor how far the conversion has got', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -391,7 +446,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('writes every message to one status line', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -408,7 +463,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('marks conversion progress as information', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -426,7 +481,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('marks a smaller encode as a warning the editor should read', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -451,7 +506,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('marks a failure the editor must act on as critical', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mov', 'video/mov');
         attachVideoOptimizer(fileInput);
@@ -469,7 +524,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('takes the status line away when the conversion needed no notice', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -486,7 +541,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('keeps the notice the optimizer sent while the file was converting', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
         attachVideoOptimizer(fileInput);
@@ -508,7 +563,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     });
 
     it('uses an already-present window.springfieldVideoOptimizer without injecting', async function () {
-        const uploadForm = buildVideoUploadForm();
+        const uploadForm = addVideoUploadFormToPage();
         attachVideoOptimizerToUploadForms(container);
 
         const fileInput = uploadForm.querySelector('input[type="file"]');
@@ -520,6 +575,185 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         expect(
             document.querySelector(`script[src="${EMPTY_BUNDLE_URL}"]`)
         ).toBeNull();
+    });
+
+    it('attaches to a file input injected into the page after load', async function () {
+        startWatchingForUploadForms(container);
+        const chooserModal = buildVideoChooserModal();
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
+    });
+
+    it('attaches to a file input added with no element wrapping it', async function () {
+        startWatchingForUploadForms(container);
+        const uploadForm = addVideoUploadFormToPage();
+        await flushPendingWork();
+
+        // Re-rendering a single field puts the input itself in addedNodes,
+        // where it is no descendant of anything the observer was handed.
+        uploadForm.querySelector('input[type="file"]').remove();
+        const replacedInput = document.createElement('input');
+        replacedInput.type = 'file';
+        replacedInput.accept = '.webm,.mp4,.mov';
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        uploadForm.appendChild(replacedInput);
+        await flushPendingWork();
+
+        selectFile(replacedInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
+    });
+
+    it('attaches to a second chooser opened later', async function () {
+        startWatchingForUploadForms(container);
+        const firstChooserModal = buildVideoChooserModal();
+        container.appendChild(firstChooserModal);
+        await flushPendingWork();
+        firstChooserModal.remove();
+
+        const secondChooserModal = buildVideoChooserModal();
+        const fileInput =
+            secondChooserModal.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('ponies.mp4', 'video/mp4');
+        container.appendChild(secondChooserModal);
+        await flushPendingWork();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
+    });
+
+    it('does not attach twice when the observer fires repeatedly', async function () {
+        startWatchingForUploadForms(container);
+        const chooserModal = buildVideoChooserModal();
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        // A second change listener cannot be counted through the optimizer: its
+        // run would reach the stale check and return before converting.
+        const listenerRegistrations = spyOn(
+            fileInput,
+            'addEventListener'
+        ).and.callThrough();
+
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+        // Moving the modal records a removal and an addition, so the observer
+        // is handed an input it has already attached to.
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+
+        expect(listenerRegistrations.calls.count()).toEqual(1);
+        expect(listenerRegistrations.calls.argsFor(0)[0]).toEqual('change');
+    });
+
+    it('attaches to a chooser injected behind nodes that are not elements', async function () {
+        startWatchingForUploadForms(container);
+        const chooserModal = buildVideoChooserModal();
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+
+        // All three additions reach the observer in one callback, so a throw
+        // on either of the first two would leave the modal unattached.
+        container.appendChild(document.createTextNode('Choose a video'));
+        container.appendChild(document.createComment('chooser'));
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
+    });
+
+    it('stops attaching to injected forms once watching has stopped', async function () {
+        startWatchingForUploadForms(container);
+        stopWatchingForUploadForms();
+        const chooserModal = buildVideoChooserModal();
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeUndefined();
+    });
+
+    it('leaves an image chooser injected into the page alone', async function () {
+        startWatchingForUploadForms(container);
+        const chooserModal = buildImageChooserModal();
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        const pickedFile = new File([new Uint8Array([1])], 'logo.png', {
+            type: 'image/png'
+        });
+
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeUndefined();
+        expect(fileInput.files[0].name).toEqual('logo.png');
+        expect(getStatusMessage(chooserModal)).toBeNull();
+    });
+
+    it('leaves an image input added with no element wrapping it alone', async function () {
+        startWatchingForUploadForms(container);
+        const uploadForm = addImageUploadFormToPage();
+        await flushPendingWork();
+
+        uploadForm.querySelector('input[type="file"]').remove();
+        const replacedInput = document.createElement('input');
+        replacedInput.type = 'file';
+        replacedInput.accept = '.png,.jpg,.gif';
+        const pickedFile = new File([new Uint8Array([1])], 'logo.png', {
+            type: 'image/png'
+        });
+        uploadForm.appendChild(replacedInput);
+        await flushPendingWork();
+
+        selectFile(replacedInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeUndefined();
+        expect(getStatusMessage(uploadForm)).toBeNull();
+    });
+
+    it('watches the page for choosers from the moment it loads', function () {
+        expect(pageWideWatcherAttachedChooser).toBe(true);
+    });
+
+    it('converts a video picked in an upload form the page loaded with', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+
+        startVideoUploadOptimization();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
+    });
+
+    it('converts a video picked in a chooser opened after the page loaded', async function () {
+        startVideoUploadOptimization();
+        const chooserModal = buildVideoChooserModal();
+        const fileInput = chooserModal.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+
+        container.appendChild(chooserModal);
+        await flushPendingWork();
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
     });
 
     describe('without the encoder on the page', function () {
@@ -543,7 +777,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
                 document.querySelector(`script[src="${EMPTY_BUNDLE_URL}"]`)
             ).toBeNull();
 
-            buildVideoUploadForm();
+            addVideoUploadFormToPage();
             attachVideoOptimizerToUploadForms(container);
 
             expect(
@@ -554,7 +788,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         it('converts nothing until the injected encoder bundle has loaded', async function () {
             window.VIDEO_OPTIMIZER_BUNDLE_URL = OPTIMIZER_INSTALLING_BUNDLE_URL;
             window.videoOptimizerStandIn = buildVideoOptimizerStandIn();
-            const uploadForm = buildVideoUploadForm();
+            const uploadForm = addVideoUploadFormToPage();
             const fileInput = uploadForm.querySelector('input[type="file"]');
             const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
             attachVideoOptimizerToUploadForms(container);
@@ -570,7 +804,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
 
         it('tells the editor to reload when the encoder bundle will not load', async function () {
             window.VIDEO_OPTIMIZER_BUNDLE_URL = MISSING_BUNDLE_URL;
-            const uploadForm = buildVideoUploadForm();
+            const uploadForm = addVideoUploadFormToPage();
             const fileInput = uploadForm.querySelector('input[type="file"]');
             const submitButton = uploadForm.querySelector('button');
             attachVideoOptimizerToUploadForms(container);
@@ -590,7 +824,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
 
         it('tells the editor to reload when no encoder bundle is configured', async function () {
             delete window.VIDEO_OPTIMIZER_BUNDLE_URL;
-            const uploadForm = buildVideoUploadForm();
+            const uploadForm = addVideoUploadFormToPage();
             const fileInput = uploadForm.querySelector('input[type="file"]');
             attachVideoOptimizerToUploadForms(container);
 

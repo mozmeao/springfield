@@ -41,6 +41,8 @@ class EncoderBundleLoadError extends Error {}
 const attachedFileInputs = new WeakSet();
 const latestRunNumbers = new WeakMap();
 
+let uploadFormWatcher = null;
+
 // Keyed by bundle URL, so attaching to a second upload form waits on the load
 // already in flight instead of injecting the script again.
 const encoderBundleLoads = new Map();
@@ -267,16 +269,61 @@ export function attachVideoOptimizer(fileInput) {
     fileInput.addEventListener('change', () => convertSelectedFile(fileInput));
 }
 
-export function attachVideoOptimizerToUploadForms(root = document) {
-    root.querySelectorAll(VIDEO_UPLOAD_INPUT_SELECTOR).forEach((fileInput) =>
-        attachVideoOptimizer(fileInput)
-    );
+export function attachVideoOptimizerToUploadForms(pageArea = document) {
+    pageArea
+        .querySelectorAll(VIDEO_UPLOAD_INPUT_SELECTOR)
+        .forEach((fileInput) => attachVideoOptimizer(fileInput));
+}
+
+/**
+ * Attaches to every video upload file input that appears in `pageArea` from
+ * now on.
+ *
+ * The chooser's upload form is fetched from `wagtailmedia:chooser_upload` into
+ * a modal after the page has loaded, so a sweep at load time finds no input to
+ * attach to. Starting again moves the one watcher to the new area.
+ */
+export function startWatchingForUploadForms(pageArea) {
+    stopWatchingForUploadForms();
+    uploadFormWatcher = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            mutation.addedNodes.forEach((addedNode) => {
+                // Only an element carries matches(); a text or comment node
+                // would throw here and skip the records queued behind it.
+                if (addedNode.nodeType !== Node.ELEMENT_NODE) {
+                    return;
+                }
+                // Re-rendering one field puts the input itself in addedNodes.
+                if (addedNode.matches(VIDEO_UPLOAD_INPUT_SELECTOR)) {
+                    attachVideoOptimizer(addedNode);
+                }
+                // The chooser's fragment arrives as a subtree, with the input
+                // below the node that was added rather than being it.
+                attachVideoOptimizerToUploadForms(addedNode);
+            });
+        });
+    });
+    uploadFormWatcher.observe(pageArea, { childList: true, subtree: true });
+}
+
+export function stopWatchingForUploadForms() {
+    if (uploadFormWatcher) {
+        uploadFormWatcher.disconnect();
+        uploadFormWatcher = null;
+    }
+}
+
+/**
+ * Converts every video the editor picks in this page's admin: the upload forms
+ * already rendered, and the chooser modals opened from here on.
+ */
+export function startVideoUploadOptimization() {
+    attachVideoOptimizerToUploadForms();
+    startWatchingForUploadForms(document.body);
 }
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () =>
-        attachVideoOptimizerToUploadForms()
-    );
+    document.addEventListener('DOMContentLoaded', startVideoUploadOptimization);
 } else {
-    attachVideoOptimizerToUploadForms();
+    startVideoUploadOptimization();
 }
