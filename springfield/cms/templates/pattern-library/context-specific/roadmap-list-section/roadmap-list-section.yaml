@@ -32,7 +32,7 @@ context:
           secondary_label: ""
           secondary_link: ""
           secondary_icon: ""
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
         - status: "in-progress"
           status_label: "In Progress"
           tags:
@@ -47,7 +47,7 @@ context:
           secondary_label: ""
           secondary_link: ""
           secondary_icon: ""
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
         - status: "testing"
           status_label: "Testing"
           tags:
@@ -65,7 +65,7 @@ context:
           secondary_label: "Secondary Button Label"
           secondary_link: "https://mozilla.org/download/"
           secondary_icon: "forward"
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
         - status: "coming-soon"
           status_label: "Coming Soon"
           tags:
@@ -86,7 +86,7 @@ context:
           secondary_label: ""
           secondary_link: ""
           secondary_icon: ""
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
         - status: "recently-shipped"
           status_label: "Recently Shipped"
           tags: []
@@ -98,7 +98,7 @@ context:
           secondary_label: ""
           secondary_link: ""
           secondary_icon: ""
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
     - headline: "Roadmap List Section 2"
       subheadline: ""
       list_items:
@@ -119,7 +119,7 @@ context:
           secondary_label: ""
           secondary_link: ""
           secondary_icon: ""
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
         - status: "testing"
           status_label: "Testing"
           tags:
@@ -137,7 +137,7 @@ context:
           secondary_label: "Secondary Button Label"
           secondary_link: "https://mozilla.org/download/"
           secondary_icon: "forward"
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"
         - status: "coming-soon"
           status_label: "Coming Soon"
           tags:
@@ -158,4 +158,4 @@ context:
           secondary_label: ""
           secondary_link: ""
           secondary_icon: ""
-          secondary_icon_position: "right"
+          secondary_icon_position: "after"

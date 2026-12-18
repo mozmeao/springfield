@@ -27,12 +27,12 @@ context:
           link: testurl
           external: true
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
       image:
         url: /media/img/firefox/flare/placeholder.png
         alt: PlaceholderImage
@@ -58,12 +58,12 @@ context:
           link: testurl
           external: true
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
       image:
         url: /media/img/firefox/flare/placeholder.png
         alt: PlaceholderImage
@@ -92,12 +92,12 @@ context:
           link: testurl
           external: true
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
 
     - title: Intro Horizontal (Media Right)
       testid: media-right
@@ -124,12 +124,12 @@ context:
           link: testurl
           external: true
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
       image:
         url: /media/img/firefox/flare/placeholder.png
         alt: PlaceholderImage
@@ -154,12 +154,12 @@ context:
           link: testurl
           external: true
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
       image:
         url: /media/img/firefox/flare/placeholder.png
         alt: PlaceholderImage
@@ -185,12 +185,12 @@ context:
           link: testurl
           external: true
           icon_name: forward
-          icon_position: right
+          icon_position: after
         - label: Sign Up
           link: testurl
           external: false
           icon_name: back
-          icon_position: left
+          icon_position: before
       video:
         url: https://www.youtube.com/watch?v=F-nFQryDB0s
         poster: /media/img/firefox/flare/placeholder.png

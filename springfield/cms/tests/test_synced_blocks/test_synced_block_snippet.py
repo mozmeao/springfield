@@ -23,7 +23,7 @@ def uitour_button_row():
             {
                 "type": "uitour_button",
                 "value": {
-                    "settings": {"theme": "", "icon": "open-tabs", "icon_position": "right", "analytics_id": str(uuid4())},
+                    "settings": {"theme": "", "icon": "open-tabs", "icon_position": "after", "analytics_id": str(uuid4())},
                     "button_type": "open_new_tab",
                     "pretranslated_label": None,
                     "custom_label": "Open New Tab",

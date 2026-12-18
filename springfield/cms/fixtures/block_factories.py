@@ -50,7 +50,7 @@ def button(block_id, label, analytics_id, url="", page=None, theme="", size=""):
                 "theme": theme,
                 "size": size,
                 "icon": "",
-                "icon_position": "right",
+                "icon_position": "after",
                 "analytics_id": analytics_id,
             },
             "pretranslated_label": None,
@@ -70,7 +70,7 @@ def download_button(block_id, label, analytics_id, theme=""):
             "settings": {
                 "theme": theme,
                 "icon": "downloads",
-                "icon_position": "right",
+                "icon_position": "after",
                 "analytics_id": analytics_id,
                 "show_default_browser_checkbox": False,
             },
@@ -83,7 +83,7 @@ def buttons_block(block_id, buttons):
     return {"type": "buttons", "value": buttons, "id": block_id}
 
 
-def button_row(block_id, buttons, orientation="horizontal", spacing="", alignment="", help_text=""):
+def button_row(block_id, buttons, orientation="horizontal", spacing="", alignment="", supporting_text=""):
     return {
         "type": "button_row",
         "value": {
@@ -91,7 +91,7 @@ def button_row(block_id, buttons, orientation="horizontal", spacing="", alignmen
             "spacing": spacing,
             "alignment": alignment,
             "buttons": buttons,
-            "help_text": help_text,
+            "supporting_text": supporting_text,
         },
         "id": block_id,
     }
@@ -590,7 +590,7 @@ def smart_window_instructions(block_id, typewriter_text, instructions_text):
 # Navigation
 
 
-def nav_link(block_id, label, custom_url="", icon="", icon_position="left", has_button_style=False, new_window=False, analytics_id=None):
+def nav_link(block_id, label, custom_url="", icon="", icon_position="before", has_button_style=False, new_window=False, analytics_id=None):
     return {
         "type": "link",
         "value": {

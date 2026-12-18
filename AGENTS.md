@@ -86,6 +86,8 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **Tests describe the code as it is now.** Assert what the code does; never assert that removed behaviour is absent ("the count badge is no longer rendered", "field X is gone"). A negative assertion about history passes forever while documenting nothing, and the next reader has no context for what was removed. When a change makes a test describe behaviour that no longer exists, rewrite it to the new behaviour or delete it.
 
+**Don't test what a definition declares.** A test that reads a settings value from the implementation of a framework's entity only restates the definition. A Block/Field/View's `label`, `help_text`, `default`, `choices`, etc, are properties handled by the framework. The test passes whenever the definition and the test say the same thing.
+
 **Each test builds only the data it needs.** Write a small pytest fixture with the minimal objects under test. The shared page fixtures in `springfield/cms/fixtures/` are reserved for tests that render a full page and assert on the resulting HTML — a test of a model helper, a validation rule or a block value should not pull in topics, tags, images and every block type.
 
 **Keep assertions where they are rendered.** All content checks for one rendered element (href, classes, data attributes, children) belong inside the single test that renders it, not behind `_get_element(soup)` helpers. Separate test functions are for orthogonal concerns. Where the same component is asserted across many tests, use and extend the shared module-level `assert_*` helpers (see `springfield/cms/tests/test_blocks.py`) rather than adding private per-file ones.
@@ -99,6 +101,8 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 **Extend before adding.** Prefer adding a case to an existing fixture and updating its tests over creating new fixtures and test functions for the same component.
 
 **Tests go where the code's tests already are.** Look for test files that already exist for that code. Don't start a per-feature test file. Before adding an end-to-end test, check whether an existing unit test already covers it.
+
+**Don't commit tests for migrations.** Test a migration's own helper functions with doctests in the migration file, so they're deleted along with the migration. CI doesn't run doctests, so run them with `pytest --doctest-modules <migration file>`. Check the migration against a database locally before merging, and keep those tests out of the commit. The older migration tests in `springfield/cms/tests/` predate this rule and aren't a pattern to follow.
 
 **A test that something is left out first shows it exists.** Assert the precondition (the page exists and is live, or is listed before the change) before asserting it's excluded, so the test can't pass on an empty fixture.
 
