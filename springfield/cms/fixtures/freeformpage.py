@@ -16,6 +16,7 @@ from springfield.cms.fixtures.base_fixtures import (
     get_placeholder_images,
     with_fresh_ids,
 )
+from springfield.cms.fixtures.block_factories import intro
 from springfield.cms.fixtures.navigation_fixtures import get_navigation_snippet
 from springfield.cms.fixtures.snippet_fixtures import (
     get_banner_snippet,
@@ -69,7 +70,7 @@ def get_mobile_browsers_cards():
     link_button_settings = {
         "theme": "link",
         "icon": None,
-        "icon_position": "right",
+        "icon_position": "after",
         "analytics_id": "",
     }
 
@@ -108,7 +109,7 @@ def get_mobile_browsers_cards():
                     {"type": "content", "value": content, "id": f"{card_id[:8]}-0000-0000-0000-000000000003"},
                     {
                         "type": "buttons",
-                        "value": {"orientation": "horizontal", "spacing": "", "buttons": [button], "help_text": ""},
+                        "value": {"orientation": "horizontal", "spacing": "", "buttons": [button], "supporting_text": ""},
                         "id": f"{card_id[:8]}-0000-0000-0000-000000000004",
                     },
                 ],
@@ -163,7 +164,8 @@ def get_mobile_store_qr_code_test_page() -> FreeFormPage2026:
         "<p>The Mobile Store QR Code block displays a QR code with a branded Kit treatment, a heading, and copy. "
         "The code is generated from a URL that should link to the iOS / Android app stores. "
         "Use it on pages that promote the Firefox mobile app to desktop visitors.</p>"
-        "<p>On iOS and Android devices, it displays the &ldquo;Mobile Image&rdquo; instead of the QR code and buttons linking to both app stores.</p>"
+        "<p>On iOS and Android devices, it displays the &ldquo;Mobile Image&rdquo; instead of the QR code, "
+        "with a button for that device's app store.</p>"
     )
     page.save_revision().publish()
     return page
@@ -263,7 +265,7 @@ def get_set_as_default_button_block() -> dict:
                                 "settings": {
                                     "theme": "",
                                     "icon": "",
-                                    "icon_position": "right",
+                                    "icon_position": "after",
                                     "analytics_id": "sad00001-0000-0000-0000-000000000002",
                                 },
                                 "pretranslated_label": None,
@@ -374,7 +376,18 @@ def get_banner_snippet_test_page() -> FreeFormPage2026:
         "value": snippet.id,
         "id": "bs000001-0000-0000-0000-000000000001",
     }
-    page.content = [banner_snippet_block]
+    # The banner's heading is an h2, so an intro gives the page its h1.
+    page.content = [
+        intro(
+            "bs000000-0000-0000-0000-000000000000",
+            heading_text="Banner Snippet",
+            subheading_text="",
+            content_blocks=[],
+            media=[],
+            layout="vertical",
+        ),
+        banner_snippet_block,
+    ]
     page.docs = (
         "<p>The Banner Snippet is a reusable banner content unit &mdash; heading, copy, and optional QR code &mdash; that can be "
         "referenced from any page&rsquo;s content stream via the &lsquo;banner_snippet&rsquo; block. Editing the snippet updates "

@@ -21,7 +21,12 @@
 
       <include:conditional-display platform_conditions="{{ ['ios', 'android'] }}">
         <div class="fl-mobile-store-buttons">
-          {{ contents.store_buttons }}
+          <include:conditional-display platform_conditions="{{ ['android'] }}">
+            {{ contents.android_button }}
+          </include:conditional-display>
+          <include:conditional-display platform_conditions="{{ ['ios'] }}">
+            {{ contents.ios_button }}
+          </include:conditional-display>
         </div>
       </include:conditional-display>
     </div>
