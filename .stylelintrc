@@ -37,6 +37,12 @@
             }
         ],
         "media-feature-range-notation": "prefix",
+        "custom-property-pattern": [
+            "^(([a-z][a-z0-9]*)(-[a-z0-9]+)*|(token|theme)(__[a-z0-9]+(-[a-z0-9]+)*)+)$",
+            {
+                "message": "Expected custom property name \"%s\" to be kebab-case, or a Figma variable: --token__ or --theme__ followed by its path segments joined with \"__\""
+            }
+        ],
         "scss/operator-no-newline-after": null
     },
     "ignoreFiles": [
