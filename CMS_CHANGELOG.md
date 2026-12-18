@@ -7,6 +7,10 @@
 - Browser Comparison Table on phones: with "Horizontal scroll", columns of plain text stay wide enough to read and the table scrolls sideways instead of breaking words. With "Stacked", every column looks the same: left-aligned, same-size logos, and the highlighted column's text no longer disappears. Plain-text values are a little smaller than the row titles.
 - Showcase tabs on Free Form and article pages have less padding at the sides on phones, so their content gets more room.
 
+## 2026-12-18
+
+- Video uploads take .mov and .mp4 files as well as .webm, both in the Media library's add form and in the chooser that opens from a Video or Animation block. The browser converts the file to WebM before it is uploaded.
+
 ## 2026-12-14
 
 - The Video and Animation blocks are now "Video (with audio)" and "Animation (no audio)", and start by asking where the video lives: YouTube, an assets.mozilla.net link, or a video upload. This choice determines which other fields appear, and which are required. Aspect Ratio is now in the block's settings, along with Playback and Show pause button on Animation blocks.

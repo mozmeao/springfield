@@ -20,6 +20,9 @@ EBML_HEADER_READ_SIZE = 128
 # The Video and Animation blocks have their own poster and aspect ratio fields.
 FIELDS_THE_VIDEO_BLOCKS_DO_NOT_USE = ("duration", "width", "height", "thumbnail")
 
+# The file types the browser-side encoder can turn into a web-ready WebM.
+CONVERTIBLE_VIDEO_EXTENSIONS = (".webm", ".mp4", ".mov")
+
 
 def read_ebml_number(data: bytes, position: int, *, is_element_id: bool) -> tuple[int, int]:
     """Read the EBML variable-length number at `position`, and return it with the position after it.
@@ -67,8 +70,10 @@ def get_ebml_doctype(header: bytes) -> bytes | None:
 class SpringfieldMediaForm(BaseMediaForm):
     """wagtailmedia's upload form, for the WebM videos that the Video and Animation blocks play.
 
-    The `VIDEO_EXTENSIONS` setting limits uploads to `.webm` files. This form adds the size limit
-    and checks that the file really is a WebM video. Every upload is stored under a unique name.
+    The (front-end) file picker offers every type the browser can convert, but
+    the `VIDEO_EXTENSIONS` setting still limits uploads to `.webm` files. This
+    form adds the size limit and checks that the file really is a WebM video.
+    Every upload is stored under a unique name.
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -76,8 +81,16 @@ class SpringfieldMediaForm(BaseMediaForm):
         for field_name in FIELDS_THE_VIDEO_BLOCKS_DO_NOT_USE:
             self.fields.pop(field_name, None)
         if "file" in self.fields:
+            # Set "accept" to the CONVERTIBLE_VIDEO_EXTENSIONS. We do not widen
+            # `VIDEO_EXTENSIONS`, because we want to limit uploads (by the time
+            # the upload gets here) to WebM files.
+            self.fields["file"].widget.attrs["accept"] = ",".join(CONVERTIBLE_VIDEO_EXTENSIONS)
             max_size = filesizeformat(settings.WEBM_MAX_UPLOAD_SIZE_BYTES)
-            self.fields["file"].help_text = f"A WebM video of {max_size} or less."
+            self.fields[
+                "file"
+            ].help_text = (
+                f"A WebM, MP4 or MOV video. Your browser converts it to a web-ready WebM if it needs to. Uploads over {max_size} are rejected."
+            )
 
     def _post_clean(self) -> None:
         """Check the size and content of an uploaded file, and give it a unique name."""

@@ -2,8 +2,10 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.templatetags.static import static
 from django.urls import reverse
 
 import pytest
@@ -95,7 +97,21 @@ def test_upload_form_asks_only_for_what_the_video_blocks_use():
     form = build_upload_form(file_name="red-pandas.webm", content=WEBM_HEADER)
 
     assert list(form.fields) == ["title", "file", "tags"]
-    assert form.fields["file"].help_text == "A WebM video of 5.0\xa0MB or less."
+    expected_help_text = "A WebM, MP4 or MOV video. Your browser converts it to a web-ready WebM if it needs to. Uploads over 5.0\xa0MB are rejected."
+    assert form.fields["file"].help_text == expected_help_text
+
+
+def test_upload_form_accepts_convertible_video_types():
+    form = build_upload_form(file_name="red-pandas.webm", content=WEBM_HEADER)
+
+    accept = form.fields["file"].widget.attrs["accept"]
+    assert sorted(accept.split(",")) == [".mov", ".mp4", ".webm"]
+
+
+def test_video_extensions_setting_allows_only_webm():
+    # `FileExtensionValidator` takes its allowed list from this setting, so widening it to match
+    # the file picker would let an unconverted `.mp4` reach storage.
+    assert settings.WAGTAILMEDIA["VIDEO_EXTENSIONS"] == ["webm"]
 
 
 @pytest.fixture
@@ -134,6 +150,17 @@ def test_replacement_with_the_name_of_an_earlier_file_gets_a_new_url(admin_clien
     uploaded_video.refresh_from_db()
     assert uploaded_video.file.name != "media/other-name.webm"
     assert uploaded_video.file.url != first_url
+
+
+def test_add_video_view_loads_the_browser_side_converter(admin_client):
+    response = admin_client.get(path=reverse("wagtailmedia:add", args=["video"]))
+
+    page_html = response.content.decode()
+    assert static("js/wagtailadmin-video-optimizer-init.js") in page_html
+    # The init script injects this bundle itself, so the URL reaches it under the name
+    # it reads off `window`, not as a script tag it would have to find.
+    assert f'window.VIDEO_OPTIMIZER_BUNDLE_URL = "{static("js/wagtailadmin-video-optimizer.js")}"' in page_html
+    assert f'<script src="{static("js/wagtailadmin-video-optimizer.js")}"' not in page_html
 
 
 def test_media_library_offers_only_a_video_upload(admin_client):
