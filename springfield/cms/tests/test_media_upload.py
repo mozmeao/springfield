@@ -5,6 +5,7 @@
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.templatetags.static import static
 from django.urls import reverse
 
 import pytest
@@ -149,6 +150,17 @@ def test_replacement_with_the_name_of_an_earlier_file_gets_a_new_url(admin_clien
     uploaded_video.refresh_from_db()
     assert uploaded_video.file.name != "media/other-name.webm"
     assert uploaded_video.file.url != first_url
+
+
+def test_add_video_view_loads_the_browser_side_converter(admin_client):
+    response = admin_client.get(path=reverse("wagtailmedia:add", args=["video"]))
+
+    page_html = response.content.decode()
+    assert static("js/wagtailadmin-video-optimizer-init.js") in page_html
+    # The init script injects this bundle itself, so the URL reaches it under the name
+    # it reads off `window`, not as a script tag it would have to find.
+    assert f'window.VIDEO_OPTIMIZER_BUNDLE_URL = "{static("js/wagtailadmin-video-optimizer.js")}"' in page_html
+    assert f'<script src="{static("js/wagtailadmin-video-optimizer.js")}"' not in page_html
 
 
 def test_media_library_offers_only_a_video_upload(admin_client):
