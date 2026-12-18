@@ -90,6 +90,7 @@ repos:
         types: [text]
         additional_dependencies:
         - prettier@^3.10.1
+        - prettier-plugin-css-order@^2.2.0
   - repo: https://github.com/awebdeveloper/pre-commit-stylelint
     rev: 0.0.2
     hooks:
@@ -117,6 +118,8 @@ repos:
       - id: eslint
         additional_dependencies:
           - "eslint-config-prettier@10.1.8"
+          - "@eslint/js@^10.0.1"
+          - "globals@^17.14.0"
   #       Additional excludes in /.eslintignore file
   - repo: https://github.com/mozmeao/pre-commit-hooks-django
     rev: v0.4.1a  # this is OUR micro-bumped release of the fork
@@ -125,8 +128,11 @@ repos:
         # If specified in args, below, this hook will work only on those
         # branches, otherwise it will work on all branches
         # args: ["--branches", "main", "other_branch"]
+    # These need the app's environment; the script falls back to Docker.
     -   id: check-unapplied-migrations
+        entry: bin/precommit-manage.sh migrate --check
     -   id: check-absent-migrations
+        entry: bin/precommit-manage.sh makemigrations --check --dry-run
   - repo: https://github.com/asottile/pyupgrade
     rev: "v3.21.2"
     hooks:
