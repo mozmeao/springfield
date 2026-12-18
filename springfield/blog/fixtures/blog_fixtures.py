@@ -481,9 +481,14 @@ def get_blog_pages() -> list[BlogArticlePage]:
                 {
                     "type": "video",
                     "value": {
-                        "video_url": "https://www.youtube.com/watch?v=firefoxdemo",
+                        "source": [
+                            {
+                                "type": "youtube",
+                                "value": {"video_url": "https://www.youtube.com/watch?v=firefoxdemo", "poster": image.pk},
+                                "id": "herovid0-0000-0000-0000-000000000002",
+                            }
+                        ],
                         "alt": "A Firefox demo",
-                        "poster": image.pk,
                     },
                     "id": "herovid0-0000-0000-0000-000000000001",
                 }

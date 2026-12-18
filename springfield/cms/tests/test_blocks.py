@@ -712,15 +712,21 @@ FIXTURE_YOUTUBE_VIDEO_IDS = {
 }
 
 
+def get_chosen_source_fields(block_data: dict) -> dict:
+    """The stored fields of the single source in a Video or Animation block's selector."""
+    return block_data["value"]["source"][0]["value"]
+
+
 def assert_video_attributes(video_element: BeautifulSoup, video_data: dict, expected_video_id: str | None = None):
     """
     Compares the rendered video element with the expected video data.
 
     A YouTube video's ID is `expected_video_id`, or else looked up in FIXTURE_YOUTUBE_VIDEO_IDS.
     """
-    video_url = video_data["value"]["video_url"]
+    chosen_source_fields = get_chosen_source_fields(video_data)
+    video_url = chosen_source_fields["video_url"]
     alt = video_data["value"]["alt"]
-    poster = video_data["value"]["poster"]
+    poster = chosen_source_fields["poster"]
 
     button = video_element.find("button", class_="fl-video-play")
     assert button and button["aria-label"] == alt
@@ -742,9 +748,10 @@ def assert_animation_attributes(animation_element: BeautifulSoup, animation_data
     """
     Compares the rendered animation element with the expected animation data.
     """
-    video_url = animation_data["value"]["video_url"]
+    chosen_source_fields = get_chosen_source_fields(animation_data)
+    video_url = chosen_source_fields["video_url"]
     alt = animation_data["value"]["alt"]
-    poster_id = animation_data["value"]["poster"]
+    poster_id = chosen_source_fields["poster"]
     playback = animation_data["value"].get("playback", "autoplay_loop")
 
     image_obj = SpringfieldImage.objects.get(id=poster_id)
@@ -6006,9 +6013,14 @@ def test_tab_block_renders_animation_via_media_field(placeholder_images):
                 "type": "animation",
                 "id": "ddeeff334455",
                 "value": {
-                    "video_url": "https://assets.mozilla.net/video/red-pandas.webm",
+                    "source": [
+                        {
+                            "type": "asset_link",
+                            "value": {"video_url": "https://assets.mozilla.net/video/red-pandas.webm", "poster": placeholder_images.image.id},
+                            "id": "ddeeff334455-source",
+                        }
+                    ],
                     "alt": "Red pandas playing",
-                    "poster": placeholder_images.image.id,
                     "playback": "autoplay_loop",
                 },
             }

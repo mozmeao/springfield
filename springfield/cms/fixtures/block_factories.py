@@ -307,9 +307,14 @@ def image_block(block_id, image_id, dark_mode_image_id=None):
 
 def animation_block(block_id, poster_image_id, show_pause_button=False):
     value = {
-        "video_url": ANIMATION_URL,
+        "source": [
+            {
+                "type": "asset_link",
+                "value": {"video_url": ANIMATION_URL, "poster": poster_image_id},
+                "id": f"{block_id}-source",
+            }
+        ],
         "alt": "Lorem ipsum animation.",
-        "poster": poster_image_id,
         "playback": "autoplay_loop",
     }
     if show_pause_button:

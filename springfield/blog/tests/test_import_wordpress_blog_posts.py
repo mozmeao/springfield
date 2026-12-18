@@ -20,6 +20,7 @@ import responses
 from bs4 import BeautifulSoup
 from defusedxml import ElementTree
 from PIL import Image
+from wagtail.blocks import StructValue
 from wagtail.models import Locale, Site
 
 from springfield.blog.fixtures.blog_fixtures import get_blog_index_page
@@ -34,6 +35,7 @@ from springfield.blog.management.commands.import_wordpress_blog_posts import (
 from springfield.blog.models import BlogArticlePage
 from springfield.blog.models.pages import HeroStyle
 from springfield.blog.models.snippets import BlogAuthor, BlogTag, BlogTopic
+from springfield.cms.blocks import VideoSourceValue
 from springfield.cms.models import SpringfieldImage
 from springfield.cms.tests.factories import LocaleFactory
 
@@ -195,6 +197,17 @@ def make_command(dry_run=False):
     command.unavailable_image_urls = {}
     command.urls_cached_by_post = []
     return command
+
+
+def get_video_block_value(blocks: list[tuple], index: int = 0) -> VideoSourceValue:
+    """The Video block value in the nth block materialize_content built, which has to be a media block."""
+    _, [(_, video_value)] = blocks[index]
+    return video_value
+
+
+def get_video_source_fields(blocks: list[tuple], index: int = 0) -> StructValue:
+    """The chosen source's own fields in the nth materialized Video block."""
+    return get_video_block_value(blocks, index=index).chosen_source_fields
 
 
 def stderr_of(command):
@@ -907,12 +920,13 @@ def test_materialize_content_video_spec_downloads_youtube_thumbnail_as_poster(co
     mock_image_downloads()
     blocks = command.materialize_content([("video", {"url": "https://www.youtube.com/watch?v=abc123", "alt": "A video"})], "A Test Post")
 
-    assert [block[0] for block in blocks] == ["media"]
-    video_type, video_value = blocks[0][1][0]
+    assert [block_type for block_type, _ in blocks] == ["media"]
+    [(video_type, _)] = blocks[0][1]
     assert video_type == "video"
-    assert video_value["video_url"] == "https://www.youtube.com/watch?v=abc123"
-    assert video_value["alt"] == "A video"
-    assert video_value["poster"].title == "A video"
+    source_fields = get_video_source_fields(blocks)
+    assert source_fields["video_url"] == "https://www.youtube.com/watch?v=abc123"
+    assert source_fields["poster"].title == "A video"
+    assert get_video_block_value(blocks)["alt"] == "A video"
     assert [call.request.url for call in responses.calls] == ["https://img.youtube.com/vi/abc123/maxresdefault.jpg"]
 
 
@@ -924,7 +938,7 @@ def test_materialize_content_video_falls_back_to_the_4_3_thumbnail_when_there_is
 
     blocks = command.materialize_content([("video", {"url": "https://www.youtube.com/watch?v=abc123", "alt": "A video"})], "A Test Post")
 
-    assert blocks[0][1][0][1]["poster"].title == "A video"
+    assert get_video_source_fields(blocks)["poster"].title == "A video"
     assert [call.request.url for call in responses.calls] == [
         "https://img.youtube.com/vi/abc123/maxresdefault.jpg",
         "https://img.youtube.com/vi/abc123/hqdefault.jpg",
@@ -945,8 +959,8 @@ def test_materialize_content_gives_each_video_its_own_poster(command):
         "A Test Post",
     )
 
-    first_poster = blocks[0][1][0][1]["poster"]
-    second_poster = blocks[1][1][0][1]["poster"]
+    first_poster = get_video_source_fields(blocks, index=0)["poster"]
+    second_poster = get_video_source_fields(blocks, index=1)["poster"]
     assert first_poster.pk != second_poster.pk
 
 
@@ -954,12 +968,12 @@ def test_materialize_content_gives_each_video_its_own_poster(command):
 def test_materialize_content_video_without_caption_falls_back_to_post_title_for_alt(command):
     mock_image_downloads()
     blocks = command.materialize_content([("video", {"url": "https://www.youtube.com/watch?v=abc123", "alt": ""})], "A Test Post")
-    assert blocks[0][1][0][1]["alt"] == "A Test Post"
+    assert get_video_block_value(blocks)["alt"] == "A Test Post"
 
 
 @responses.activate
 def test_materialize_content_links_a_video_whose_poster_download_fails(command, no_retry_backoff):
-    """The block requires a poster, but a missing thumbnail should not drop the video.
+    """A video whose thumbnail is gone becomes a link rather than disappearing from the post.
 
     YouTube serves no thumbnail at all for a video that has since been deleted, which is the case
     for one of the videos in this export.
@@ -990,7 +1004,7 @@ def test_materialize_content_video_falls_back_quietly_when_the_widescreen_thumbn
 
     blocks = command.materialize_content([("video", {"url": "https://www.youtube.com/watch?v=abc123", "alt": "A video"})], "A Test Post")
 
-    assert blocks[0][1][0][1]["poster"] is not None
+    assert get_video_source_fields(blocks)["poster"] is not None
     assert len(responses.calls) == DOWNLOAD_ATTEMPTS + 1
     assert stderr_of(command) == ""
 
@@ -1002,7 +1016,7 @@ def test_materialize_content_video_falls_back_quietly_when_the_widescreen_thumbn
 
     blocks = command.materialize_content([("video", {"url": "https://www.youtube.com/watch?v=abc123", "alt": "A video"})], "A Test Post")
 
-    assert "hqdefault" in blocks[0][1][0][1]["poster"].file.name
+    assert "hqdefault" in get_video_source_fields(blocks)["poster"].file.name
     assert stderr_of(command) == ""
 
 
@@ -1574,10 +1588,11 @@ def test_youtube_iframe_is_imported_as_a_video_block(tmp_path, index_page):
     page = BlogArticlePage.objects.get(slug="a-test-post")
     assert [block.block_type for block in page.content] == ["text", "media"]
     video = page.content[1].value[0]
+    source_fields = video.value.chosen_source_fields
     assert video.block_type == "video"
-    assert video.value["video_url"] == "https://www.youtube.com/watch?v=abc123"
+    assert source_fields["video_url"] == "https://www.youtube.com/watch?v=abc123"
     assert video.value["alt"] == "A Test Post"
-    assert video.value["poster"] is not None
+    assert source_fields["poster"] is not None
     assert run.stderr == "", "a YouTube video needs no warning"
 
 
