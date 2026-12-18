@@ -84,6 +84,7 @@ module.exports = [
     eslintConfigPrettier,
     {
         ignores: [
+            '.venv/**/*',
             'venv/**/*',
             'media/js/ie/libs/**/*.js',
             'media/js/libs/**/*.js',
