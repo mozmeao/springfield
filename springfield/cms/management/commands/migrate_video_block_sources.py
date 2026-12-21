@@ -5,6 +5,7 @@
 import json
 from collections.abc import MutableSequence
 from dataclasses import dataclass, field
+from typing import NamedTuple
 from uuid import NAMESPACE_URL, uuid5
 
 from django.apps import apps
@@ -12,10 +13,11 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import Q
 
 from wagtail.fields import StreamField
 from wagtail.models import Revision
-from wagtail_localize.models import TranslationSource
+from wagtail_localize.models import SegmentOverride, TranslationContext, TranslationSource
 
 from springfield.cms.blocks import get_youtube_video_id, is_youtube_url
 
@@ -23,6 +25,10 @@ VIDEO_BLOCK_TYPES = ("video", "animation")
 
 # The three keys that move off the block and into its chosen source.
 SOURCE_FIELD_NAMES = ("video_url", "video_file", "poster")
+
+# The keys that wagtail-localize records a content path for. video_file has none,
+# because UploadedVideoChooserBlock extracts no segment from it.
+CONTEXT_FIELD_NAMES = ("video_url", "poster")
 
 SOURCE_ID_NAMESPACE = uuid5(NAMESPACE_URL, "https://firefox.com/cms/video-block-source")
 
@@ -47,6 +53,13 @@ class MigratedBlock:
     video_url: str
     has_poster: bool
     has_video: bool
+
+
+class MovedContextPaths(NamedTuple):
+    """How many content paths moved onto the selector, and how many merged into a path already there."""
+
+    moved: int
+    merged: int
 
 
 @dataclass
@@ -194,8 +207,9 @@ class Command(BaseCommand):
                 changes += self.migrate_values(model, stream_field_names, dry_run)
                 changes += self.migrate_revisions(model, stream_field_names, dry_run)
             changes += self.migrate_translation_snapshots(dry_run)
+            context_paths = self.migrate_translation_contexts(changes, dry_run)
 
-        self.write_report(changes, dry_run)
+        self.write_report(changes, dry_run, context_paths)
 
     def migrate_values(self, model, stream_field_names, dry_run):
         """Rewrite each object's own field value, which is what the front end renders."""
@@ -289,7 +303,68 @@ class Command(BaseCommand):
                     TranslationSource.objects.filter(pk=source.pk).update(content_json=json.dumps(snapshot))
         return changes
 
-    def write_report(self, changes, dry_run):
+    def migrate_translation_contexts(self, changes: list[Change], dry_run: bool) -> MovedContextPaths:
+        """
+        Move the content path of every field that went into a selector, and report how many moved.
+
+        A content path records where a value sits, and wagtail-localize reads the struct child
+        named by its last step when it writes a translation back. A path still naming video_url
+        or poster on the block raises KeyError there, and is dropped the next time the source
+        refreshes, taking the translator's override with it.
+        """
+        # A block left on an empty selector has no source child, so its old path has nowhere
+        # to move to and get_field_path would raise on the child that is not there.
+        source_ids = {
+            block.block_id: build_source_id(block.block_id) for change in changes for block in change.blocks if block.block_id and block.source_type
+        }
+        if not source_ids:
+            return MovedContextPaths(0, 0)
+
+        ends_in_a_moved_field = Q()
+        for field_name in CONTEXT_FIELD_NAMES:
+            ends_in_a_moved_field |= Q(path__endswith=f".{field_name}")
+
+        moved = 0
+        merged = 0
+        for context in list(TranslationContext.objects.filter(ends_in_a_moved_field)):
+            up_to_the_block, _, field_name = context.path.rpartition(".")
+            _, _, block_id = up_to_the_block.rpartition(".")
+            source_id = source_ids.get(block_id)
+            if source_id is None:
+                continue
+
+            new_path = f"{up_to_the_block}.source.{source_id}.{field_name}"
+            already_there = TranslationContext.objects.filter(object_id=context.object_id, path=new_path).first()
+            if already_there is not None:
+                # The object was saved in the new shape before this ran, so its overrides move
+                # to the context that save created. The stale one stays behind, because its
+                # OverridableSegment rows hold a PROTECT reference to it.
+                merged += 1
+                if not dry_run:
+                    self.move_overrides(context, already_there)
+                continue
+
+            moved += 1
+            if not dry_run:
+                context.path = new_path
+                # Both are derived from the path: save() hashes path_id, and get_field_path
+                # rebuilds field_path out of the block types the new path runs through.
+                context.path_id = None
+                context.field_path = ""
+                context.save()
+        return MovedContextPaths(moved, merged)
+
+    def move_overrides(self, stale_context: TranslationContext, already_there: TranslationContext) -> None:
+        """Hand every override on `stale_context` to `already_there`, dropping the ones it has already."""
+        for override in SegmentOverride.objects.filter(context=stale_context):
+            # Two overrides on one context and locale make the get in create_or_update_translation
+            # raise MultipleObjectsReturned, so the one the editor entered on the new path wins.
+            if SegmentOverride.objects.filter(context=already_there, locale_id=override.locale_id).exists():
+                override.delete()
+            else:
+                SegmentOverride.objects.filter(pk=override.pk).update(context=already_there)
+
+    def write_report(self, changes, dry_run, context_paths: MovedContextPaths):
         block_count = sum(len(change.blocks) for change in changes)
         object_count = len({(change.model_label, change.object_id) for change in changes})
         verb = "Would move" if dry_run else "Moved"
@@ -297,6 +372,11 @@ class Command(BaseCommand):
         for kind in (FIELD_VALUE, REVISION, TRANSLATION_SNAPSHOT):
             of_kind = [change for change in changes if change.kind == kind]
             self.stdout.write(f"  {kind:<22}{sum(len(change.blocks) for change in of_kind)} blocks / {len(of_kind)} values")
+        merge_verb = "merge" if dry_run else "merged"
+        self.stdout.write(
+            f"{verb} {context_paths.moved} translation content paths onto the selector, "
+            f"and {merge_verb} {context_paths.merged} into a path already there."
+        )
         self.stdout.write("")
 
         descriptions = self.describe_objects(changes)
