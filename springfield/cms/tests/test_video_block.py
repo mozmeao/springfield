@@ -85,9 +85,14 @@ def build_video_data(
     video_file: int | None = None,
     poster: int | None = None,
 ) -> dict:
-    """The stored shape of a Video or Animation block: one source in its selector, and the fields outside it."""
-    source_fields = {"video_url": video_url, "video_file": video_file, "poster": poster}
-    return {"source": [{"type": source_type, "value": source_fields, "id": SOURCE_BLOCK_ID}], "alt": alt}
+    """
+    The stored shape of a Video or Animation block: one source in its selector, and the fields outside it.
+
+    The source holds only the fields its own block declares. Wagtail drops an undeclared key,
+    which would make the fixture stand for a value that cannot be stored.
+    """
+    source_fields = {"video_file": video_file} if source_type == "upload" else {"video_url": video_url}
+    return {"source": [{"type": source_type, "value": {**source_fields, "poster": poster}, "id": SOURCE_BLOCK_ID}], "alt": alt}
 
 
 def build_block_value(
@@ -300,6 +305,26 @@ def test_a_draft_saves_an_empty_source_without_a_poster(block_class):
     draft_value = block.clean_deferred(block.to_python({}))
 
     assert draft_value["poster"] is None
+
+
+def test_a_draft_saves_a_linked_video_whose_source_has_no_poster():
+    block = VideoBlock()
+    stored = build_video_data(source_type="asset_link", video_url=SELF_HOSTED_URL, poster=None)
+
+    draft_value = block.clean_deferred(block.to_python(stored))
+
+    assert draft_value.source_url == SELF_HOSTED_URL
+    assert draft_value.poster is None
+
+
+def test_a_draft_saves_an_uploaded_video_whose_source_has_no_poster(uploaded_video):
+    block = VideoBlock()
+    stored = build_video_data(source_type="upload", video_file=uploaded_video.pk, poster=None)
+
+    draft_value = block.clean_deferred(block.to_python(stored))
+
+    assert draft_value.source_url == uploaded_video.file.url
+    assert draft_value.poster is None
 
 
 def test_blog_hero_video_gets_the_youtube_thumbnail():

@@ -140,9 +140,13 @@ def item_content(index, rf):
     return BeautifulSoup(parse_feed(get_feed(index, rf)).find("item").findtext(CONTENT_ENCODED), "html.parser")
 
 
-def build_video_block(source_type: str, source_fields: dict, alt: str, source_id: str) -> dict:
+def build_video_block(source_type: str, source_fields: dict, alt: str, source_id: str, block_id: str) -> dict:
     """A stored Video block for a media stream or a hero, with one source chosen in its selector."""
-    return {"type": "video", "value": {"source": [{"type": source_type, "value": source_fields, "id": source_id}], "alt": alt}}
+    return {
+        "type": "video",
+        "id": block_id,
+        "value": {"source": [{"type": source_type, "value": source_fields, "id": source_id}], "alt": alt},
+    }
 
 
 def test_feed_item_content_is_the_full_article(blog_index, make_article, rf):
@@ -218,10 +222,18 @@ def test_feed_item_content_videos(blog_index, make_article, rf):
                 "type": "media",
                 "value": [
                     build_video_block(
-                        "youtube", {"video_url": "https://www.youtube.com/watch?v=abc", "poster": poster.pk}, alt="Demo", source_id="youtube-source"
+                        "youtube",
+                        {"video_url": "https://www.youtube.com/watch?v=abc", "poster": poster.pk},
+                        alt="Demo",
+                        source_id="youtube-source",
+                        block_id="youtube-block",
                     ),
                     build_video_block(
-                        "asset_link", {"video_url": "https://assets.mozilla.net/demo.webm", "poster": poster.pk}, alt="Demo", source_id="link-source"
+                        "asset_link",
+                        {"video_url": "https://assets.mozilla.net/demo.webm", "poster": poster.pk},
+                        alt="Demo",
+                        source_id="link-source",
+                        block_id="link-block",
                     ),
                 ],
             }
@@ -248,7 +260,15 @@ def test_feed_item_content_plays_an_uploaded_video(blog_index, make_article, rf)
         content=[
             {
                 "type": "media",
-                "value": [build_video_block("upload", {"video_file": uploaded_video.pk, "poster": poster.pk}, alt="Demo", source_id="upload-source")],
+                "value": [
+                    build_video_block(
+                        "upload",
+                        {"video_file": uploaded_video.pk, "poster": poster.pk},
+                        alt="Demo",
+                        source_id="upload-source",
+                        block_id="upload-block",
+                    )
+                ],
             }
         ]
     )
@@ -265,7 +285,11 @@ def test_feed_item_content_shows_the_image_when_the_uploaded_hero_video_is_delet
     article = make_article(
         image=image,
         hero_style=HeroStyle.VIDEO,
-        hero_video=[build_video_block("upload", {"video_file": uploaded_video.pk, "poster": image.pk}, alt="Demo", source_id="hero-source")],
+        hero_video=[
+            build_video_block(
+                "upload", {"video_file": uploaded_video.pk, "poster": image.pk}, alt="Demo", source_id="hero-source", block_id="hero-block"
+            )
+        ],
     )
     uploaded_video.delete()
 
@@ -352,7 +376,11 @@ def test_feed_item_content_video_hero(blog_index, make_article, rf):
         hero_style=HeroStyle.VIDEO,
         hero_video=[
             build_video_block(
-                "youtube", {"video_url": "https://www.youtube.com/watch?v=hero", "poster": poster.pk}, alt="Hero", source_id="hero-source"
+                "youtube",
+                {"video_url": "https://www.youtube.com/watch?v=hero", "poster": poster.pk},
+                alt="Hero",
+                source_id="hero-source",
+                block_id="hero-block",
             )
         ],
     )
@@ -401,7 +429,13 @@ def test_feed_item_content_youtube_without_a_poster_is_a_link(blog_index, make_a
             {
                 "type": "media",
                 "value": [
-                    build_video_block("youtube", {"video_url": "https://youtu.be/abc", "poster": None}, alt="Demo", source_id="youtube-source")
+                    build_video_block(
+                        "youtube",
+                        {"video_url": "https://youtu.be/abc", "poster": None},
+                        alt="Demo",
+                        source_id="youtube-source",
+                        block_id="youtube-block",
+                    )
                 ],
             }
         ]
