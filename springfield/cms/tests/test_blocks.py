@@ -5103,7 +5103,17 @@ def build_image_media(block_id: str, image) -> dict:
 def build_video_media(block_id: str, poster, aspect_ratio: str) -> dict:
     return {
         "type": "video",
-        "value": {"video_url": "https://www.youtube.com/watch?v=F-nFQryDB0s", "alt": "Card video", "poster": poster.id, "aspect_ratio": aspect_ratio},
+        "value": {
+            "source": [
+                {
+                    "type": "youtube",
+                    "value": {"video_url": "https://www.youtube.com/watch?v=F-nFQryDB0s", "poster": poster.id},
+                    "id": f"{block_id}-source",
+                }
+            ],
+            "alt": "Card video",
+            "aspect_ratio": aspect_ratio,
+        },
         "id": block_id,
     }
 
