@@ -37,8 +37,8 @@ TRANSLATION_SNAPSHOT = "translation snapshots"
 class MigratedBlock:
     """One block the walk moved onto its selector.
 
-    The id is here because a path does not pick a block out: 84 of the blocks in the
-    development database share theirs with another block in the same object.
+    The id is here because a path does not pick a block out: it names only the block types
+    on the way down, so any two blocks reached through the same chain share it.
     """
 
     path: str
