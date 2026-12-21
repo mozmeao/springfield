@@ -189,7 +189,7 @@ def test_html_ids_are_unique_when_synced_block_placed_twice(freeform_page_factor
 
 def section_with_qr_code_modal_button(analytics_id):
     item = section_item()
-    item["value"]["cta"] = [
+    item["value"]["buttons"] = [
         {
             "type": "qr_code_modal_button",
             "value": {

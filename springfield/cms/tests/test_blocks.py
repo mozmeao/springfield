@@ -55,6 +55,7 @@ from springfield.cms.blocks import (
     ButtonBlock,
     ButtonRowBlock,
     CardBlock,
+    CardGalleryBlock,
     CardsListBlock,
     CarouselBlock,
     CarouselSettings,
@@ -73,6 +74,7 @@ from springfield.cms.blocks import (
     ImpactDashBlock,
     IntroBlock,
     KitIntroBlock,
+    MixedButtonsBlock,
     MobileStoreQRCodeBlock,
     NotificationBlock,
     OverridableQRCodeURLBlock,
@@ -87,6 +89,7 @@ from springfield.cms.blocks import (
     SlidingCarouselBlock,
     SpringfieldLinkBlock,
     StepCardBlock,
+    StepCardListBlock,
     TabBlock,
     TabsBlock,
     TextFieldBlock,
@@ -97,6 +100,7 @@ from springfield.cms.blocks import (
     UntranslatableCharBlock,
     UUIDBlock,
     VideoModalButtonBlock,
+    get_button_types,
     get_youtube_video_id,
     icon_display_label,
     validate_youtube_url,
@@ -119,6 +123,9 @@ from springfield.cms.fixtures.block_factories import (
     browser_table_cell,
     browser_table_image_header_cell,
     browser_table_result_cell,
+    build_full_width_media_card,
+    cards_list,
+    icon_card,
     table_cell,
     table_row,
 )
@@ -890,6 +897,39 @@ def test_image_variants_block_renders_one_alt_on_every_variant(placeholder_image
     assert len(rendered_images) == 4
     for rendered_image in rendered_images:
         assert rendered_image["alt"] == "Firefox running on a laptop"
+
+
+def test_image_variants_block_renders_each_image_focal_point(placeholder_images):
+    """The placeholder image is 800x450, so a focal point centred at (200, 90) sits at 25% across and 20% down.
+
+    The dark mode image has no focal point, so it is centred.
+    """
+    image = placeholder_images.image
+    image.focal_point_x, image.focal_point_y, image.focal_point_width, image.focal_point_height = 200, 90, 10, 10
+    image.save()
+    block = ImageVariantsBlock()
+    value = block.to_python(
+        {
+            "image": image.id,
+            "image_alt": "Firefox running on a laptop",
+            "settings": {"dark_mode_image": placeholder_images.dark_image.id},
+        }
+    )
+
+    rendered_images = BeautifulSoup(block.render(value), "html.parser").select(".image-variants-display img")
+
+    assert [rendered_image["data-focal-point"] for rendered_image in rendered_images] == ["25.0% 20.0%", "center"]
+
+
+def test_image_variants_block_renders_without_an_image():
+    """MediaBlock leaves the image optional, and a deleted image comes back as None."""
+    block = ImageVariantsBlock(required=False)
+    value = block.to_python({"image": None, "image_alt": "", "settings": {}})
+
+    images_display = BeautifulSoup(block.render(value), "html.parser").select_one(".image-variants-display")
+
+    assert images_display
+    assert not images_display.select("img")
 
 
 def test_image_variants_block_rejects_a_blank_alt_for_a_non_decorative_image(placeholder_images):
@@ -1920,14 +1960,14 @@ def test_home_pictogram_cards_list_block(index_page, placeholder_images, rf):
     content = response.content
     soup = BeautifulSoup(content, "html.parser")
 
-    cards_list = get_cards_list()
+    cards_list_data = get_cards_list()
 
     cards_list_div = soup.find("div", class_="fl-card-grid")
     assert cards_list_div
 
     card_elements = cards_list_div.find_all("article", class_="fl-card")
 
-    cards = cards_list["value"]["cards"]
+    cards = cards_list_data["value"]["cards"]
     assert len(card_elements) == len(cards)
 
     for index, card in enumerate(cards):
@@ -3311,11 +3351,11 @@ def test_showcase_block(index_page, placeholder_images, rf):
                 caption_description_text = BeautifulSoup(variant["value"]["caption_description"], "html.parser").get_text()
                 assert caption_description_text in caption.get_text()
 
-            cta = showcase_el.find("div", class_="fl-showcase-cta")
-            if variant["value"].get("cta"):
-                assert cta, "Expected .fl-showcase-cta to be present when CTA buttons are set"
+            cta = showcase_el.find("div", class_="fl-showcase-buttons")
+            if variant["value"].get("buttons"):
+                assert cta, "Expected .fl-showcase-buttons to be present when CTA buttons are set"
             else:
-                assert not cta, "Expected .fl-showcase-cta to be absent when no CTA buttons are set"
+                assert not cta, "Expected .fl-showcase-buttons to be absent when no CTA buttons are set"
 
 
 def _render_showcase(media, allow_tabs=False):
@@ -3389,6 +3429,8 @@ def test_card_gallery_block(index_page, placeholder_images, rf):
         for gallery_index, (gallery_el, variant) in enumerate(zip(gallery_sections, variants)):
             gallery = gallery_el.find("div", class_="fl-card-gallery")
             assert gallery
+
+            assert_conditional_display(element=gallery, show_to=variant["value"]["show_to"], wraps_own_section=True)
 
             # Gallery heading: first gallery in upper region gets h1, all others get h2
             heading_text = BeautifulSoup(variant["value"]["heading"]["heading_text"], "html.parser").get_text()
@@ -3483,12 +3525,12 @@ def test_card_gallery_block(index_page, placeholder_images, rf):
                 assert callout_superheading_text in callout_card.get_text()
 
             # CTA button (optional)
-            if variant["value"].get("cta"):
-                cta_wrap = gallery.find("div", class_="fl-section-cta-wrap")
+            if variant["value"].get("buttons"):
+                cta_wrap = gallery.find("div", class_="fl-section-buttons-wrap")
                 assert cta_wrap
                 gallery_heading_text = BeautifulSoup(variant["value"]["heading"]["heading_text"], "html.parser").get_text()
                 cta_elements = cta_wrap.find_all("a", class_="fl-button")
-                for cta_index, button_data in enumerate(variant["value"]["cta"]):
+                for cta_index, button_data in enumerate(variant["value"]["buttons"]):
                     if button_data["type"] == "button":
                         button_el = cta_elements[cta_index]
                         cta_text = f"{gallery_heading_text.strip()} - {button_data['value']['custom_label'].strip()}"
@@ -5019,30 +5061,30 @@ def test_article_card_pictogram_renders_an_empty_alt(article_detail_page, placeh
     assert pictogram["alt"] == ""
 
 
-def _make_button_row_value(count, allow_uitour=False):
+def build_buttons_with_layout_value(count, allow_uitour=False):
     block = ButtonRowBlock(allow_uitour=allow_uitour)
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btn-{i}") for i in range(count)]
     return block.to_python({"buttons": buttons})
 
 
-def test_button_row_block_three_buttons_is_valid():
+def test_buttons_with_layout_block_three_buttons_is_valid():
     block = ButtonRowBlock()
-    block.clean(_make_button_row_value(3))
+    block.clean(build_buttons_with_layout_value(3))
 
 
-def test_button_row_block_four_buttons_raises():
+def test_buttons_with_layout_block_four_buttons_raises():
     block = ButtonRowBlock()
     with pytest.raises(StructBlockValidationError):
-        block.clean(_make_button_row_value(4))
+        block.clean(build_buttons_with_layout_value(4))
 
 
-def test_button_row_block_honours_max_buttons_override():
+def test_buttons_with_layout_block_honours_max_buttons_override():
     block = ButtonRowBlock(max_buttons=5)
-    block.clean(_make_button_row_value(5))
+    block.clean(build_buttons_with_layout_value(5))
 
     with pytest.raises(StructBlockValidationError):
-        block.clean(_make_button_row_value(6))
+        block.clean(build_buttons_with_layout_value(6))
 
 
 def test_cards_list_block_passes_max_buttons_down_to_cards():
@@ -5054,7 +5096,94 @@ def test_cards_list_block_passes_max_buttons_down_to_cards():
     assert button_row.child_blocks["buttons"].meta.max_num == 5
 
 
-def test_section_block_accepts_button_row():
+def build_image_media(block_id: str, image) -> dict:
+    return {"type": "image", "value": {"image": image.id, "image_alt": "Card image", "settings": {}}, "id": block_id}
+
+
+def build_video_media(block_id: str, poster, aspect_ratio: str) -> dict:
+    return {
+        "type": "video",
+        "value": {"video_url": "https://www.youtube.com/watch?v=F-nFQryDB0s", "alt": "Card video", "poster": poster.id, "aspect_ratio": aspect_ratio},
+        "id": block_id,
+    }
+
+
+def render_cards_list_grid(cards: list[dict], image_alignment: str) -> BeautifulSoup:
+    block = CardsListBlock()
+    value = block.to_python(cards_list(block_id="cards-list", cards=cards, image_alignment=image_alignment)["value"])
+    grid = BeautifulSoup(block.render(value), "html.parser").select_one(".fl-card-grid")
+    assert grid
+    return grid
+
+
+@pytest.mark.parametrize(
+    ("image_alignment", "expected_aspect_ratio"),
+    [
+        ("tallest", "3 / 5"),
+        ("smallest", "16 / 9"),
+    ],
+)
+def test_cards_list_aligns_full_width_images(placeholder_images, image_alignment, expected_aspect_ratio):
+    """The landscape placeholder image is 800x450 (16 / 9) and the portrait one is 300x500 (3 / 5)."""
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        build_full_width_media_card(block_id="card-2", media=build_image_media(block_id="image-2", image=placeholder_images.mobile_image)),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment=image_alignment)
+
+    assert grid["data-media-alignment"] == image_alignment
+    assert grid["data-media-aspect-ratio"] == expected_aspect_ratio
+
+
+@pytest.mark.parametrize(
+    ("video_aspect_ratio", "expected_aspect_ratio"),
+    [
+        ("", "17 / 20"),
+        ("9/16", "9 / 16"),
+    ],
+)
+def test_cards_list_aligns_videos_by_their_aspect_ratio(placeholder_images, video_aspect_ratio, expected_aspect_ratio):
+    """A video left at the default aspect ratio shows at 17 / 20 inside a card."""
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        build_full_width_media_card(
+            block_id="card-2", media=build_video_media(block_id="video-1", poster=placeholder_images.image, aspect_ratio=video_aspect_ratio)
+        ),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert grid["data-media-aspect-ratio"] == expected_aspect_ratio
+
+
+def test_cards_list_leaves_media_unaligned_when_a_card_has_no_full_width_media(placeholder_images):
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        icon_card(block_id="card-2", icon="activity", content="Card with an icon"),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert grid.select_one(".fl-card-top-media img")
+    assert not grid.has_attr("data-media-alignment")
+    assert not grid.has_attr("data-media-aspect-ratio")
+
+
+def test_cards_list_leaves_media_unaligned_when_a_card_shows_a_qr_code(placeholder_images):
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        build_full_width_media_card(
+            block_id="card-2", media={"type": "qr_code", "value": {"data": "https://www.firefox.com/", "background": None}, "id": "qr-1"}
+        ),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert not grid.has_attr("data-media-aspect-ratio")
+
+
+def test_section_block_accepts_buttons_with_layout():
     block = SectionBlock(require_heading=False)
     child_block_names = [name for name, _ in block.declared_blocks["content"].child_blocks.items()]
     assert "button_row" in child_block_names
@@ -5092,7 +5221,7 @@ def test_section_block_renders_decorative_svg_pictogram(index_page, rf):
                 "pictogram": pictogram.pk,
                 "heading": {"superheading_text": "", "heading_text": '<p data-block-key="pic1">Sovereignty</p>', "subheading_text": ""},
                 "content": [],
-                "cta": [],
+                "buttons": [],
             },
             "id": "pic00001-0000-0000-0000-000000000001",
         }
@@ -5121,7 +5250,7 @@ def test_section_block_without_pictogram_renders_no_wrapper(index_page, rf):
                 "settings": {"show_to": SHOW_TO_ALL, "anchor_id": ""},
                 "heading": {"superheading_text": "", "heading_text": '<p data-block-key="pic2">No pictogram</p>', "subheading_text": ""},
                 "content": [],
-                "cta": [],
+                "buttons": [],
             },
             "id": "pic00002-0000-0000-0000-000000000002",
         }
@@ -5149,7 +5278,7 @@ def test_freeform_page_fixture_section_renders_a_pictogram(index_page, rf):
     assert image["alt"] == "", "The fixture pictogram is decorative, so its alt is empty"
 
 
-def test_two_column_card_accepts_button_row():
+def test_two_column_card_accepts_buttons_with_layout():
     block = TwoColumnCardBlock()
     child_block_names = list(block.declared_blocks["content"].child_blocks.keys())
     assert "button_row" in child_block_names
@@ -5203,7 +5332,7 @@ def test_download_button_forced_versions_produce_direct_url(rf, specific_version
     assert link["data-version-forced"] == "true"
 
 
-def test_button_row_block_allow_uitour_exposes_uitour_type():
+def test_buttons_with_layout_block_allow_uitour_exposes_uitour_type():
     block_with = ButtonRowBlock(allow_uitour=True)
     block_without = ButtonRowBlock(allow_uitour=False)
     button_types_with = list(block_with.declared_blocks["buttons"].child_blocks.keys())
@@ -5268,7 +5397,7 @@ def test_uitour_button_treatment_tag_name_is_not_translatable():
     assert UITourButtonBlock().child_blocks["treatment_tag_name"].get_translatable_segments("wnp-show-callout") == []
 
 
-def _make_button_row_raw(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
+def build_buttons_with_layout_raw_value(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btnrow-{i}") for i in range(count)]
     return {
@@ -5280,58 +5409,58 @@ def _make_button_row_raw(count=1, spacing="", alignment="", supporting_text="", 
     }
 
 
-def _render_button_row(raw_value, rf):
+def render_buttons_with_layout(raw_value, rf):
     request = rf.get("/en-US/")
     block = ButtonRowBlock()
     bound = block.to_python(raw_value)
     return block.render(bound, context=_render_context(request))
 
 
-def test_button_row_renders_center_class_by_default(rf):
-    html = _render_button_row(_make_button_row_raw(alignment=""), rf)
+def test_buttons_with_layout_renders_center_class_by_default(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment=""), rf)
     assert "is-center" in html
 
 
-def test_button_row_renders_start_alignment(rf):
-    html = _render_button_row(_make_button_row_raw(alignment="start"), rf)
+def test_buttons_with_layout_renders_start_alignment(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment="start"), rf)
     assert "is-start" in html
 
 
-def test_button_row_renders_end_alignment(rf):
-    html = _render_button_row(_make_button_row_raw(alignment="end"), rf)
+def test_buttons_with_layout_renders_end_alignment(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment="end"), rf)
     assert "is-end" in html
 
 
 @pytest.mark.parametrize("spacing", ["small", "large"])
-def test_button_row_renders_spacing_class(spacing, rf):
-    html = _render_button_row(_make_button_row_raw(spacing=spacing), rf)
+def test_buttons_with_layout_renders_spacing_class(spacing, rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(spacing=spacing), rf)
     assert f"fl-buttons-spacing-{spacing}" in html
 
 
-def test_button_row_no_spacing_class_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(spacing=""), rf)
+def test_buttons_with_layout_no_spacing_class_when_empty(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(spacing=""), rf)
     assert "fl-buttons-spacing" not in html
 
 
-def test_button_row_renders_supporting_text(rf):
-    raw = _make_button_row_raw(supporting_text='<p data-block-key="test">Supporting text here.</p>')
-    html = _render_button_row(raw, rf)
+def test_buttons_with_layout_renders_supporting_text(rf):
+    raw = build_buttons_with_layout_raw_value(supporting_text='<p data-block-key="test">Supporting text here.</p>')
+    html = render_buttons_with_layout(raw, rf)
     assert "fl-button-row-supporting-text" in html
     assert "Supporting text here." in html
 
 
-def test_button_row_omits_supporting_text_div_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(supporting_text=""), rf)
+def test_buttons_with_layout_omits_supporting_text_div_when_empty(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(supporting_text=""), rf)
     assert "fl-button-row-supporting-text" not in html
 
 
-def test_button_row_renders_auto_width_buttons_class(rf):
-    html = _render_button_row(_make_button_row_raw(auto_width_buttons=True), rf)
+def test_buttons_with_layout_renders_auto_width_buttons_class(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(auto_width_buttons=True), rf)
     assert "auto-width-buttons" in html
 
 
-def test_button_row_omits_auto_width_buttons_class_by_default(rf):
-    html = _render_button_row(_make_button_row_raw(auto_width_buttons=False), rf)
+def test_buttons_with_layout_omits_auto_width_buttons_class_by_default(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(auto_width_buttons=False), rf)
     assert "auto-width-buttons" not in html
 
 
@@ -7776,3 +7905,30 @@ def test_button_renders_its_icon_before_or_after_the_label(rf, icon_position):
     assert f"fl-icon-{icon_position}" in icon["class"]
     html = soup.a.decode_contents()
     assert (html.index("fl-icon-forward") < html.index("Download")) == (icon_position == "before")
+
+
+@pytest.mark.parametrize(
+    "max_num, label, expected",
+    [(1, None, "Button"), (2, None, "Buttons"), (5, None, "Buttons"), (2, "Buttons below", "Buttons below")],
+)
+def test_mixed_buttons_label_follows_the_number_allowed(max_num, label, expected):
+    block = MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=max_num, label=label)
+    assert block.label == expected
+
+
+@pytest.mark.parametrize(
+    "block, label",
+    [
+        (SectionBlock(), "Button"),
+        (ShowcaseBlock(), "Buttons"),
+        (CardGalleryBlock(), "Button"),
+        (CardGalleryBlock().child_blocks["main_card"], "Button"),
+        (StepCardListBlock().child_blocks["cards"].child_block, "Button"),
+    ],
+)
+def test_buttons_fields_are_labelled_by_the_number_allowed(block, label):
+    assert block.child_blocks["buttons"].label == label
+
+
+def test_button_row_is_shown_as_buttons_with_layout():
+    assert ButtonRowBlock().meta.label == "Buttons with Layout"

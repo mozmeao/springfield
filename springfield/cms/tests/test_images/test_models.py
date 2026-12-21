@@ -362,3 +362,15 @@ class SpringfieldImageSearchFieldsTestCase(TestCase):
         results = SpringfieldImage.objects.order_by("-file_size").search("png", order_by_relevance=False)
 
         self.assertEqual([image.title for image in results], ["large.png", "small.png"])
+
+
+def test_focal_point_position_is_the_focal_point_centre_as_percentages():
+    image = SpringfieldImage(width=800, height=400, focal_point_x=200, focal_point_y=300, focal_point_width=10, focal_point_height=10)
+
+    assert image.get_focal_point_position() == "25.0% 75.0%"
+
+
+def test_focal_point_position_is_centre_without_a_focal_point():
+    image = SpringfieldImage(width=800, height=400)
+
+    assert image.get_focal_point_position() == "center"

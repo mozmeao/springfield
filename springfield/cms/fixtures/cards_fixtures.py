@@ -397,6 +397,14 @@ def get_illustration_cards_sections() -> list[dict]:
             section_id="2026is01-0000-0000-0000-000000000002",
         ),
         section(
+            heading_text="Illustration Cards - Smallest Image Alignment",
+            subheading_text="Taller media are cropped to match the smallest one.",
+            content_blocks=[
+                cards_list(cards=cards, image_alignment="smallest", block_id="2026ics1-0000-0000-0000-000000000005"),
+            ],
+            section_id="2026is01-0000-0000-0000-000000000005",
+        ),
+        section(
             heading_text="Illustration Cards - Narrow Container, 2 Columns",
             subheading_text="Narrow container (725px) with 2 columns forced.",
             content_blocks=[

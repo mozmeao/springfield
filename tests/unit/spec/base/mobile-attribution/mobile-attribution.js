@@ -44,6 +44,7 @@ describe('mobile-attribution.js', function () {
         html.removeAttribute('data-stub-attribution-campaign');
         html.removeAttribute('data-stub-attribution-campaign-override');
         html.removeAttribute('data-stub-attribution-campaign-force');
+        html.removeAttribute('data-android-download-options-url');
         document.body.removeChild(container);
     });
 
@@ -95,6 +96,11 @@ describe('mobile-attribution.js', function () {
             expect(getCampaign('?utm_campaign=hello%20world')).toBe(
                 'hello world'
             );
+        });
+
+        it('ignores a malformed URL utm_campaign', function () {
+            html.setAttribute('data-stub-attribution-campaign', 'page');
+            expect(getCampaign('?utm_campaign=%')).toBe('page');
         });
 
         it('handles utm_campaign as not the first query param', function () {
@@ -381,6 +387,46 @@ describe('mobile-attribution.js', function () {
         });
     });
 
+    describe('rewriteAndroidStoreBadges', function () {
+        function addBadge(href) {
+            const badge = document.createElement('a');
+            badge.className = 'fl-store-button-android';
+            badge.setAttribute('href', href);
+            container.appendChild(badge);
+            return badge;
+        }
+
+        it('puts the campaign into the Play Store referrer', function () {
+            const badge = addBadge(
+                'https://play.google.com/store/apps/details?id=org.mozilla.firefox&referrer=utm_campaign%3Dpage'
+            );
+
+            Mozilla.MobileAttribution.rewriteAndroidStoreBadges(
+                container,
+                'migration'
+            );
+
+            expect(badge.getAttribute('href')).toBe(
+                Mozilla.MobileAttribution.getStoreUrl('migration', true)
+            );
+        });
+
+        it("keeps the badge's package id", function () {
+            const badge = addBadge(
+                'https://play.google.com/store/apps/details?id=org.mozilla.fenix'
+            );
+
+            Mozilla.MobileAttribution.rewriteAndroidStoreBadges(
+                container,
+                'migration'
+            );
+
+            expect(badge.getAttribute('href')).toContain(
+                'id=org.mozilla.fenix&'
+            );
+        });
+    });
+
     describe('init', function () {
         beforeEach(function () {
             spyOn(Mozilla.MobileAttribution, 'rewriteLinks');
@@ -461,6 +507,76 @@ describe('mobile-attribution.js', function () {
                 Mozilla.MobileAttribution.rewriteLinks.calls.mostRecent().args;
             expect(callArgs[1].indexOf(IOS_STORE_PREFIX)).toBe(0);
             expect(callArgs[1]).toContain('ct=test-19');
+        });
+
+        it('rewrites with the Android download options URL on Android UA when it is set', function () {
+            html.setAttribute(
+                'data-android-download-options-url',
+                '/en-US/download/android/'
+            );
+            spyOnProperty(navigator, 'userAgent', 'get').and.returnValue(
+                ANDROID_UA
+            );
+
+            Mozilla.MobileAttribution.init();
+
+            const callArgs =
+                Mozilla.MobileAttribution.rewriteLinks.calls.mostRecent().args;
+            expect(callArgs[1]).toBe(
+                '/en-US/download/android/?utm_campaign=fxcomdefault'
+            );
+        });
+
+        it('keeps the campaign on the Android download options URL', function () {
+            html.setAttribute('data-stub-attribution-campaign', 'test 19');
+            html.setAttribute(
+                'data-android-download-options-url',
+                '/en-US/download/android/'
+            );
+            spyOnProperty(navigator, 'userAgent', 'get').and.returnValue(
+                ANDROID_UA
+            );
+
+            Mozilla.MobileAttribution.init();
+
+            const callArgs =
+                Mozilla.MobileAttribution.rewriteLinks.calls.mostRecent().args;
+            expect(callArgs[1]).toBe(
+                '/en-US/download/android/?utm_campaign=test%2019'
+            );
+        });
+
+        it('leaves the Play Store badges alone when the URL has no campaign', function () {
+            spyOn(Mozilla.MobileAttribution, 'rewriteAndroidStoreBadges');
+            html.setAttribute(
+                'data-android-download-options-url',
+                '/en-US/download/android/'
+            );
+            spyOnProperty(navigator, 'userAgent', 'get').and.returnValue(
+                ANDROID_UA
+            );
+
+            Mozilla.MobileAttribution.init();
+
+            expect(
+                Mozilla.MobileAttribution.rewriteAndroidStoreBadges
+            ).not.toHaveBeenCalled();
+        });
+
+        it('rewrites with the iOS URL on iOS UA when the Android download options URL is set', function () {
+            html.setAttribute(
+                'data-android-download-options-url',
+                '/en-US/download/android/'
+            );
+            spyOnProperty(navigator, 'userAgent', 'get').and.returnValue(
+                IOS_UA
+            );
+
+            Mozilla.MobileAttribution.init();
+
+            const callArgs =
+                Mozilla.MobileAttribution.rewriteLinks.calls.mostRecent().args;
+            expect(callArgs[1].indexOf(IOS_STORE_PREFIX)).toBe(0);
         });
     });
 });
