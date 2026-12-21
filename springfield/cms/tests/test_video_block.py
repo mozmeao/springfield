@@ -426,12 +426,17 @@ def test_render_without_poster(source_type, video_url):
 # Choosing where the video lives
 
 
-def test_the_video_selector_offers_youtube_and_the_animation_selector_does_not():
-    video_source_types = set(VideoBlock().child_blocks["source"].child_blocks)
-    animation_source_types = set(AnimationBlock().child_blocks["source"].child_blocks)
+def test_a_youtube_source_publishes_on_a_video_block_but_not_on_an_animation(editor_poster):
+    """The embedded YouTube player cannot be muted or looped, so only the video selector declares a YouTube child."""
+    stored = build_video_data(source_type="youtube", video_url=YOUTUBE_URL, poster=editor_poster.pk)
+    video_block = VideoBlock()
+    animation_block = AnimationBlock()
 
-    assert video_source_types == {"youtube", "asset_link", "upload"}
-    assert animation_source_types == {"asset_link", "upload"}
+    assert video_block.clean(video_block.to_python(stored)).source_url == YOUTUBE_URL
+
+    with pytest.raises(StructBlockValidationError) as exc_info:
+        animation_block.clean(animation_block.to_python(stored))
+    assert get_error_fields(exc_info) == {"source"}
 
 
 @pytest.mark.parametrize("build_block", [VideoBlock, AnimationBlock], ids=["video", "animation"])
@@ -480,14 +485,22 @@ def test_video_block_reports_a_missing_poster_error_on_the_source_field():
     assert get_error_fields(exc_info) == {"source"}
 
 
-def test_animationblock_stored_value_without_the_optional_keys_takes_the_defaults():
-    block = AnimationBlock(required=False)
+def test_an_animation_stored_without_the_settings_keys_autoplays_on_a_loop(editor_poster):
+    block = AnimationBlock()
+    stored = build_video_data(source_type="asset_link", video_url=SELF_HOSTED_URL, poster=editor_poster.pk)
 
-    value = block.to_python({"source": [], "alt": "No settings were ever saved"})
+    soup = BeautifulSoup(block.render(block.to_python(stored)), "html.parser")
 
-    assert value["aspect_ratio"] == ""
-    assert value["playback"] == "autoplay_loop"
-    assert value["show_pause_button"] is False
+    # autoplay_once renders fl-animation instead, so reaching this container pins the playback default.
+    animation = soup.select_one("div.fl-video-is-animation")
+    assert animation is not None
+    # A poster with no video renders the same container without a video element.
+    video_element = animation.select_one("video")
+    assert video_element is not None
+    assert video_element.has_attr("autoplay")
+    assert video_element.has_attr("loop")
+    assert animation.select_one("button.js-animation-pause") is None
+    assert not animation.has_attr("data-aspect-ratio")
 
 
 # Uploaded videos
