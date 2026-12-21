@@ -25,7 +25,7 @@ def migrate_video_block_sources(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cms", "0179_rename_supporting_text_fields"),
+        ("cms", "0183_download_page_heading_and_android_options"),
         # The command queries blog's StreamFields and wagtail_localize's snapshots.
         ("blog", "0008_link_blog_topic_translations"),
         ("wagtail_localize", "0016_rename_page_revision_translationlog_revision"),
