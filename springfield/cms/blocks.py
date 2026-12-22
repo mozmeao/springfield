@@ -9,6 +9,7 @@ import re
 import time
 from copy import deepcopy
 from decimal import Decimal
+from fractions import Fraction
 from io import BytesIO
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
@@ -341,6 +342,7 @@ def get_or_create_youtube_poster(video_id, alt):
     """Return YouTube's thumbnail for `video_id` from the YouTube Thumbnails collection, downloading it the first time.
 
     Stored locally so that visitors never request anything from YouTube before they play the video.
+    A download is stored before this returns, so a save that fails on another field doesn't fetch it again.
     Raises YouTubeThumbnailUnavailable when there is none to use.
     """
     # Inline because springfield.cms.models imports this module.
@@ -734,10 +736,7 @@ class YouTubeSourceBlock(blocks.StructBlock):
         if poster and get_stored_thumbnail_video_id(poster) is None:
             return poster
         video_id = get_youtube_video_id(value["video_url"])
-        # Titled after the video id, because alt text is on the parent block,
-        # and is unavailable here.
-        # Note: a downloaded thumbnail is stored before this returns, so a save
-        # that fails on another field doesn't download it again.
+        # An empty alt titles the stored thumbnail after the video id, because the alt text sits on the parent block.
         return get_or_create_youtube_poster(video_id, "") if video_id else None
 
     class Meta:
@@ -780,10 +779,8 @@ class VideoSourceBlock(blocks.StreamBlock):
 
     class Meta:
         label = "Where the video lives"
-        # min_num is left off on purpose, because adding a min_num makes Wagtail
-        # render a "The minimum number of items is 1" message the moment the
-        # block is added, which is annoying. Instead, `required` reports an
-        # empty selector on save.
+        # No min_num: it would make Wagtail render "The minimum number of items is 1"
+        # as soon as the block is added. `required` reports an empty selector on save instead.
         max_num = 1
         form_classname = "video-source-selector"
 
@@ -791,8 +788,6 @@ class VideoSourceBlock(blocks.StreamBlock):
 class AnimationSourceBlock(blocks.StreamBlock):
     """The video selector without YouTube, whose embedded player can't be muted or looped."""
 
-    # Note: the AnimationSourceBlock does not have a YouTubeSourceBlock as a
-    # child, because the embedded youtube player can't be muted or looped
     asset_link = AssetLinkSourceBlock()
     upload = UploadedVideoSourceBlock()
 
@@ -804,11 +799,11 @@ class AnimationSourceBlock(blocks.StreamBlock):
 
 def build_video_block_value(block: blocks.StructBlock, source_type: str, source_fields: dict, block_fields: dict) -> VideoSourceValue:
     """
-    A Video or Animation block value holding one chosen source.
+    Return a Video or Animation block value holding one chosen source.
 
-    This function is meant for code that builds blocks outside the admin, where
-    to_python is not helpful, because the fields are images and files, rather
-    than their ids. Children left out of block_fields take their defaults.
+    For code that builds blocks outside the admin. `source_fields` and `block_fields` hold
+    images and media objects themselves, where `to_python` takes their ids. Children left
+    out of `block_fields` take their defaults.
     """
     source = StreamValue(block.child_blocks["source"], [(source_type, source_fields, str(uuid4()))])
     return block.normalize({**block.get_default(), "source": source, **block_fields})
@@ -1663,7 +1658,7 @@ def MixedButtonsBlock(
     min_num: int,
     max_num: int,
     themes=BUTTON_THEMES,
-    label="Buttons",
+    label=None,
     template="cms/blocks/mixed-buttons.html",
     **kwargs,
 ):
@@ -1687,6 +1682,9 @@ def MixedButtonsBlock(
         VIDEO_MODAL_BUTTON_TYPE: VideoModalButtonBlock(themes=themes),
         REFERRAL_DOWNLOAD_BUTTON_TYPE: ReferralDownloadBlock(),
     }
+    if label is None:
+        # Code calls every list of buttons "buttons"; only editors see the singular.
+        label = "Button" if max_num == 1 else "Buttons"
     return blocks.StreamBlock(
         [(button_type, button_blocks[button_type]) for button_type in button_types],
         max_num=max_num,
@@ -1744,8 +1742,8 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
         )
 
         class Meta:
-            label = "Button Row"
-            label_format = "Button Row"
+            label = "Buttons with Layout"
+            label_format = "Buttons with Layout"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
                 children=["buttons", "supporting_text"],
@@ -3084,6 +3082,41 @@ def CardBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
     return _CardBlock(*args, **kwargs)
 
 
+CARD_VIDEO_DEFAULT_ASPECT_RATIO = Fraction(17, 20)
+
+
+def get_full_width_media_aspect_ratio(card: blocks.StreamValue.StreamChild) -> Fraction | None:
+    """The width / height of the card's full width media, or None when the card has none or its shape is unknown."""
+    card_media = card.value["media"]
+    if not card_media or card_media[0].block_type != "media" or not card_media[0].value:
+        return None
+    media = card_media[0].value[0]
+    if media.block_type == "image":
+        image = media.value["image"]
+        return Fraction(image.width, image.height) if image else None
+    if media.block_type in ("video", "animation"):
+        aspect_ratio = media.value["aspect_ratio"]
+        return Fraction(aspect_ratio) if aspect_ratio else CARD_VIDEO_DEFAULT_ASPECT_RATIO
+    return None
+
+
+class CardsListValue(InnerHeadingsValue):
+    def get_media_aspect_ratio(self) -> str:
+        """The `width / height` all cards' full width media is shown at, or "" when any card lacks full width media.
+
+        "tallest" picks the narrowest ratio, so shorter media sit at the bottom with space above.
+        "smallest" picks the widest ratio, so taller media are cropped to it.
+        """
+        aspect_ratios = [get_full_width_media_aspect_ratio(card) for card in self["cards"]]
+        if not aspect_ratios or None in aspect_ratios:
+            return ""
+        if self["settings"]["image_alignment"] == "smallest":
+            aspect_ratio = max(aspect_ratios)
+        else:
+            aspect_ratio = min(aspect_ratios)
+        return f"{aspect_ratio.numerator} / {aspect_ratio.denominator}"
+
+
 def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
     """Factory function to create CardsListBlock with appropriate button types.
 
@@ -3121,6 +3154,16 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
             default=False,
             help_text="Display 2 cards wide on mobile",
         )
+        image_alignment = blocks.ChoiceBlock(
+            choices=[
+                ("tallest", "Tallest image"),
+                ("smallest", "Smallest image"),
+            ],
+            default="tallest",
+            help_text="When every card has full width media, line the media up to the tallest one, leaving space above "
+            "the shorter ones, or to the smallest one, cropping the taller ones. The light mode desktop images set the "
+            "shape, so give dark mode images the same shape.",
+        )
 
         class Meta:
             icon = "cog"
@@ -3137,7 +3180,7 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
         )
 
         class Meta:
-            value_class = InnerHeadingsValue
+            value_class = CardsListValue
             template = "cms/blocks/cards-list.html"
             label = "Cards List"
             label_format = "Cards List"
@@ -3752,12 +3795,11 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
             ],
             required=False,
         )
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(allow_uitour),
             min_num=0,
             max_num=1,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -4149,12 +4191,11 @@ def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
         media = MediaBlock(allow_tabs=allow_tabs, allow_referral_tabs=allow_referral_tabs, max_num=1)
         caption_title = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
         caption_description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(),
             min_num=0,
             max_num=2,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -4189,11 +4230,15 @@ class CardGalleryCallout(blocks.StructBlock):
 
 
 class CardGalleryBlock(SpringfieldStructBlock):
+    show_to = ConditionalDisplayBlock(
+        label="Show To",
+        help_text="Control which users can see this content block",
+    )
     heading = HeadingBlock()
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
     callout_card = CardGalleryCallout()
-    cta = MixedButtonsBlock(
+    buttons = MixedButtonsBlock(
         button_types=get_button_types(),
         min_num=0,
         max_num=1,
@@ -4204,6 +4249,10 @@ class CardGalleryBlock(SpringfieldStructBlock):
         template = "cms/blocks/sections/card-gallery.html"
         label = "Card Gallery"
         label_format = "{heading}"
+        form_layout = blocks.BlockGroup(
+            children=["heading", "main_card", "secondary_card", "callout_card", "buttons"],
+            settings=["show_to"],
+        )
 
 
 class HomeKitBannerSettings(blocks.StructBlock):

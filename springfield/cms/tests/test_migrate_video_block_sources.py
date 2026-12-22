@@ -8,14 +8,15 @@ import json
 from io import StringIO
 
 from django.core.management import call_command
+from django.db.utils import IntegrityError
 
 import pytest
 from bs4 import BeautifulSoup
 from wagtail.models import Locale, Revision
-from wagtail_localize.models import Translation, TranslationSource
+from wagtail_localize.models import OverridableSegment, SegmentOverride, Translation, TranslationContext, TranslationSource
 
 from springfield.cms.blocks import AnimationBlock, VideoBlock
-from springfield.cms.management.commands.migrate_video_block_sources import migrate_block_value, walk_and_migrate
+from springfield.cms.management.commands.migrate_video_block_sources import build_source_id, migrate_block_value, walk_and_migrate
 from springfield.cms.models import SpringfieldImage
 from springfield.cms.models.pages import FreeFormPage2026
 from springfield.cms.models.snippets import SyncedBlockSnippet
@@ -29,6 +30,8 @@ YOUTUBE_URL = "https://www.youtube.com/watch?v=AbCdEfGhIjK"
 YOUTUBE_VIDEO_ID = "AbCdEfGhIjK"
 ASSETS_URL = "https://assets.mozilla.net/video/firefox-demo.webm"
 ALT_TEXT = "Red pandas playing"
+OVERRIDDEN_URL = "https://assets.mozilla.net/video/firefox-demo-fr.webm"
+REENTERED_URL = "https://assets.mozilla.net/video/firefox-demo-fr-again.webm"
 BLOCK_ID = "11111111-1111-1111-1111-111111111111"
 OTHER_BLOCK_ID = "22222222-2222-2222-2222-222222222222"
 PAGE_TITLE = "Old shape page"
@@ -328,6 +331,187 @@ def test_republishing_a_translation_after_the_migration_keeps_its_video(home, po
 
     [block] = translated_page.content.raw_data
     assert get_source_child(block["value"]["media"][0])["value"]["video_url"] == ASSETS_URL
+
+
+# The content paths wagtail-localize records
+
+
+def build_old_context_path(field_name: str = "video_url", block_id: str = BLOCK_ID) -> str:
+    """The content path wagtail-localize recorded for a video block's field before the selector existed."""
+    return f"content.media-content-block.media.{block_id}.{field_name}"
+
+
+def build_new_context_path(field_name: str = "video_url", block_id: str = BLOCK_ID) -> str:
+    """The content path the same field sits at once the command has moved it onto the selector."""
+    return f"content.media-content-block.media.{block_id}.source.{build_source_id(block_id)}.{field_name}"
+
+
+def store_override_on_the_old_path(source, locale, field_name, stored_value, overridden_value, block_id: str = BLOCK_ID) -> TranslationContext:
+    """
+    A translator's override on a video field, recorded where that field sat before the selector existed.
+
+    wagtail-localize writes a content path when it extracts segments, so a database the command
+    is about to migrate still holds the paths its pages were extracted under.
+    """
+    context = TranslationContext.objects.create(object_id=source.object_id, path=build_old_context_path(field_name, block_id))
+    OverridableSegment.objects.create(source=source, context=context, order=0, data_json=json.dumps(stored_value))
+    SegmentOverride.objects.create(locale=locale, context=context, data_json=json.dumps(overridden_value))
+    return context
+
+
+def build_overridden_page(home, poster, field_name, stored_value, overridden_value):
+    """A page whose French translation overrides one field of its one old-shape video block."""
+    video_blocks = [build_old_block(video_url=ASSETS_URL, poster=poster.pk)]
+    page = build_old_page(home, video_blocks)
+    source = store_old_shape_translation_source(page, video_blocks)
+    french = Locale.objects.get(language_code="fr")
+    context = store_override_on_the_old_path(source, french, field_name, stored_value, overridden_value)
+    return source, french, context
+
+
+def get_translated_source_child(page) -> dict:
+    """The stored source child of the one video block on a freshly translated page."""
+    [block] = type(page).objects.get(pk=page.pk).content.raw_data
+    return get_source_child(block["value"]["media"][0])
+
+
+def test_moves_the_content_path_of_an_overridden_video_url_onto_the_selector(home, poster):
+    _, _, context = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+
+    run_migration()
+
+    context.refresh_from_db()
+    assert context.path == build_new_context_path()
+
+
+def test_moves_the_content_path_of_an_overridden_poster_onto_the_selector(home, poster):
+    french_poster = create_image("french-poster.jpg")
+    _, _, context = build_overridden_page(home, poster, "poster", poster.pk, french_poster.pk)
+
+    run_migration()
+
+    context.refresh_from_db()
+    assert context.path == build_new_context_path("poster")
+
+
+def test_a_moved_content_path_cannot_be_duplicated(home, poster):
+    """path_id indexes the path and carries the uniqueness constraint, so one left behind on
+    the old path would let a second context appear at the new one."""
+    source, _, _ = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+
+    run_migration()
+
+    with pytest.raises(IntegrityError):
+        TranslationContext.objects.create(object_id=source.object_id, path=build_new_context_path())
+
+
+def test_an_override_on_a_video_url_survives_into_the_translation(home, poster):
+    """Ingest finds a struct child by the name the content path ends in, so a path still naming
+    video_url on the block raises KeyError instead of writing the translator's URL."""
+    source, french, _ = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+
+    run_migration()
+
+    source.refresh_from_db()
+    translated_page = source.create_or_update_translation(french, fallback=True)[0]
+    assert get_translated_source_child(translated_page)["value"]["video_url"] == OVERRIDDEN_URL
+
+
+def test_an_override_on_a_poster_survives_into_the_translation(home, poster):
+    french_poster = create_image("french-poster.jpg")
+    source, french, _ = build_overridden_page(home, poster, "poster", poster.pk, french_poster.pk)
+
+    run_migration()
+
+    source.refresh_from_db()
+    translated_page = source.create_or_update_translation(french, fallback=True)[0]
+    assert get_translated_source_child(translated_page)["value"]["poster"] == french_poster.pk
+
+
+def test_an_override_moves_across_when_the_new_path_already_exists(home, poster):
+    """A page saved in the new shape before the command ran already holds a context on the
+    selector path, and two contexts of one object cannot share a path."""
+    source, french, stale_context = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+    already_there = TranslationContext.objects.create(object_id=source.object_id, path=build_new_context_path())
+
+    run_migration()
+
+    stale_context.refresh_from_db()
+    assert stale_context.path == build_old_context_path()
+    assert SegmentOverride.objects.get(context=already_there, locale=french).data == OVERRIDDEN_URL
+
+
+def test_the_report_counts_the_content_paths_it_moved(home, poster):
+    build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+
+    output = run_migration()
+
+    assert "Moved 1 translation content paths onto the selector, and merged 0 into a path already there." in output
+
+
+def test_a_dry_run_leaves_overridden_content_paths_alone(home, poster):
+    _, _, context = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+
+    output = run_migration("--dry-run")
+
+    context.refresh_from_db()
+    assert context.path == build_old_context_path()
+    assert "Would move 1 translation content paths onto the selector" in output
+
+
+def test_leaves_the_content_path_of_another_block_type_alone(home, poster):
+    """VideoModalButtonBlock declares a video_url of its own, so a path ending in that name
+    does not have to belong to a block the command moved."""
+    source, french, _ = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+    button_context = store_override_on_the_old_path(source, french, "video_url", ASSETS_URL, OVERRIDDEN_URL, block_id="video-modal-button")
+
+    run_migration()
+
+    button_context.refresh_from_db()
+    assert button_context.path == build_old_context_path("video_url", "video-modal-button")
+
+
+def test_leaves_the_content_path_of_a_block_with_an_empty_selector_alone(home, poster):
+    video_blocks = [build_old_block(video_url=ASSETS_URL, poster=poster.pk), build_old_block(block_id=OTHER_BLOCK_ID)]
+    page = build_old_page(home, video_blocks)
+    source = store_old_shape_translation_source(page, video_blocks)
+    french = Locale.objects.get(language_code="fr")
+    empty_selector_context = store_override_on_the_old_path(source, french, "video_url", "", "", block_id=OTHER_BLOCK_ID)
+
+    run_migration()
+
+    empty_selector_context.refresh_from_db()
+    assert empty_selector_context.path == build_old_context_path("video_url", OTHER_BLOCK_ID)
+
+
+def test_moves_the_content_path_of_every_video_and_animation_block_on_the_page(home, poster):
+    video_blocks = [
+        build_old_block(video_url=ASSETS_URL, poster=poster.pk),
+        build_old_block("animation", OTHER_BLOCK_ID, video_url=ASSETS_URL, poster=poster.pk),
+    ]
+    page = build_old_page(home, video_blocks)
+    source = store_old_shape_translation_source(page, video_blocks)
+    french = Locale.objects.get(language_code="fr")
+    video_context = store_override_on_the_old_path(source, french, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+    animation_context = store_override_on_the_old_path(source, french, "video_url", ASSETS_URL, OVERRIDDEN_URL, block_id=OTHER_BLOCK_ID)
+
+    run_migration()
+
+    video_context.refresh_from_db()
+    animation_context.refresh_from_db()
+    assert video_context.path == build_new_context_path()
+    assert animation_context.path == build_new_context_path("video_url", OTHER_BLOCK_ID)
+
+
+def test_the_override_already_on_the_new_path_wins_over_the_stale_one(home, poster):
+    source, french, stale_context = build_overridden_page(home, poster, "video_url", ASSETS_URL, OVERRIDDEN_URL)
+    already_there = TranslationContext.objects.create(object_id=source.object_id, path=build_new_context_path())
+    SegmentOverride.objects.create(locale=french, context=already_there, data_json=json.dumps(REENTERED_URL))
+
+    run_migration()
+
+    assert SegmentOverride.objects.get(context=already_there, locale=french).data == REENTERED_URL
+    assert not SegmentOverride.objects.filter(context=stale_context).exists()
 
 
 def test_it_rewrites_a_snippet(poster):

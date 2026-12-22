@@ -22,7 +22,7 @@ def get_bind_to_uitour_section() -> dict:
                 "subheading_text": "",
             },
             "content": [],
-            "cta": [
+            "buttons": [
                 {
                     "type": "uitour_button",
                     "value": {

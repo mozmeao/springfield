@@ -15,7 +15,7 @@ from springfield.cms.fixtures.banner_fixtures import get_banner_test_page
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_test_page
 from springfield.cms.fixtures.button_fixtures import get_buttons_test_page
-from springfield.cms.fixtures.button_row_fixtures import get_button_row_test_page
+from springfield.cms.fixtures.buttons_with_layout_fixtures import get_buttons_with_layout_test_page
 from springfield.cms.fixtures.card_fixtures import get_card_test_page
 from springfield.cms.fixtures.card_gallery_fixtures import get_card_gallery_test_page
 from springfield.cms.fixtures.cards_fixtures import (
@@ -112,7 +112,7 @@ PAGE_FIXTURES = [
     get_kit_banner_test_page,
     get_conditional_display_test_page,
     get_buttons_test_page,
-    get_button_row_test_page,
+    get_buttons_with_layout_test_page,
     get_sharing_links_test_page,
     get_comparison_table_test_page,
     get_browser_comparison_table_test_page,

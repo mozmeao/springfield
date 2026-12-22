@@ -67,6 +67,20 @@ describe('TrackProductDownload.isValidDownloadURL', function () {
         );
         expect(testApkURL).toBe(true);
     });
+    it('should recognize Xiaomi GetApps as a valid URL', function () {
+        expect(
+            TrackProductDownload.isValidDownloadURL(
+                'https://global.app.mi.com/details?id=org.mozilla.firefox&la=zh_HK'
+            )
+        ).toBe(true);
+    });
+    it('should recognize Huawei AppGallery as a valid URL', function () {
+        expect(
+            TrackProductDownload.isValidDownloadURL(
+                'https://appgallery.huawei.com/app/C115133357?locale=zh_CN'
+            )
+        ).toBe(true);
+    });
     it('should not accept a random link to firefox.com as a valid URL', function () {
         const testRandomURL = TrackProductDownload.isValidDownloadURL(
             'https://www.firefox.com/en-US/download/all/'
@@ -171,6 +185,30 @@ describe('TrackProductDownload.getEventFromUrl', function () {
             'https://play.google.com/store/apps/details?id=co.tapcart.app.id_rBugj0qbKV'
         );
         expect(testEvent['product']).toBe('unrecognized');
+    });
+    it('should identify Firefox Android Release in Xiaomi GetApps', function () {
+        const testEvent = TrackProductDownload.getEventFromUrl(
+            'https://global.app.mi.com/details?id=org.mozilla.firefox&la=zh_HK'
+        );
+        expect(testEvent).toEqual({
+            event: 'firefox_mobile_download',
+            product: 'firefox_mobile',
+            platform: 'android',
+            method: 'store',
+            release_channel: 'release'
+        });
+    });
+    it('should identify Firefox Android Release in Huawei AppGallery', function () {
+        const testEvent = TrackProductDownload.getEventFromUrl(
+            'https://appgallery.huawei.com/app/C115133357?locale=zh_CN'
+        );
+        expect(testEvent).toEqual({
+            event: 'firefox_mobile_download',
+            product: 'firefox_mobile',
+            platform: 'android',
+            method: 'store',
+            release_channel: 'release'
+        });
     });
     // platform
     it('should identify platform for Firefox for Windows', function () {

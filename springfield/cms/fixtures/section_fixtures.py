@@ -14,7 +14,7 @@ from springfield.cms.fixtures.block_factories import button, cards_list, heading
 from springfield.cms.models import FreeFormPage2026
 
 
-def section_block(block_id, heading_text, subheading_text="", content=None, cta=None, anchor_id="", show_to=None, pictogram=None):
+def section_block(block_id, heading_text, subheading_text="", content=None, buttons=None, anchor_id="", show_to=None, pictogram=None):
     return {
         "type": "section",
         "value": {
@@ -22,7 +22,7 @@ def section_block(block_id, heading_text, subheading_text="", content=None, cta=
             "pictogram": pictogram,
             "heading": heading_value(block_id, heading_text, subheading_text=subheading_text),
             "content": content or [],
-            "cta": cta or [],
+            "buttons": buttons or [],
         },
         "id": block_id,
     }
@@ -49,7 +49,7 @@ def get_section_variants() -> list[dict]:
                     media=get_image_media("2026se01-0000-0000-0000-000000000012"),
                 )
             ],
-            cta=[
+            buttons=[
                 button(
                     "2026se01-0000-0000-0000-000000000013",
                     "Optional section CTA",
@@ -105,7 +105,7 @@ def get_section_test_page() -> FreeFormPage2026:
     page.content = with_fresh_ids(get_section_variants())
     page.docs = (
         "<p>The Section is the main structural block: a heading, an optional pictogram, a stack of inner content blocks, "
-        "and an optional single call-to-action. Reach for it whenever a part of the page needs its own heading and grouping.</p>"
+        "and an optional button. Reach for it whenever a part of the page needs its own heading and grouping.</p>"
         "<p>Two settings do most of the work. <b>Anchor ID</b> makes the section a jump target for navigation and in-page links. "
         "<b>Show To</b> controls who sees it — by platform, Firefox status, default-browser state and more — removing the whole "
         "section for everyone else.</p>"

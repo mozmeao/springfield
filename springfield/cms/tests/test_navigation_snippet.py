@@ -443,7 +443,7 @@ def test_str_includes_name_and_locale(minimal_site):
     assert str(snippet.locale) in str(snippet)
 
 
-def test_snippet_stores_logo_cta_button_and_logo_link(minimal_site):
+def test_snippet_stores_logo_buttons_and_logo_link(minimal_site):
     logo = make_image(240, 80)
     logo_dark = make_image(240, 80, title="dark-logo")
     primary_button = get_button_variants()["primary"]
@@ -453,15 +453,15 @@ def test_snippet_stores_logo_cta_button_and_logo_link(minimal_site):
         items=[],
         logo=logo,
         logo_dark=logo_dark,
-        cta_button=[("button", [primary_button])],
+        buttons=[("button", [primary_button])],
         logo_link=[("link", {"link_to": "custom_url", "custom_url": "https://example.com/campaign/"})],
     )
     snippet.refresh_from_db()
     assert snippet.logo_id == logo.id
     assert snippet.logo_dark_id == logo_dark.id
-    assert len(snippet.cta_button) == 1
-    assert snippet.cta_button[0].block_type == "button"
-    inner_buttons = snippet.cta_button[0].value
+    assert len(snippet.buttons) == 1
+    assert snippet.buttons[0].block_type == "button"
+    inner_buttons = snippet.buttons[0].value
     assert len(inner_buttons) == 1
     assert inner_buttons[0].block_type == "button"
     assert inner_buttons[0].value["custom_label"] == primary_button["value"]["custom_label"]
@@ -488,7 +488,7 @@ def test_page_header_overrides_logo_and_button(minimal_site, rf):
     snippet.logo = logo
     snippet.logo_alt = "Page logo"
     snippet.logo_dark = logo_dark
-    snippet.cta_button = [("button", [override_button])]
+    snippet.buttons = [("button", [override_button])]
     snippet.logo_link = [("link", {"link_to": "custom_url", "custom_url": "https://example.com/campaign/"})]
     snippet.save_revision().publish()
     snippet.refresh_from_db()

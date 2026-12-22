@@ -74,6 +74,12 @@ class SpringfieldImage(AbstractImage):
             return ""
         return super().default_alt_text
 
+    def get_focal_point_position(self) -> str:
+        """The focal point's centre as a CSS object-position, so a cropped image keeps it in view."""
+        if not self.has_focal_point():
+            return "center"
+        return f"{round(self.focal_point_x / self.width * 100, 2)}% {round(self.focal_point_y / self.height * 100, 2)}%"
+
     def clean(self):
         super().clean()
         errors = {}

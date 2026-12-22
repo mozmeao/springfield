@@ -3,7 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 """
 Tests for the ``data-cta-text`` rendered for buttons inside a
-``button_row`` in a field of a page.
+Buttons with Layout block in a field of a page.
 
 These tests exercise a real user path (using client.get() for a published page),
 rather than calling block helpers directly, so we can catch issues with rendered
@@ -59,7 +59,7 @@ LABEL_BEARING = {
 }
 
 
-def _link(custom_url="https://mozilla.org"):
+def build_custom_url_link(custom_url="https://mozilla.org"):
     return {
         "link_to": "custom_url",
         "page": None,
@@ -73,13 +73,13 @@ def _link(custom_url="https://mozilla.org"):
     }
 
 
-def _button_settings(uid, icon="", icon_position="after", theme=""):
+def build_button_settings(uid, icon="", icon_position="after", theme=""):
     return {"theme": theme, "icon": icon, "icon_position": icon_position, "analytics_id": uid}
 
 
-def _build_upper_content():
-    """Return ``upper_content`` StreamField data: button_rows containing every
-    button type that a button_row allows (allow_uitour=True)."""
+def build_upper_content():
+    """Return ``upper_content`` StreamField data: Buttons with Layout blocks containing every
+    button type that the block allows (allow_uitour=True)."""
     get_pretranslated_phrase_snippets()
     get_firefox_pk = PretranslatedPhrase.objects.get(
         translation_key=PHRASES["get_firefox"]["translation_key"],
@@ -90,27 +90,27 @@ def _build_upper_content():
     button_custom = {
         "type": "button",
         "value": {
-            "settings": _button_settings(UID["button_custom"]),
+            "settings": build_button_settings(UID["button_custom"]),
             "pretranslated_label": None,
             "custom_label": "Custom Button A",
-            "link": _link(),
+            "link": build_custom_url_link(),
         },
         "id": "btn00000-0000-0000-0000-000000000001",
     }
     button_pretranslated = {
         "type": "button",
         "value": {
-            "settings": _button_settings(UID["button_pretranslated"]),
+            "settings": build_button_settings(UID["button_pretranslated"]),
             "pretranslated_label": get_firefox_pk,
             "custom_label": "",
-            "link": _link(),
+            "link": build_custom_url_link(),
         },
         "id": "btn00000-0000-0000-0000-000000000002",
     }
     fxa_button = {
         "type": "fxa_button",
         "value": {
-            "settings": _button_settings(UID["fxa"], icon="single-user", icon_position="before", theme="ghost"),
+            "settings": build_button_settings(UID["fxa"], icon="single-user", icon_position="before", theme="ghost"),
             "pretranslated_label": None,
             "custom_label": "Log in",
         },
@@ -134,7 +134,7 @@ def _build_upper_content():
     uitour_button = {
         "type": "uitour_button",
         "value": {
-            "settings": _button_settings(UID["uitour"], icon="open-tabs"),
+            "settings": build_button_settings(UID["uitour"], icon="open-tabs"),
             "button_type": "open_new_tab",
             "pretranslated_label": None,
             "custom_label": "Open New Tab",
@@ -144,7 +144,7 @@ def _build_upper_content():
     set_as_default_button = {
         "type": "set_as_default_button",
         "value": {
-            "settings": _button_settings(UID["set_as_default"]),
+            "settings": build_button_settings(UID["set_as_default"]),
             "pretranslated_label": None,
             "custom_label": "Set Firefox as default",
             "snippet": set_as_default_snippet.id,
@@ -154,7 +154,7 @@ def _build_upper_content():
     focus_button = {
         "type": "focus_button",
         "value": {
-            "settings": _button_settings(UID["focus"], icon="downloads"),
+            "settings": build_button_settings(UID["focus"], icon="downloads"),
             "pretranslated_label": None,
             "custom_label": "Get Firefox Focus for Android",
             "store": "android",
@@ -167,18 +167,18 @@ def _build_upper_content():
         "id": "btn00000-0000-0000-0000-000000000008",
     }
 
-    def _button_row(row_id, buttons):
+    def build_buttons_with_layout(row_id, buttons):
         return {
             "type": "button_row",
             "value": {"spacing": "", "buttons": buttons, "supporting_text": ""},
             "id": row_id,
         }
 
-    # max_num=3 per button_row, so split the eight buttons across three rows.
+    # max_num=3 per Buttons with Layout, so split the eight buttons across three rows.
     return [
-        _button_row("row00000-0000-0000-0000-000000000001", [button_custom, button_pretranslated, fxa_button]),
-        _button_row("row00000-0000-0000-0000-000000000002", [download_button, uitour_button, set_as_default_button]),
-        _button_row("row00000-0000-0000-0000-000000000003", [focus_button, store_button]),
+        build_buttons_with_layout("row00000-0000-0000-0000-000000000001", [button_custom, button_pretranslated, fxa_button]),
+        build_buttons_with_layout("row00000-0000-0000-0000-000000000002", [download_button, uitour_button, set_as_default_button]),
+        build_buttons_with_layout("row00000-0000-0000-0000-000000000003", [focus_button, store_button]),
     ]
 
 
@@ -186,16 +186,16 @@ def _build_upper_content():
 def page_with_all_buttons(minimal_site):
     root_page = minimal_site.root_page
     page = FreeFormPage2026(
-        slug="button-row-cta-text",
-        title="Button Row CTA Text Test",
-        upper_content=_build_upper_content(),
+        slug="buttons-with-layout-cta-text",
+        title="Buttons with Layout CTA Text Test",
+        upper_content=build_upper_content(),
     )
     root_page.add_child(instance=page)
     page.save_revision().publish()
     return page
 
 
-def _get_cta_texts_on_page(html):
+def get_cta_texts_by_uid(html):
     """Return {data-cta-uid: data-cta-text} for every element on the page."""
     soup = BeautifulSoup(html, "html.parser")
     return {el.get("data-cta-uid"): el.get("data-cta-text") for el in soup.select("[data-cta-text]")}
@@ -216,7 +216,7 @@ def test_no_button_renders_the_undefined_block_text_literal(page_with_all_button
     # Sanity: the literal must not appear anywhere in the rendered page.
     assert BLOCK_TEXT_LITERAL not in html, "Undefined block_text leaked the literal `{{ block_text }}` into the page"
 
-    cta_texts = _get_cta_texts_on_page(html)
+    cta_texts = get_cta_texts_by_uid(html)
     for uid, cta_text in cta_texts.items():
         assert BLOCK_TEXT_LITERAL not in (cta_text or ""), f"button {uid} rendered the literal block_text: {cta_text!r}"
 
@@ -233,7 +233,7 @@ def test_button_label_is_not_doubled_in_cta_text(uid, page_with_all_buttons, cli
     """
     response = client.get(page_with_all_buttons.url)
     html = response.content.decode("utf-8")
-    cta_texts = _get_cta_texts_on_page(html)
+    cta_texts = get_cta_texts_by_uid(html)
 
     label = LABEL_BEARING[uid]
     cta_text = cta_texts.get(uid)

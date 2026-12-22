@@ -132,12 +132,13 @@ def intro_conditional_page(minimal_site) -> FreeFormPage2026:
 
 
 @pytest.mark.django_db
-def test_conditional_display_blocks(index_page, rf):
+@pytest.mark.parametrize("is_preview", (False, True))
+def test_conditional_display_blocks(index_page, rf, is_preview):
     variants = get_conditional_display_variants()
     page = get_conditional_display_test_page()
 
     request = rf.get(page.get_full_url())
-    response = page.serve(request)
+    response = page.make_preview_request(request, page.default_preview_mode) if is_preview else page.serve(request)
     assert response.status_code == 200
 
     soup = BeautifulSoup(response.content, "html.parser")
@@ -184,6 +185,11 @@ def test_conditional_display_blocks(index_page, rf):
         if not has_any_condition:
             assert wrappers == [], f"Block {index}: expected no conditional-display wrappers, got {len(wrappers)}"
             continue
+
+        # Previews label every wrapper with its condition, so editors can see what each block is shown to
+        for wrapper in wrappers:
+            assert ("is-preview" in wrapper["class"]) is is_preview, f"Block {index}: 'is-preview' class should be {is_preview}"
+            assert wrapper.has_attr("data-preview-conditions") is is_preview, f"Block {index}: preview label should be {is_preview}"
 
         wrapper_classes = {cls for wrapper in wrappers for cls in wrapper.get("class", [])}
 

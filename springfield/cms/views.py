@@ -5,7 +5,7 @@
 import logging
 
 from django.conf import settings
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponsePermanentRedirect, HttpResponseRedirect
 
 from wagtail.models import Locale as WagtailLocale, Site
 
@@ -67,7 +67,7 @@ def _serve_fallback_page(request, lang_prefix, sub_path, fallback_locales):
 
     View-restricted pages are never transparently served; they redirect to the
     fallback locale's URL for the same path, so Wagtail's restriction enforcement
-    fires there.
+    fires there. A URL missing only its trailing slash gets a 301 to the slashed alias URL.
     """
     route_result = route_fallback_page_for_locale(request=request, locale_code=lang_prefix, url_path=sub_path)
     if not route_result:
@@ -76,6 +76,9 @@ def _serve_fallback_page(request, lang_prefix, sub_path, fallback_locales):
     page, args, kwargs = route_result
     if page.get_view_restrictions():
         return HttpResponseRedirect(f"/{fallback_locales[lang_prefix]}/{sub_path}")
+
+    if settings.APPEND_SLASH and not request.path.endswith("/"):
+        return HttpResponsePermanentRedirect(request.get_full_path(force_append_slash=True))
 
     request.content_locale = fallback_locales[lang_prefix]
     # Note: we intentionally do NOT call translation.activate(request.content_locale)

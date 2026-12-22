@@ -126,3 +126,11 @@
 
 # Enterprise program name
 -brand-name-firefox-professional-support = Firefox Professional Support
+
+## Huawei products
+
+-brand-name-huawei-appgallery = Huawei AppGallery
+
+## Xiaomi products
+
+-brand-name-xiaomi-getapps = Xiaomi GetApps

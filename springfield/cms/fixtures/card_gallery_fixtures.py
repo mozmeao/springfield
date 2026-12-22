@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from springfield.cms.fixtures.base_fixtures import get_flare_blocks_docs_page, get_image_variants, get_or_create_page, get_placeholder_images
+from springfield.cms.fixtures.block_factories import show_to_value
 from springfield.cms.fixtures.button_fixtures import get_button_variants
 from springfield.cms.models import FreeFormPage2026
 
@@ -14,6 +15,7 @@ def get_card_gallery_variants() -> list[dict]:
         {
             "type": "card_gallery",
             "value": {
+                "show_to": show_to_value(),
                 "heading": {
                     "superheading_text": "",
                     "heading_text": '<p data-block-key="2026cg1h">Card Gallery</p>',
@@ -42,13 +44,14 @@ def get_card_gallery_variants() -> list[dict]:
                     "headline": '<p data-block-key="2026cg1ch">Callout Card</p>',
                     "description": '<p data-block-key="2026cg1cd">The smallest card: a heading and text only, no icon, image, or button.</p>',
                 },
-                "cta": [],
+                "buttons": [],
             },
             "id": "2026cg01-0000-0000-0000-000000000001",
         },
         {
             "type": "card_gallery",
             "value": {
+                "show_to": show_to_value(firefox="is-firefox"),
                 "heading": {
                     "superheading_text": '<p data-block-key="2026cg2sp">Firefox 2026</p>',
                     "heading_text": '<p data-block-key="2026cg2h">Card Gallery with Superheadings</p>',
@@ -75,13 +78,14 @@ def get_card_gallery_variants() -> list[dict]:
                     "headline": '<p data-block-key="2026cg2ch">Callout Card with Superheading</p>',
                     "description": '<p data-block-key="2026cg2cd">Callout card with superheading.</p>',
                 },
-                "cta": [buttons["ghost"]],
+                "buttons": [buttons["ghost"]],
             },
             "id": "2026cg01-0000-0000-0000-000000000002",
         },
         {
             "type": "card_gallery",
             "value": {
+                "show_to": show_to_value(),
                 "heading": {
                     "superheading_text": "",
                     "heading_text": '<p data-block-key="2026cg3h">Card Gallery without Buttons</p>',
@@ -108,7 +112,7 @@ def get_card_gallery_variants() -> list[dict]:
                     "headline": '<p data-block-key="2026cg3ch">Callout Card - No Superheading</p>',
                     "description": '<p data-block-key="2026cg3cd">Callout card without superheading.</p>',
                 },
-                "cta": [],
+                "buttons": [],
             },
             "id": "2026cg01-0000-0000-0000-000000000003",
         },

@@ -6,7 +6,7 @@ import logging
 from unittest import mock
 
 from django.http import Http404
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
 import pytest
@@ -124,3 +124,20 @@ def test_submit_page_translation_no_select_all_except_aliases_checkbox(admin_cli
 
     select_all_except_aliases = soup.select_one("input#id_select_all_except_aliases")
     assert select_all_except_aliases is None
+
+
+@override_settings(FALLBACK_LOCALES={"pt-PT": "pt-BR"})
+def test_wagtail_serve_with_locale_fallback_alias_locale_url_path_without_trailing_slash(
+    rf: RequestFactory,
+    tiny_localized_site: None,
+) -> None:
+    # An alias locale with no Locale record is served before Wagtail, and must canonicalise the same way
+    assert not Locale.objects.filter(language_code="pt-PT").exists()
+    pt_br_page = SimpleRichTextPage.objects.get(locale__language_code="pt-BR", slug="child-page")
+    pt_pt_url = pt_br_page.url.replace("pt-BR", "pt-PT")
+    request = rf.get(f"{pt_pt_url.rstrip('/')}?utm_source=test")
+
+    response = wagtail_serve_with_locale_fallback(request, pt_pt_url.removeprefix("/pt-PT/").rstrip("/"))
+
+    assert response.status_code == 301
+    assert response.headers["Location"] == f"{pt_pt_url}?utm_source=test"
