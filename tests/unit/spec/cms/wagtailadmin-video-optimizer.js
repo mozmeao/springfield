@@ -20,14 +20,9 @@ import {
 import {
     BROWSER_VIDEO_ENCODER,
     MAX_FRAME_RATE,
-    PROBE_FRAME_COUNT,
-    PROBE_FRAME_RATE,
-    PROBE_HEIGHT,
-    PROBE_WIDTH,
     VideoOptimizerError,
     WEB_READY_BUDGET_BYTES,
     convertVideo,
-    encodeProbeClip,
     getOutputDimensions,
     getOutputFrameRate,
     getOutputName,
@@ -40,6 +35,12 @@ import {
 // machine; the headroom covers a slower CI runner.
 const ENCODE_TIMEOUT_MS = 180000;
 
+const SOURCE_CLIP_WIDTH = 160;
+const SOURCE_CLIP_HEIGHT = 120;
+const SOURCE_CLIP_FRAME_COUNT = 5;
+const SOURCE_CLIP_FRAME_RATE = 5;
+const PORTRAIT_CLIP_WIDTH = SOURCE_CLIP_HEIGHT;
+const PORTRAIT_CLIP_HEIGHT = SOURCE_CLIP_WIDTH;
 const SOURCE_CLIP_AUDIO_SAMPLE_RATE = 48000;
 
 function buildToneAudioBuffer() {
@@ -66,15 +67,15 @@ function buildToneAudioBuffer() {
  * container, or `clipWidth` and `clipHeight` to shoot it portrait.
  */
 async function encodeSourceClip({
-    frameRate = PROBE_FRAME_RATE,
-    frameCount = PROBE_FRAME_COUNT,
+    frameRate = SOURCE_CLIP_FRAME_RATE,
+    frameCount = SOURCE_CLIP_FRAME_COUNT,
     alpha = 'discard',
     backgroundFillStyle = '#000000',
     barFillStyle = '#ffffff',
     hasAudioTrack = false,
     outputFormat = new WebMOutputFormat(),
-    clipWidth = PROBE_WIDTH,
-    clipHeight = PROBE_HEIGHT
+    clipWidth = SOURCE_CLIP_WIDTH,
+    clipHeight = SOURCE_CLIP_HEIGHT
 } = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = clipWidth;
@@ -213,30 +214,6 @@ const getClipAudioTrack = (clip) =>
     }).getPrimaryAudioTrack();
 
 describe('wagtailadmin-video-optimizer.js', function () {
-    describe('encodeProbeClip', function () {
-        it(
-            'encodes a webm clip that re-opens with every frame it was given',
-            async function () {
-                const clip = await encodeProbeClip();
-
-                const clipInput = new Input({
-                    source: new BlobSource(clip),
-                    formats: ALL_FORMATS
-                });
-                const videoTrack = await clipInput.getPrimaryVideoTrack();
-                const packetStats = await videoTrack.computePacketStats();
-
-                expect(videoTrack.displayWidth).toBe(PROBE_WIDTH);
-                expect(videoTrack.displayHeight).toBe(PROBE_HEIGHT);
-                expect(packetStats.packetCount).toBe(PROBE_FRAME_COUNT);
-                // Zero bits per second would mean the packets are empty:
-                // counted by the container, but carrying no encoded pixels.
-                expect(packetStats.averageBitrate).toBeGreaterThan(0);
-            },
-            ENCODE_TIMEOUT_MS
-        );
-    });
-
     describe('isAlreadyWebReady', function () {
         const webReadyVideo = {
             codec: 'vp9',
@@ -391,9 +368,12 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 const metadata = await readSourceMetadata(sourceFile);
 
                 expect(metadata.codec).toBe('vp9');
-                expect(metadata.width).toBe(PROBE_WIDTH);
-                expect(metadata.height).toBe(PROBE_HEIGHT);
-                expect(metadata.frameRate).toBeCloseTo(PROBE_FRAME_RATE, 1);
+                expect(metadata.width).toBe(SOURCE_CLIP_WIDTH);
+                expect(metadata.height).toBe(SOURCE_CLIP_HEIGHT);
+                expect(metadata.frameRate).toBeCloseTo(
+                    SOURCE_CLIP_FRAME_RATE,
+                    1
+                );
                 expect(metadata.size).toBe(sourceFile.size);
                 expect(metadata.canBeTransparent).toBe(false);
                 expect(metadata.isWebMContainer).toBe(true);
@@ -457,16 +437,23 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 expect(result.blob instanceof Blob).toBe(true);
                 expect(result.blob.type).toBe('video/webm');
                 expect(result.blob.size).toBeGreaterThan(0);
-                expect(result.width).toBe(PROBE_WIDTH);
-                expect(result.height).toBe(PROBE_HEIGHT);
+                expect(result.width).toBe(SOURCE_CLIP_WIDTH);
+                expect(result.height).toBe(SOURCE_CLIP_HEIGHT);
 
                 const videoTrack = await getClipVideoTrack(result.blob);
                 const packetStats = await videoTrack.computePacketStats();
 
                 expect(await videoTrack.getCodec()).toBe('vp9');
-                expect(await videoTrack.getDisplayWidth()).toBe(PROBE_WIDTH);
-                expect(await videoTrack.getDisplayHeight()).toBe(PROBE_HEIGHT);
-                expect(packetStats.packetCount).toBe(PROBE_FRAME_COUNT);
+                expect(await videoTrack.getDisplayWidth()).toBe(
+                    SOURCE_CLIP_WIDTH
+                );
+                expect(await videoTrack.getDisplayHeight()).toBe(
+                    SOURCE_CLIP_HEIGHT
+                );
+                expect(packetStats.packetCount).toBe(SOURCE_CLIP_FRAME_COUNT);
+                // Zero bits per second would mean the packets are empty:
+                // counted by the container, but carrying no encoded pixels.
+                expect(packetStats.averageBitrate).toBeGreaterThan(0);
             },
             ENCODE_TIMEOUT_MS
         );
@@ -563,19 +550,19 @@ describe('wagtailadmin-video-optimizer.js', function () {
             async function () {
                 const result = await convertVideo(
                     buildSourceFile(opaqueClip, 'sample_animation.mov'),
-                    { maxLongEdge: PROBE_WIDTH / 2 }
+                    { maxLongEdge: SOURCE_CLIP_WIDTH / 2 }
                 );
 
-                expect(result.width).toBe(PROBE_WIDTH / 2);
-                expect(result.height).toBe(PROBE_HEIGHT / 2);
+                expect(result.width).toBe(SOURCE_CLIP_WIDTH / 2);
+                expect(result.height).toBe(SOURCE_CLIP_HEIGHT / 2);
 
                 const videoTrack = await getClipVideoTrack(result.blob);
 
                 expect(await videoTrack.getDisplayWidth()).toBe(
-                    PROBE_WIDTH / 2
+                    SOURCE_CLIP_WIDTH / 2
                 );
                 expect(await videoTrack.getDisplayHeight()).toBe(
-                    PROBE_HEIGHT / 2
+                    SOURCE_CLIP_HEIGHT / 2
                 );
             },
             ENCODE_TIMEOUT_MS
@@ -621,8 +608,8 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 outputFormat: new Mp4OutputFormat()
             });
             portraitClip = await encodeSourceClip({
-                clipWidth: PROBE_HEIGHT,
-                clipHeight: PROBE_WIDTH,
+                clipWidth: PORTRAIT_CLIP_WIDTH,
+                clipHeight: PORTRAIT_CLIP_HEIGHT,
                 frameRate: 30,
                 frameCount: 30
             });
@@ -771,7 +758,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
                     encoder.conversionOptions[0].maxLongEdge
                 ).toBeUndefined();
                 expect(encoder.conversionOptions[1].maxLongEdge).toBe(
-                    PROBE_WIDTH / 2
+                    SOURCE_CLIP_WIDTH / 2
                 );
                 expect(encoder.conversionOptions[0].onProgress).toBe(
                     reportProgress
@@ -798,7 +785,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 );
 
                 expect(encoder.conversionOptions[1].maxLongEdge).toBe(
-                    PROBE_WIDTH / 2
+                    PORTRAIT_CLIP_HEIGHT / 2
                 );
             },
             ENCODE_TIMEOUT_MS

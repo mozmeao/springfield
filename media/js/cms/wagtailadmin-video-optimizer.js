@@ -12,7 +12,6 @@ import {
     ALL_FORMATS,
     BlobSource,
     BufferTarget,
-    CanvasSource,
     Conversion,
     Input,
     Output,
@@ -38,13 +37,6 @@ export class VideoOptimizerError extends Error {
 export const WEB_READY_BUDGET_BYTES = 1024 * 1024;
 export const MAX_FRAME_RATE = 15;
 export const MAX_LONG_EDGE = 1920;
-
-export const PROBE_WIDTH = 160;
-export const PROBE_HEIGHT = 120;
-export const PROBE_FRAME_COUNT = 5;
-export const PROBE_FRAME_RATE = 5;
-const PROBE_QUANTIZER = 40;
-const PROBE_BITRATE_BITS_PER_SECOND = 200000;
 
 // The lowest quantizer whose output fits WEB_READY_BUDGET_BYTES. Chrome 158
 // scales VP9 quantizers over 0-255 and encodes a 1400x674 60 fps 1,564 KB
@@ -129,79 +121,6 @@ export function getOutputName(originalName, outputHasAlpha) {
     const withoutExtension = originalName.replace(/\.[^.]*$/, '');
     const baseName = withoutExtension.replace(TRAILING_ALPHA_MARKER, '');
     return `${baseName}${outputHasAlpha ? '-alpha' : ''}.webm`;
-}
-
-/**
- * Encodes a few synthetic frames to a WebM blob, then re-encodes that blob.
- *
- * Throws an error if the browser has no VP9 encoder, or if either encode fails.
- */
-export async function encodeProbeClip() {
-    if (!(await canEncodeVideo(VIDEO_CODEC))) {
-        throw new Error('This browser cannot encode VP9 video.');
-    }
-
-    const quality = new Quality({
-        quantizer: PROBE_QUANTIZER,
-        bitrate: PROBE_BITRATE_BITS_PER_SECOND
-    });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = PROBE_WIDTH;
-    canvas.height = PROBE_HEIGHT;
-    const drawingContext = canvas.getContext('2d');
-
-    const muxedOutput = new Output({
-        format: new WebMOutputFormat(),
-        target: new BufferTarget()
-    });
-    const canvasSource = new CanvasSource(canvas, {
-        codec: VIDEO_CODEC,
-        quality
-    });
-    muxedOutput.addVideoTrack(canvasSource, { frameRate: PROBE_FRAME_RATE });
-    await muxedOutput.start();
-
-    for (let frameNumber = 0; frameNumber < PROBE_FRAME_COUNT; frameNumber++) {
-        drawingContext.fillStyle = '#000000';
-        drawingContext.fillRect(0, 0, PROBE_WIDTH, PROBE_HEIGHT);
-        // The bar moves between frames so the encoder has motion to compress.
-        drawingContext.fillStyle = '#ffffff';
-        drawingContext.fillRect(frameNumber * 20, 0, 20, PROBE_HEIGHT);
-        await canvasSource.add(
-            frameNumber / PROBE_FRAME_RATE,
-            1 / PROBE_FRAME_RATE
-        );
-    }
-
-    await muxedOutput.finalize();
-    const muxedClip = new Blob([muxedOutput.target.buffer], {
-        type: 'video/webm'
-    });
-
-    // Re-opening the muxed clip runs the demux-and-convert path, which reaches
-    // the encoder through Conversion rather than through CanvasSource. The
-    // frameRate and quality options below are what make this an encode: drop
-    // them and Conversion copies the encoded packets across untouched.
-    const convertedOutput = new Output({
-        format: new WebMOutputFormat(),
-        target: new BufferTarget()
-    });
-    const conversion = await Conversion.init({
-        input: new Input({
-            source: new BlobSource(muxedClip),
-            formats: ALL_FORMATS
-        }),
-        output: convertedOutput,
-        video: {
-            codec: VIDEO_CODEC,
-            frameRate: PROBE_FRAME_RATE,
-            quality
-        }
-    });
-    await conversion.execute();
-
-    return new Blob([convertedOutput.target.buffer], { type: 'video/webm' });
 }
 
 // Rounding up keeps a file a byte over the budget from printing as the budget.
@@ -376,7 +295,7 @@ const getWebMFileName = (originalName) =>
 async function getWebReadyVideo(file, { onProgress, encoder }) {
     const sourceMetadata = await readSourceMetadata(file);
     // Re-encoding an already-optimised VP9 file inflates it: 135 KB in,
-    // 157 KB out. A file cut by hand leaves here, so the encoder probe below
+    // 157 KB out. A file cut by hand leaves here, so the support check below
     // must not get the chance to reject it.
     const isSubmittableAsIs =
         sourceMetadata.isWebMContainer && isAlreadyWebReady(sourceMetadata);
