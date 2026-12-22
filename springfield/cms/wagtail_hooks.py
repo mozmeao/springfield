@@ -245,6 +245,24 @@ def image_inline_edit_js():
 
 
 @hooks.register("insert_global_admin_js")
+def video_optimizer_js():
+    """Script that converts a picked video to a web-ready WebM before it is uploaded.
+
+    Only the small init script loads on every admin page. It injects the encoder
+    bundle once a video upload form is on the page, and takes that bundle's URL from
+    the global below because a static file cannot build a hashed static URL itself.
+    """
+    # `<` is escaped so a static URL containing "</script>" can't break out of the
+    # tag — json.dumps() does not do this itself.
+    bundle_url = json.dumps(static("js/wagtailadmin-video-optimizer.js")).replace("<", "\\u003c")
+    return format_html(
+        '<script>window.VIDEO_OPTIMIZER_BUNDLE_URL = {};</script><script src="{}"></script>',
+        mark_safe(bundle_url),
+        static("js/wagtailadmin-video-optimizer-init.js"),
+    )
+
+
+@hooks.register("insert_global_admin_js")
 def mark_locale_roles_in_admin():
     """Adds role badges next to locale names on the locales list page.
 
