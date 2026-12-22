@@ -8,7 +8,7 @@
 
 const { defineConfig } = require('@playwright/test');
 const baseConfig = require('./playwright.config');
-const { CMS_ADMIN_STORAGE_STATE } = require('./specs/cms/cms-admin-session');
+const { CMS_ADMIN_STORAGE_STATE } = require('./cms/cms-admin-session');
 
 /* These specs sign in to the CMS admin. Putting the signed-in storage state in
  * the default config's `use` block would run every other spec signed in too. */
@@ -25,7 +25,9 @@ function getSignedInProject(projectName) {
 
 module.exports = defineConfig({
     ...baseConfig,
-    testDir: './specs/cms',
+    /* These specs sit outside `specs/`, which the default config collects.
+     * That config sets up no signed-in session, so collecting them there fails every one. */
+    testDir: './cms',
     /* A software video encode takes the machine the Django server runs on. */
     workers: 2,
     projects: [

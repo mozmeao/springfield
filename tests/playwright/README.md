@@ -82,7 +82,7 @@ The visual regression config (`playwright.visual-regression.config.js`) extends 
 
 ### CMS admin tests
 
-Signed-in tests of the Wagtail admin, in `specs/cms/`. They cover the browser-side video conversion that runs on both media upload surfaces, so they run across Chromium, Firefox, and WebKit.
+Signed-in tests of the Wagtail admin, in `cms/`, outside `specs/` so the default config never collects them. They cover the browser-side video conversion that runs on both media upload surfaces, so they run across Chromium, Firefox, and WebKit.
 
 ```sh
 docker compose -f ../../docker-compose.yml run --rm playwright-cms
