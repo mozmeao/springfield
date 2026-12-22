@@ -9,6 +9,7 @@ import re
 import time
 from copy import deepcopy
 from decimal import Decimal
+from fractions import Fraction
 from io import BytesIO
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
@@ -39,7 +40,7 @@ from pygments.util import ClassNotFound
 from wagtail import blocks
 from wagtail.admin.telepath import register
 from wagtail.blocks import StructBlockValidationError
-from wagtail.blocks.stream_block import StreamBlockAdapter
+from wagtail.blocks.stream_block import StreamBlockAdapter, StreamValue
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.models import Collection
 from wagtail.snippets.blocks import SnippetChooserBlock
@@ -47,7 +48,6 @@ from wagtail.templatetags.wagtailcore_tags import richtext
 from wagtail.utils.file import hash_filelike
 from wagtail_link_block.blocks import LinkBlock, URLValue
 from wagtail_localize.segments import StringSegmentValue
-from wagtail_localize.segments.ingest import StreamFieldSegmentsWriter
 from wagtail_thumbnail_choice_block import ThumbnailChoiceBlock
 from wagtailmedia.blocks import VideoChooserBlock
 
@@ -284,13 +284,7 @@ BUTTON_THEMES = [BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_GHOST, BUTTON_GOLD, BU
 
 def validate_animation_url(value):
     if value and "assets.mozilla.net" not in value:
-        raise ValidationError("Please provide a valid assets.mozilla.net URL for the animation.")
-    return value
-
-
-def validate_video_url(value):
-    if value and not is_youtube_url(value) and "assets.mozilla.net" not in value:
-        raise ValidationError("Please provide a valid YouTube or assets.mozilla.net URL for the video.")
+        raise ValidationError("Please provide a valid assets.mozilla.net URL.")
     return value
 
 
@@ -348,6 +342,7 @@ def get_or_create_youtube_poster(video_id, alt):
     """Return YouTube's thumbnail for `video_id` from the YouTube Thumbnails collection, downloading it the first time.
 
     Stored locally so that visitors never request anything from YouTube before they play the video.
+    A download is stored before this returns, so a save that fails on another field doesn't fetch it again.
     Raises YouTubeThumbnailUnavailable when there is none to use.
     """
     # Inline because springfield.cms.models imports this module.
@@ -629,11 +624,65 @@ class RequireAltTextMixin(blocks.StructBlock):
 
 
 class VideoSourceValue(blocks.StructValue):
+    """A Video or Animation block's value."""
+
+    @property
+    def chosen_source(self) -> StreamValue.StreamChild | None:
+        source = self["source"]
+        return source[0] if len(source) else None
+
+    @property
+    def chosen_source_fields(self) -> blocks.StructValue | None:
+        """
+        Return the chosen source's own fields by reference, or None when no source is chosen.
+
+        Assigning to the fields returned here writes through to the block.
+        """
+        source = self.chosen_source
+        return source.value if source else None
+
     @property
     def source_url(self) -> str:
-        """The URL the video plays from: the uploaded file when there is one, otherwise the linked video."""
-        video_file = self.get("video_file")
-        return video_file.url if video_file else self.get("video_url")
+        """The URL the video plays from, or an empty string when there is nothing to play."""
+        source = self.chosen_source
+        if source is None:
+            return ""
+        if source.block_type == "upload":
+            video_file = source.value["video_file"]
+            # Deleting the video from Media leaves the chooser resolving to None.
+            return video_file.url if video_file else ""
+        return source.value["video_url"]
+
+    @property
+    def poster(self) -> SpringfieldImage | None:
+        """The image shown before the video plays."""
+        source = self.chosen_source
+        return source.value["poster"] if source else None
+
+    @property
+    def is_uploaded_file(self) -> bool:
+        """Whether the video is served from Media rather than linked from elsewhere."""
+        source = self.chosen_source
+        return source is not None and source.block_type == "upload"
+
+    @property
+    def is_youtube(self) -> bool:
+        """Whether the video plays in YouTube's embedded player rather than the browser's."""
+        source = self.chosen_source
+        return source is not None and source.block_type == "youtube"
+
+    def get_video_id(self) -> str:
+        """The id YouTube's embedded player needs, or an empty string for any other source."""
+        source = self.chosen_source
+        if source is None or source.block_type != "youtube":
+            return ""
+        return get_youtube_video_id(source.value["video_url"]) or ""
+
+
+def get_raw_video_source_fields(value: dict) -> dict:
+    """The chosen source's stored fields in a raw Video or Animation block value, or an empty dict when no source is chosen."""
+    source = value.get("source") or []
+    return source[0]["value"] if source else {}
 
 
 class UploadedVideoChooserBlock(VideoChooserBlock):
@@ -646,49 +695,118 @@ class UploadedVideoChooserBlock(VideoChooserBlock):
         return []
 
 
-class VideoSourceMixin(blocks.StructBlock):
-    """Requires the block's video to come from exactly one of its `video_file` and `video_url` fields.
+VIDEO_POSTER_HELP = "Shown before the video plays."
+ALPHA_WEBM_HELP = "A file whose name ends in -alpha.webm renders with transparency."
 
-    `video_file` is a video from the media library, which only takes WebM videos. A block that may
-    be saved without a video sets `video_required` to False. A draft may be saved without a video.
-    """
 
-    video_required = True
+class YouTubeSourceBlock(blocks.StructBlock):
+    video_url = blocks.URLBlock(
+        label="YouTube URL",
+        help_text="A link such as https://www.youtube.com/watch?v=VIDEO_ID.",
+        validators=[validate_youtube_url],
+    )
+    poster = ImageChooserBlock(
+        required=False,
+        label="Poster image",
+        help_text=(
+            f"Optional. {VIDEO_POSTER_HELP} Leave this empty to use YouTube's own thumbnail, "
+            "which is added to the YouTube Thumbnails collection when you save."
+        ),
+    )
 
     def clean(self, value: blocks.StructValue) -> blocks.StructValue:
+        """
+        Validate the link and fill an empty poster with the video's YouTube thumbnail.
+
+        A draft saves without a poster. Publishing reports an error when the thumbnail can't be stored.
+        """
+        cleaned = super().clean(value)
         try:
-            cleaned = super().clean(value)
-            errors = {}
-        except StructBlockValidationError as exc:
-            # Keep validating, so the editor sees every error at once.
-            cleaned = value
-            errors = dict(exc.block_errors)
-
-        video_file = cleaned.get("video_file")
-        video_url = cleaned.get("video_url")
-        message = None
-        if video_file and video_url:
-            message = "Use either an uploaded video or a video URL, not both."
-        elif self.video_required and not self.is_deferred_validation and not video_file and not video_url:
-            message = "Upload a video or enter a video URL."
-
-        if message:
-            errors.setdefault("video_file", ValidationError(message))
-        if errors:
-            raise StructBlockValidationError(block_errors=errors)
+            cleaned["poster"] = self.get_or_create_poster(cleaned)
+        except YouTubeThumbnailUnavailable as exc:
+            cleaned["poster"] = None
+            if not self.is_deferred_validation:
+                raise StructBlockValidationError(block_errors={"poster": ValidationError(str(exc))}) from exc
         return cleaned
 
-    def restore_translated_segments(self, value: blocks.StructValue, segments: list) -> blocks.StructValue:
-        """Apply translated segments to a block, leaving out a `video_url` override when an uploaded video is set.
-
-        An override saved this way skips `clean()`, and would leave the block with both a file and a URL.
-        """
-        if value.get("video_file"):
-            segments = [segment for segment in segments if segment.path.split(".")[0] != "video_url"]
-        return StreamFieldSegmentsWriter(field=None, src_locale=None, tgt_locale=None).handle_struct_block(value, segments)
+    @staticmethod
+    def get_or_create_poster(value: blocks.StructValue) -> SpringfieldImage | None:
+        """Return the poster to show: the editor's own image, or else the YouTube video's thumbnail."""
+        poster = value["poster"]
+        if poster and get_stored_thumbnail_video_id(poster) is None:
+            return poster
+        video_id = get_youtube_video_id(value["video_url"])
+        # An empty alt titles the stored thumbnail after the video id, because the alt text sits on the parent block.
+        return get_or_create_youtube_poster(video_id, "") if video_id else None
 
     class Meta:
-        value_class = VideoSourceValue
+        label = "YouTube"
+        icon = "media"
+        form_classname = "compact-form struct-block"
+
+
+class AssetLinkSourceBlock(blocks.StructBlock):
+    video_url = blocks.URLBlock(
+        label="Video URL",
+        help_text=f"A link to a WebM video on assets.mozilla.net. {ALPHA_WEBM_HELP}",
+        validators=[validate_animation_url],
+    )
+    poster = ImageChooserBlock(label="Poster image", help_text=VIDEO_POSTER_HELP)
+
+    class Meta:
+        label = "assets.mozilla.net link"
+        icon = "link"
+        form_classname = "compact-form struct-block"
+
+
+class UploadedVideoSourceBlock(blocks.StructBlock):
+    video_file = UploadedVideoChooserBlock(
+        label="Video file",
+        help_text=f"Choose a WebM video from Media, or upload a new one. {ALPHA_WEBM_HELP}",
+    )
+    poster = ImageChooserBlock(label="Poster image", help_text=VIDEO_POSTER_HELP)
+
+    class Meta:
+        label = "Video upload"
+        icon = "upload"
+        form_classname = "compact-form struct-block"
+
+
+class VideoSourceBlock(blocks.StreamBlock):
+    youtube = YouTubeSourceBlock()
+    asset_link = AssetLinkSourceBlock()
+    upload = UploadedVideoSourceBlock()
+
+    class Meta:
+        label = "Where the video lives"
+        # No min_num: it would make Wagtail render "The minimum number of items is 1"
+        # as soon as the block is added. `required` reports an empty selector on save instead.
+        max_num = 1
+        form_classname = "video-source-selector"
+
+
+class AnimationSourceBlock(blocks.StreamBlock):
+    """The video selector without YouTube, whose embedded player can't be muted or looped."""
+
+    asset_link = AssetLinkSourceBlock()
+    upload = UploadedVideoSourceBlock()
+
+    class Meta:
+        label = "Where the animation lives"
+        max_num = 1
+        form_classname = "video-source-selector"
+
+
+def build_video_block_value(block: blocks.StructBlock, source_type: str, source_fields: dict, block_fields: dict) -> VideoSourceValue:
+    """
+    Return a Video or Animation block value holding one chosen source.
+
+    For code that builds blocks outside the admin. `source_fields` and `block_fields` hold
+    images and media objects themselves, where `to_python` takes their ids. Children left
+    out of `block_fields` take their defaults.
+    """
+    source = StreamValue(block.child_blocks["source"], [(source_type, source_fields, str(uuid4()))])
+    return block.normalize({**block.get_default(), "source": source, **block_fields})
 
 
 class IconPositionBlock(blocks.ChoiceBlock):
@@ -1540,7 +1658,7 @@ def MixedButtonsBlock(
     min_num: int,
     max_num: int,
     themes=BUTTON_THEMES,
-    label="Buttons",
+    label=None,
     template="cms/blocks/mixed-buttons.html",
     **kwargs,
 ):
@@ -1564,6 +1682,9 @@ def MixedButtonsBlock(
         VIDEO_MODAL_BUTTON_TYPE: VideoModalButtonBlock(themes=themes),
         REFERRAL_DOWNLOAD_BUTTON_TYPE: ReferralDownloadBlock(),
     }
+    if label is None:
+        # Code calls every list of buttons "buttons"; only editors see the singular.
+        label = "Button" if max_num == 1 else "Buttons"
     return blocks.StreamBlock(
         [(button_type, button_blocks[button_type]) for button_type in button_types],
         max_num=max_num,
@@ -1621,8 +1742,8 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
         )
 
         class Meta:
-            label = "Button Row"
-            label_format = "Button Row"
+            label = "Buttons with Layout"
+            label_format = "Buttons with Layout"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
                 children=["buttons", "supporting_text"],
@@ -2022,30 +2143,9 @@ class ImageCaptionBlock(blocks.StructBlock):
         )
 
 
-class VideoValue(VideoSourceValue):
-    def get_video_id(self):
-        return get_youtube_video_id(self.get("video_url")) or ""
-
-
-class VideoBlock(VideoSourceMixin, blocks.StructBlock):
-    video_file = UploadedVideoChooserBlock(
-        required=False,
-        label="Uploaded Video",
-        help_text="Choose a WebM video from Media or upload a new one. Use this or the Video URL.",
-    )
-    video_url = blocks.URLBlock(
-        required=False,
-        label="Video URL",
-        help_text="Link to a video from YouTube or assets.mozilla.net.",
-        validators=[validate_video_url],
-    )
+class VideoBlock(blocks.StructBlock):
+    source = VideoSourceBlock()
     alt = blocks.CharBlock(label="Alt Text", default="", help_text="Text for screen readers describing the video.")
-    poster = ImageChooserBlock(
-        required=False,
-        label="Poster image",
-        help_text="Displayed before the video is played. Leave empty on a YouTube video to use its thumbnail, "
-        "which is added to the YouTube Thumbnails collection when you save. Required for uploaded videos and assets.mozilla.net videos.",
-    )
     aspect_ratio = blocks.ChoiceBlock(
         choices=VIDEO_ASPECT_RATIO_CHOICES,
         default="",
@@ -2054,94 +2154,24 @@ class VideoBlock(VideoSourceMixin, blocks.StructBlock):
         help_text="Match this to the file's real dimensions so it isn't stretched or cropped. Leave as Default if already 16:9.",
     )
 
-    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
-        """Validate the video and fill in its poster: the editor's own image, or else the YouTube thumbnail.
-
-        A draft saves without a poster; one is required when the page is published.
-        """
-        errors = {}
-        try:
-            value = super().clean(value)
-        except StructBlockValidationError as exc:
-            errors.update(exc.block_errors)
-
-        if "video_url" not in errors and "video_file" not in errors:
-            try:
-                value["poster"] = self.get_or_create_poster(value)
-            except YouTubeThumbnailUnavailable as exc:
-                value["poster"] = None
-                poster_errors = {"poster": ValidationError(str(exc))}
-            else:
-                poster_errors = self.get_missing_poster_errors(value)
-            if not self.is_deferred_validation:
-                errors.update(poster_errors)
-
-        if errors:
-            raise StructBlockValidationError(block_errors=errors)
-        return value
-
-    @staticmethod
-    def get_or_create_poster(value):
-        """Return the poster to show: the editor's own image, or else the YouTube video's thumbnail, downloading and storing it if needed.
-
-        A thumbnail of the video the block used to show is swapped for the current video's. Returns
-        None when there's neither. The thumbnail is stored during validation, so if another field on
-        the page fails, the next save reuses it instead of downloading again.
-        Raises YouTubeThumbnailUnavailable when the thumbnail can't be stored.
-        """
-        poster = value["poster"]
-        if poster and get_stored_thumbnail_video_id(poster) is None:
-            return poster
-        video_id = get_youtube_video_id(value["video_url"])
-        return get_or_create_youtube_poster(video_id, value["alt"]) if video_id else None
-
-    @staticmethod
-    def get_missing_poster_errors(value: blocks.StructValue) -> dict[str, ValidationError]:
-        """Errors for a video that has no poster image."""
-        video_url = value["video_url"]
-        if value["poster"] or not (video_url or value["video_file"]):
-            return {}
-        if video_url and is_youtube_url(video_url):
-            return {
-                "video_url": ValidationError(
-                    "Couldn't find a video in this YouTube link, so there's no thumbnail to use. "
-                    "Use a link such as https://www.youtube.com/watch?v=VIDEO_ID, or choose a poster image."
-                )
-            }
-        return {"poster": ValidationError("Choose a poster image. Uploaded videos and videos from assets.mozilla.net need one.")}
-
     class Meta:
-        label = "Video"
-        label_format = "Video - {video_file}{video_url}"
+        label = "Video (with audio)"
+        # {source} reaches through the selector to the chosen source's first field, so a collapsed
+        # block still reads "Video - https://...".
+        label_format = "Video - {source}"
         template = "cms/blocks/video.html"
-        value_class = VideoValue
+        value_class = VideoSourceValue
+        form_layout = blocks.BlockGroup(children=["source", "alt"], settings=["aspect_ratio"])
 
 
 def AnimationBlock(required=True, *args, **kwargs):
-    class _AnimationBlock(VideoSourceMixin, blocks.StructBlock):
-        video_required = required
-
-        video_file = UploadedVideoChooserBlock(
-            required=False,
-            label="Uploaded Animation",
-            help_text="Choose a WebM video from Media or upload a new one. Use this or the Animation URL. "
-            "For transparent/alpha-channel webm, name the file with -alpha.webm",
-        )
-        video_url = blocks.URLBlock(
-            required=False,
-            label="Animation URL",
-            help_text="Link to a webm video from assets.mozilla.net. For transparent/alpha-channel webm, name the file with -alpha.webm",
-            validators=[validate_animation_url],
-        )
+    class _AnimationBlock(blocks.StructBlock):
+        source = AnimationSourceBlock(required=required)
         alt = blocks.CharBlock(
             required=required,
             default="",
             label="Alt Text",
             help_text="Text for screen readers describing the video.",
-        )
-        poster = ImageChooserBlock(
-            required=required,
-            help_text="Poster image displayed before the animation is played.",
         )
         playback = blocks.ChoiceBlock(
             choices=[
@@ -2163,9 +2193,14 @@ def AnimationBlock(required=True, *args, **kwargs):
         )
 
         class Meta:
-            label = "Animation"
-            label_format = "Animation - {video_file}{video_url}"
+            label = "Animation (no audio)"
+            label_format = "Animation - {source}"
             template = "cms/blocks/animation.html"
+            value_class = VideoSourceValue
+            form_layout = blocks.BlockGroup(
+                children=["source", "alt"],
+                settings=["playback", "show_pause_button", "aspect_ratio"],
+            )
 
     return _AnimationBlock(*args, **kwargs)
 
@@ -3047,6 +3082,41 @@ def CardBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
     return _CardBlock(*args, **kwargs)
 
 
+CARD_VIDEO_DEFAULT_ASPECT_RATIO = Fraction(17, 20)
+
+
+def get_full_width_media_aspect_ratio(card: blocks.StreamValue.StreamChild) -> Fraction | None:
+    """The width / height of the card's full width media, or None when the card has none or its shape is unknown."""
+    card_media = card.value["media"]
+    if not card_media or card_media[0].block_type != "media" or not card_media[0].value:
+        return None
+    media = card_media[0].value[0]
+    if media.block_type == "image":
+        image = media.value["image"]
+        return Fraction(image.width, image.height) if image else None
+    if media.block_type in ("video", "animation"):
+        aspect_ratio = media.value["aspect_ratio"]
+        return Fraction(aspect_ratio) if aspect_ratio else CARD_VIDEO_DEFAULT_ASPECT_RATIO
+    return None
+
+
+class CardsListValue(InnerHeadingsValue):
+    def get_media_aspect_ratio(self) -> str:
+        """The `width / height` all cards' full width media is shown at, or "" when any card lacks full width media.
+
+        "tallest" picks the narrowest ratio, so shorter media sit at the bottom with space above.
+        "smallest" picks the widest ratio, so taller media are cropped to it.
+        """
+        aspect_ratios = [get_full_width_media_aspect_ratio(card) for card in self["cards"]]
+        if not aspect_ratios or None in aspect_ratios:
+            return ""
+        if self["settings"]["image_alignment"] == "smallest":
+            aspect_ratio = max(aspect_ratios)
+        else:
+            aspect_ratio = min(aspect_ratios)
+        return f"{aspect_ratio.numerator} / {aspect_ratio.denominator}"
+
+
 def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
     """Factory function to create CardsListBlock with appropriate button types.
 
@@ -3084,6 +3154,16 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
             default=False,
             help_text="Display 2 cards wide on mobile",
         )
+        image_alignment = blocks.ChoiceBlock(
+            choices=[
+                ("tallest", "Tallest image"),
+                ("smallest", "Smallest image"),
+            ],
+            default="tallest",
+            help_text="When every card has full width media, line the media up to the tallest one, leaving space above "
+            "the shorter ones, or to the smallest one, cropping the taller ones. The light mode desktop images set the "
+            "shape, so give dark mode images the same shape.",
+        )
 
         class Meta:
             icon = "cog"
@@ -3100,7 +3180,7 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
         )
 
         class Meta:
-            value_class = InnerHeadingsValue
+            value_class = CardsListValue
             template = "cms/blocks/cards-list.html"
             label = "Cards List"
             label_format = "Cards List"
@@ -3715,12 +3795,11 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
             ],
             required=False,
         )
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(allow_uitour),
             min_num=0,
             max_num=1,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -4112,12 +4191,11 @@ def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
         media = MediaBlock(allow_tabs=allow_tabs, allow_referral_tabs=allow_referral_tabs, max_num=1)
         caption_title = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
         caption_description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(),
             min_num=0,
             max_num=2,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -4152,11 +4230,15 @@ class CardGalleryCallout(blocks.StructBlock):
 
 
 class CardGalleryBlock(SpringfieldStructBlock):
+    show_to = ConditionalDisplayBlock(
+        label="Show To",
+        help_text="Control which users can see this content block",
+    )
     heading = HeadingBlock()
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
     callout_card = CardGalleryCallout()
-    cta = MixedButtonsBlock(
+    buttons = MixedButtonsBlock(
         button_types=get_button_types(),
         min_num=0,
         max_num=1,
@@ -4167,6 +4249,10 @@ class CardGalleryBlock(SpringfieldStructBlock):
         template = "cms/blocks/sections/card-gallery.html"
         label = "Card Gallery"
         label_format = "{heading}"
+        form_layout = blocks.BlockGroup(
+            children=["heading", "main_card", "secondary_card", "callout_card", "buttons"],
+            settings=["show_to"],
+        )
 
 
 class HomeKitBannerSettings(blocks.StructBlock):

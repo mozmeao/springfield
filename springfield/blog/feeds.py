@@ -17,7 +17,6 @@ from wagtail.rich_text import expand_db_html
 
 from lib.l10n_utils.fluent import ftl
 from lib.l10n_utils.templatetags.helpers import get_locale
-from springfield.cms.blocks import is_youtube_url
 from springfield.cms.templatetags.cms_tags import alt_text, remove_p_tag
 
 FTL_FILES = ["blog/blog"]
@@ -70,11 +69,11 @@ def video_html(value):
     """A self-hosted video plays in the reader; a YouTube video is its poster, linked to YouTube."""
     url = value.source_url
     if not url:
-        # A deleted video document leaves the block without a source.
+        # An empty selector, or an uploaded video since deleted, leaves nothing to play.
         return ""
-    poster = value.get("poster")
+    poster = value.poster
     poster_rendition = feed_rendition(poster)
-    if not value.get("video_file") and is_youtube_url(url):
+    if value.is_youtube:
         if poster_rendition is None:
             return format_html('<p><a href="{}">{}</a></p>', url, value["alt"] or url)
         return image_html(poster, link_url=url, alt=value["alt"])
@@ -90,8 +89,8 @@ def media_html(stream):
             parts.append(image_html(child.value["image"], alt=alt_text(child.value["image_alt"], child.value["image"])))
         elif child.block_type == "video":
             parts.append(video_html(child.value))
-        elif child.block_type == "animation" and child.value.get("poster"):
-            parts.append(image_html(child.value["poster"], alt=child.value["alt"]))
+        elif child.block_type == "animation" and child.value.poster:
+            parts.append(image_html(child.value.poster, alt=child.value["alt"]))
     return mark_safe("".join(parts))
 
 

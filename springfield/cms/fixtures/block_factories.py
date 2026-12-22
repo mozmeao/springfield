@@ -178,7 +178,7 @@ def section(section_id, heading_text, content_blocks=None, subheading_text=""):
             "settings": {"show_to": SHOW_TO_ALL, "anchor_id": ""},
             "heading": heading_value(section_id, heading_text, subheading_text=subheading_text),
             "content": content_blocks or [],
-            "cta": [],
+            "buttons": [],
         },
         "id": section_id,
     }
@@ -307,9 +307,14 @@ def image_block(block_id, image_id, dark_mode_image_id=None):
 
 def animation_block(block_id, poster_image_id, show_pause_button=False):
     value = {
-        "video_url": ANIMATION_URL,
+        "source": [
+            {
+                "type": "asset_link",
+                "value": {"video_url": ANIMATION_URL, "poster": poster_image_id},
+                "id": f"{block_id}-source",
+            }
+        ],
         "alt": "Lorem ipsum animation.",
-        "poster": poster_image_id,
         "playback": "autoplay_loop",
     }
     if show_pause_button:
@@ -350,6 +355,16 @@ def icon_card(block_id, icon, content, headline=""):
         card_settings(),
         content_blocks,
         media=[{"type": "icon", "value": icon, "id": f"{block_id}-icon"}],
+    )
+
+
+def build_full_width_media_card(block_id, media):
+    """A Card showing ``media`` (one image, video or animation block) as its full width media."""
+    return card(
+        block_id,
+        card_settings(),
+        [card_content(block_id, "Card with full width media")],
+        media=[{"type": "media", "value": [media], "id": f"{block_id}-media"}],
     )
 
 
@@ -395,11 +410,16 @@ def testimonial_card(block_id, content, attribution, attribution_role, attributi
     }
 
 
-def cards_list(block_id, cards, container_width="", cards_per_row="", two_wide_xs=False):
+def cards_list(block_id, cards, container_width="", cards_per_row="", two_wide_xs=False, image_alignment="tallest"):
     return {
         "type": "cards_list",
         "value": {
-            "settings": {"container_width": container_width, "cards_per_row": cards_per_row, "two_wide_xs": two_wide_xs},
+            "settings": {
+                "container_width": container_width,
+                "cards_per_row": cards_per_row,
+                "two_wide_xs": two_wide_xs,
+                "image_alignment": image_alignment,
+            },
             "cards": cards,
         },
         "id": block_id,

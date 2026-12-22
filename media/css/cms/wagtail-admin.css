@@ -93,6 +93,17 @@
 }
 /* stylelint-enable */
 
+.video-source-selector:has([data-streamfield-child]:not([aria-hidden='true']))
+    .c-sf-add-button {
+    display: none;
+}
+
+.video-source-selector
+    .w-panel__controls
+    .button[data-streamfield-action='DUPLICATE'] {
+    display: none;
+}
+
 /* Image listing rows edited in place */
 .listing tr:has(.inline-edit-cell) td {
     vertical-align: top;

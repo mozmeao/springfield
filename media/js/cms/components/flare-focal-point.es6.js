@@ -5,7 +5,7 @@
  */
 
 // The CSP blocks inline style attributes, so focal points are set through the CSSOM.
-export default function setupBlogFocalPoints() {
+export default function setupFocalPoints() {
     document.querySelectorAll('[data-focal-point]').forEach((el) => {
         el.style.setProperty('--focal-point', el.dataset.focalPoint);
     });

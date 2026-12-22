@@ -88,7 +88,7 @@
         position: relative;
     }
 
-    .fl-referral-hub-page .fl-split-page-upper .fl-showcase-cta {
+    .fl-referral-hub-page .fl-split-page-upper .fl-showcase-buttons {
         display: block;
         inset-block-end: 0;
         inset-inline-start: 0;
@@ -97,7 +97,10 @@
         text-transform: uppercase;
     }
 
-    .fl-referral-hub-page .fl-split-page-upper .fl-showcase-cta a.fl-button {
+    .fl-referral-hub-page
+        .fl-split-page-upper
+        .fl-showcase-buttons
+        a.fl-button {
         background: rgba(58, 15, 110, 0.5);
         border-color: transparent;
         border-radius: var(--token-border-radius-lg)
@@ -107,7 +110,7 @@
         padding: var(--token-spacing-md) var(--token-spacing-2xl);
     }
 
-    .fl-referral-hub-page .fl-showcase-cta .fl-icon {
+    .fl-referral-hub-page .fl-showcase-buttons .fl-icon {
         block-size: 12px;
         inline-size: 12px;
     }

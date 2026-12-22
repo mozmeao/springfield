@@ -14,6 +14,9 @@ const devURL = /^https:\/\/dev.download.allizom.org/;
 const iTunesURL = /^https:\/\/itunes.apple.com/;
 const appStoreURL = /^https:\/\/apps.apple.com/;
 const playStoreURL = /^https:\/\/play.google.com/;
+// Hosts of MI_STORE_FIREFOX_LINK and HUAWEI_APPGALLERY_FIREFOX_LINK in settings.
+const xiaomiStoreURL = /^https:\/\/(global\.)?app\.mi\.com\//;
+const huaweiAppGalleryURL = /^https:\/\/appgallery\.huawei\.com\//;
 const msStoreUrl = /^https:\/\/apps.microsoft.com/;
 const msStoreUrl2 = /^ms-windows-store:\/\/pdp\//;
 // Captures the version directory, e.g. 146.0 or 146.0b3.
@@ -38,6 +41,8 @@ TrackProductDownload.isValidDownloadURL = (downloadURL) => {
             iTunesURL.test(downloadURL) ||
             appStoreURL.test(downloadURL) ||
             playStoreURL.test(downloadURL) ||
+            xiaomiStoreURL.test(downloadURL) ||
+            huaweiAppGalleryURL.test(downloadURL) ||
             msStoreUrl.test(downloadURL) ||
             msStoreUrl2.test(downloadURL) ||
             fenixApkURL.test(downloadURL)
@@ -194,6 +199,16 @@ TrackProductDownload.getEventFromUrl = (downloadURL) => {
             'android',
             'store',
             androidRelease
+        );
+    } else if (
+        xiaomiStoreURL.test(downloadURL) ||
+        huaweiAppGalleryURL.test(downloadURL)
+    ) {
+        eventObject = TrackProductDownload.getEventObject(
+            'firefox_mobile',
+            'android',
+            'store',
+            'release'
         );
     } else if (appStoreURL.test(downloadURL) || iTunesURL.test(downloadURL)) {
         const iosProduct = params.mz_pr ? params.mz_pr : 'unrecognized';

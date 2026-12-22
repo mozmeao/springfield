@@ -21,6 +21,7 @@ from wagtail.utils.file import hash_filelike
 from springfield.blog.fixtures.blog_fixtures import get_blog_index_page
 from springfield.blog.management.commands.fix_imported_blog_posts import Command, crop_to_widescreen
 from springfield.blog.models import BlogArticleAuthor, BlogArticlePage, BlogAuthor, BlogTag, BlogTopic, BlogTopicPage, HeroStyle, TaggedBlogArticle
+from springfield.cms.blocks import VideoBlock, build_video_block_value
 from springfield.cms.models import SpringfieldImage
 
 pytestmark = [pytest.mark.django_db]
@@ -77,8 +78,22 @@ def hqdefault_poster(video_id):
     )
 
 
-def video_block(video_id, poster, url=None):
-    return ("media", [("video", {"video_url": url or f"https://www.youtube.com/watch?v={video_id}", "alt": "Post title", "poster": poster})])
+def build_linked_video_block(source_type: str, video_url: str, poster: SpringfieldImage) -> tuple:
+    """A media block holding one body video that plays from a URL, ready to assign to a page's content."""
+    value = build_video_block_value(
+        VideoBlock(), source_type=source_type, source_fields={"video_url": video_url, "poster": poster}, block_fields={"alt": "Post title"}
+    )
+    return ("media", [("video", value)])
+
+
+def build_youtube_video_block(video_id: str, poster: SpringfieldImage) -> tuple:
+    """A body video as the importer made it: a YouTube source with the thumbnail it downloaded as the poster."""
+    return build_linked_video_block("youtube", f"https://www.youtube.com/watch?v={video_id}", poster)
+
+
+def build_asset_link_video_block(video_url: str, poster: SpringfieldImage) -> tuple:
+    """A body video playing a file on assets.mozilla.net rather than a YouTube link."""
+    return build_linked_video_block("asset_link", video_url, poster)
 
 
 @pytest.fixture
@@ -128,8 +143,9 @@ def latest(page):
 
 
 def poster_of(page, index=0):
+    """The poster of the page's nth body video, which lives on its chosen source."""
     videos = [child.value for block in page.content if block.block_type == "media" for child in block.value if child.block_type == "video"]
-    return videos[index]["poster"]
+    return videos[index].poster
 
 
 # -------------------------------------------------------------------------
@@ -141,7 +157,7 @@ def poster_of(page, index=0):
 def test_youtube_poster_swapped_for_the_widescreen_thumbnail_as_a_draft(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video("A video | #AskFirefox")})
     old = hqdefault_poster("abc")
-    post = make_post("post", content=[video_block("abc", old)])
+    post = make_post("post", content=[build_youtube_video_block("abc", old)])
     revisions_before = post.revisions.count()
 
     _, _, rows = run(tmp_path, "youtube-posters")
@@ -163,7 +179,7 @@ def test_youtube_poster_swapped_for_the_widescreen_thumbnail_as_a_draft(tmp_path
 def test_youtube_posters_dry_run_writes_nothing(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video()})
     old = hqdefault_poster("abc")
-    post = make_post("post", content=[video_block("abc", old)])
+    post = make_post("post", content=[build_youtube_video_block("abc", old)])
     revisions_before = post.revisions.count()
 
     stdout, _, rows = run(tmp_path, "youtube-posters", dry_run=True)
@@ -179,7 +195,7 @@ def test_youtube_posters_dry_run_writes_nothing(tmp_path, make_post):
 @responses.activate
 def test_youtube_posters_second_run_finds_nothing_to_do(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video()})
-    post = make_post("post", content=[video_block("abc", hqdefault_poster("abc"))])
+    post = make_post("post", content=[build_youtube_video_block("abc", hqdefault_poster("abc"))])
     run(tmp_path, "youtube-posters")
     revisions, images = post.revisions.count(), SpringfieldImage.objects.count()
 
@@ -194,7 +210,7 @@ def test_youtube_posters_second_run_finds_nothing_to_do(tmp_path, make_post):
 def test_youtube_poster_of_a_4_3_video_is_kept(tmp_path, make_post):
     mock_youtube({"old": {"title": "Old clip", "ratio": "4:3", "thumbnails": {"hqdefault": jpeg(HQ)}}})
     old = hqdefault_poster("old")
-    post = make_post("post", content=[video_block("old", old)])
+    post = make_post("post", content=[build_youtube_video_block("old", old)])
 
     _, _, rows = run(tmp_path, "youtube-posters")
 
@@ -206,7 +222,7 @@ def test_youtube_poster_of_a_4_3_video_is_kept(tmp_path, make_post):
 def test_youtube_poster_of_an_unknown_video_is_kept(tmp_path, make_post):
     mock_youtube({})
     old = hqdefault_poster("gone")
-    post = make_post("post", content=[video_block("gone", old)])
+    post = make_post("post", content=[build_youtube_video_block("gone", old)])
 
     _, _, rows = run(tmp_path, "youtube-posters")
 
@@ -225,7 +241,7 @@ def test_youtube_poster_of_an_unknown_video_is_kept(tmp_path, make_post):
 @responses.activate
 def test_youtube_poster_without_a_widescreen_thumbnail_is_a_16_9_crop(tmp_path, make_post, thumbnails, expected_size, source):
     mock_youtube({"abc": {"title": "A video", "thumbnails": thumbnails}})
-    post = make_post("post", content=[video_block("abc", hqdefault_poster("abc"))])
+    post = make_post("post", content=[build_youtube_video_block("abc", hqdefault_poster("abc"))])
 
     _, _, rows = run(tmp_path, "youtube-posters")
 
@@ -262,7 +278,7 @@ def test_youtube_poster_reuses_an_image_already_in_the_library(tmp_path, make_po
         title="Uploaded by hand", description="Alt", file=ContentFile(content, name="upload.jpg"), file_hash=hash_filelike(BytesIO(content))
     )
     mock_youtube({"abc": video})
-    post = make_post("post", content=[video_block("abc", hqdefault_poster("abc"))])
+    post = make_post("post", content=[build_youtube_video_block("abc", hqdefault_poster("abc"))])
 
     _, _, rows = run(tmp_path, "youtube-posters")
 
@@ -274,8 +290,8 @@ def test_youtube_poster_reuses_an_image_already_in_the_library(tmp_path, make_po
 def test_youtube_poster_shared_by_two_posts_is_created_once(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video()})
     old = hqdefault_poster("abc")
-    first = make_post("first", content=[video_block("abc", old)])
-    second = make_post("second", content=[video_block("abc", old)])
+    first = make_post("first", content=[build_youtube_video_block("abc", old)])
+    second = make_post("second", content=[build_youtube_video_block("abc", old)])
 
     run(tmp_path, "youtube-posters")
 
@@ -291,8 +307,8 @@ def test_youtube_posters_leave_other_videos_alone(tmp_path, make_post):
     post = make_post(
         "post",
         content=[
-            video_block("abc", widescreen),
-            video_block("hosted", hosted, url="https://assets.mozilla.net/fxblog/webm/hosted-hqdefault.webm"),
+            build_youtube_video_block("abc", widescreen),
+            build_asset_link_video_block("https://assets.mozilla.net/fxblog/webm/hosted-hqdefault.webm", hosted),
         ],
     )
 
@@ -305,7 +321,7 @@ def test_youtube_posters_leave_other_videos_alone(tmp_path, make_post):
 @responses.activate
 def test_youtube_poster_builds_on_the_latest_draft(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video()})
-    post = make_post("post", content=[video_block("abc", hqdefault_poster("abc"))])
+    post = make_post("post", content=[build_youtube_video_block("abc", hqdefault_poster("abc"))])
     draft = post.get_latest_revision_as_object()
     draft.title = "Edited in the CMS"
     draft.save_revision()
@@ -319,7 +335,7 @@ def test_youtube_poster_builds_on_the_latest_draft(tmp_path, make_post):
 def test_live_post_is_skipped_unless_asked(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video()})
     old = hqdefault_poster("abc")
-    post = make_post("post", content=[video_block("abc", old)], live=True)
+    post = make_post("post", content=[build_youtube_video_block("abc", old)], live=True)
 
     _, _, rows = run(tmp_path, "youtube-posters")
 
@@ -334,7 +350,7 @@ def test_live_post_is_skipped_unless_asked(tmp_path, make_post):
 def test_live_post_gets_only_a_draft_with_include_live(tmp_path, make_post):
     mock_youtube({"abc": widescreen_video()})
     old = hqdefault_poster("abc")
-    post = make_post("post", content=[video_block("abc", old)], live=True)
+    post = make_post("post", content=[build_youtube_video_block("abc", old)], live=True)
 
     run(tmp_path, "youtube-posters", include_live=True)
 
@@ -385,7 +401,7 @@ def test_mozilla_byline_dry_run_and_second_run(tmp_path, make_post, mozilla):
 @responses.activate
 def test_fixes_on_one_post_share_one_revision(tmp_path, make_post, mozilla):
     mock_youtube({"abc": widescreen_video()})
-    post = make_post("post", content=[video_block("abc", hqdefault_poster("abc"))], authors=[mozilla])
+    post = make_post("post", content=[build_youtube_video_block("abc", hqdefault_poster("abc"))], authors=[mozilla])
     revisions_before = post.revisions.count()
 
     _, _, rows = run(tmp_path, "youtube-posters", "mozilla-byline")
@@ -558,7 +574,7 @@ def test_decision_fixes_need_a_decisions_file(tmp_path, index_page):
 def test_video_alt_set_on_the_matching_video_as_a_draft(tmp_path, make_post):
     poster = library_image()
     url = "https://www.youtube.com/watch?v=abc"
-    post = make_post("post", content=[video_block("abc", poster), video_block("other", poster)])
+    post = make_post("post", content=[build_youtube_video_block("abc", poster), build_youtube_video_block("other", poster)])
     decisions = decisions_json(tmp_path, videos=[{"slug": "post", "video_url": url, "alt": "Ben Kingsley in the movie Sneakers"}])
 
     _, _, rows = run(tmp_path, "video-alt", decisions=decisions)
@@ -597,7 +613,7 @@ def test_inline_alt_copies_the_description_into_the_embed(tmp_path, make_post):
 def test_youtube_poster_kept_when_the_thumbnail_is_blank(tmp_path, make_post):
     mock_youtube({"live": {"title": "Red Panda Cam", "thumbnails": {"maxresdefault": jpeg(WIDESCREEN, (5, 5, 5))}}})
     old = hqdefault_poster("live")
-    post = make_post("post", content=[video_block("live", old)])
+    post = make_post("post", content=[build_youtube_video_block("live", old)])
 
     _, _, rows = run(tmp_path, "youtube-posters")
 
@@ -639,7 +655,7 @@ def test_youtube_unreachable_skips_the_poster_but_keeps_the_other_fixes(tmp_path
     for _ in range(3):
         responses.add(responses.GET, "https://www.youtube.com/oembed", body=requests.ConnectionError("down"))
     old = hqdefault_poster("abc")
-    post = make_post("post", content=[video_block("abc", old)], authors=[mozilla])
+    post = make_post("post", content=[build_youtube_video_block("abc", old)], authors=[mozilla])
 
     _, _, rows = run(tmp_path, "youtube-posters", "mozilla-byline")
 
@@ -696,7 +712,7 @@ def test_youtube_block_keeps_its_poster_when_youtube_refuses(tmp_path, make_post
     responses.add(responses.GET, "https://img.youtube.com/vi/abc/maxresdefault.jpg", status=403)
     mock_youtube({"abc": widescreen_video()})
     old = hqdefault_poster("abc")
-    post = make_post("post", content=[video_block("abc", old)])
+    post = make_post("post", content=[build_youtube_video_block("abc", old)])
 
     _, _, rows = run(tmp_path, "youtube-posters")
 

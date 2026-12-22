@@ -15,6 +15,7 @@ from bs4 import BeautifulSoup
 
 from springfield.blog.management.commands.fix_imported_blog_posts import EMBED_ALT_RE, EMBED_ID_RE, IMAGE_EMBED_RE
 from springfield.blog.management.commands.import_wordpress_blog_posts import youtube_video_id
+from springfield.cms.blocks import get_raw_video_source_fields
 from springfield.cms.models import SpringfieldImage
 
 PASS = "pass"
@@ -76,7 +77,8 @@ def page_media(page):
                 if child["type"] == "image":
                     items.append({"kind": "image", "id": child_value["image"], "alt": child_value.get("image_alt", "")})
                 elif child["type"] in (ANIMATION, "video"):
-                    items.append({"kind": child["type"], "url": child_value.get("video_url", ""), "alt": child_value.get("alt", "")})
+                    source_fields = get_raw_video_source_fields(child_value)
+                    items.append({"kind": child["type"], "url": source_fields.get("video_url", ""), "alt": child_value.get("alt", "")})
     images = SpringfieldImage.objects.in_bulk([item["id"] for item in items if item.get("id")])
     for item in items:
         image = images.get(item.get("id"))
@@ -144,8 +146,10 @@ def check_english(page, expected):
     )
 
     videos = [youtube_video_id(item["url"]) for item in items if item["kind"] == "video"]
-    # An uploaded video has no URL, and counts as a video that isn't on YouTube.
-    hero_video = [youtube_video_id(block.value["video_url"] or "") for block in page.hero_video or []]
+    # youtube_video_id, not the block's get_video_id, because the sync builds
+    # expected["hero_video"] with this same function, so a video that isn't on
+    # YouTube has to come out None.
+    hero_video = [youtube_video_id(block.value.source_url) for block in page.hero_video or []]
     rows.append(
         result(
             "youtube",
@@ -233,7 +237,7 @@ def check_translation(page, expected):
     hero_hash = page.image.file_hash if page.image else None
     items = page_media(page)
     images = [item["hash"] for item in items if item["kind"] == "image"]
-    videos = [youtube_video_id(block.value["video_url"] or "") for block in page.hero_video or []]
+    videos = [youtube_video_id(block.value.source_url) for block in page.hero_video or []]
     videos += [youtube_video_id(item["url"]) for item in items if item["kind"] == "video"]
     return [
         result("translation", True, "exists and is live", "live"),

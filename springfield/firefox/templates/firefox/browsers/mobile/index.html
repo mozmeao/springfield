@@ -4,7 +4,7 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{% from "macros.html" import google_play_button, apple_app_store_button with context %}
+{% from "macros.html" import android_download_button, apple_app_store_button with context %}
 
 {% extends "cms/base-flare.html" %}
 
@@ -49,7 +49,7 @@
           />
         </content:heading>
         <content:android_button>
-          {{ google_play_button(href=play_store_url('firefox', campaign), id="android-download", class_name="fl-store-button android-download") }}
+          {{ android_download_button(href=play_store_url('firefox', campaign), id="android-download", class_name="fl-store-button android-download") }}
         </content:android_button>
         <content:ios_button>
           {{ apple_app_store_button(href=app_store_url('firefox', campaign), id="ios-download", class_name="fl-store-button ios-download") }}
@@ -153,7 +153,7 @@
                   </p>
                 </div>
                 <div class="fl-buttons is-stacked auto-width-buttons">
-                  {{ google_play_button(href=android_url, class_name="fl-store-button android-download") }}
+                  {{ android_download_button(href=android_url, class_name="fl-store-button android-download") }}
                   <p><a class="learn-more-link" href="{{ url('firefox.browsers.mobile.android') }}" data-cta-text="Android Learn More">{{ ftl('ui-learn-more') }}</a></p>
                 </div>
               </content:body>
@@ -252,7 +252,7 @@
                     </div>
                     <div class="fl-buttons is-stacked auto-width-buttons">
                       <div class="center-margin">
-                        {{ google_play_button(href=android_url, class_name="fl-store-button android-download") }}
+                        {{ android_download_button(href=android_url, class_name="fl-store-button android-download") }}
                       </div>
                     </div>
                   </content:body>

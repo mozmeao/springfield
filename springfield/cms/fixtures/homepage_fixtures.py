@@ -231,6 +231,7 @@ def get_card_gallery():
     return {
         "type": "card_gallery",
         "value": {
+            "show_to": SHOW_TO_ALL,
             "heading": {
                 "superheading_text": "",
                 "heading_text": '<p data-block-key="kx74z">A browser built \u2028around you</p>',
@@ -274,7 +275,7 @@ def get_card_gallery():
                 "headline": '<p data-block-key="5z7qg">Control your corner of the internet</p>',
                 "description": '<p data-block-key="f9aqa">Tweak settings, extensions and themes to match your vibe.</p>',
             },
-            "cta": [],
+            "buttons": [],
         },
         "id": "6f56633b-38e3-4b67-8f54-a01ac1bd080a",
     }

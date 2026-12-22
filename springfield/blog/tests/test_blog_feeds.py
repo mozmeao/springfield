@@ -140,6 +140,15 @@ def item_content(index, rf):
     return BeautifulSoup(parse_feed(get_feed(index, rf)).find("item").findtext(CONTENT_ENCODED), "html.parser")
 
 
+def build_video_block(source_type: str, source_fields: dict, alt: str, source_id: str, block_id: str) -> dict:
+    """A stored Video block for a media stream or a hero, with one source chosen in its selector."""
+    return {
+        "type": "video",
+        "id": block_id,
+        "value": {"source": [{"type": source_type, "value": source_fields, "id": source_id}], "alt": alt},
+    }
+
+
 def test_feed_item_content_is_the_full_article(blog_index, make_article, rf):
     image = get_placeholder_images()[0]
     article = make_article(
@@ -212,8 +221,20 @@ def test_feed_item_content_videos(blog_index, make_article, rf):
             {
                 "type": "media",
                 "value": [
-                    {"type": "video", "value": {"video_url": "https://www.youtube.com/watch?v=abc", "alt": "Demo", "poster": poster.pk}},
-                    {"type": "video", "value": {"video_url": "https://assets.mozilla.net/demo.webm", "alt": "Demo", "poster": poster.pk}},
+                    build_video_block(
+                        "youtube",
+                        {"video_url": "https://www.youtube.com/watch?v=abc", "poster": poster.pk},
+                        alt="Demo",
+                        source_id="youtube-source",
+                        block_id="youtube-block",
+                    ),
+                    build_video_block(
+                        "asset_link",
+                        {"video_url": "https://assets.mozilla.net/demo.webm", "poster": poster.pk},
+                        alt="Demo",
+                        source_id="link-source",
+                        block_id="link-block",
+                    ),
                 ],
             }
         ]
@@ -233,10 +254,23 @@ def test_feed_item_content_videos(blog_index, make_article, rf):
 
 def test_feed_item_content_plays_an_uploaded_video(blog_index, make_article, rf):
     poster = get_placeholder_images()[0]
-    # The file is named like a YouTube link. It plays in the reader, not as a link to YouTube.
+    # A file named like a YouTube link still plays in the reader: the chosen source decides the branch, not the URL.
     uploaded_video = Media.objects.create(title="Demo", type=MediaType.VIDEO, file=ContentFile(content=b"WebM video", name="demo.youtube.com.webm"))
     make_article(
-        content=[{"type": "media", "value": [{"type": "video", "value": {"video_file": uploaded_video.pk, "alt": "Demo", "poster": poster.pk}}]}]
+        content=[
+            {
+                "type": "media",
+                "value": [
+                    build_video_block(
+                        "upload",
+                        {"video_file": uploaded_video.pk, "poster": poster.pk},
+                        alt="Demo",
+                        source_id="upload-source",
+                        block_id="upload-block",
+                    )
+                ],
+            }
+        ]
     )
 
     video = item_content(blog_index, rf).find("video")
@@ -251,7 +285,11 @@ def test_feed_item_content_shows_the_image_when_the_uploaded_hero_video_is_delet
     article = make_article(
         image=image,
         hero_style=HeroStyle.VIDEO,
-        hero_video=[{"type": "video", "value": {"video_file": uploaded_video.pk, "alt": "Demo", "poster": image.pk}}],
+        hero_video=[
+            build_video_block(
+                "upload", {"video_file": uploaded_video.pk, "poster": image.pk}, alt="Demo", source_id="hero-source", block_id="hero-block"
+            )
+        ],
     )
     uploaded_video.delete()
 
@@ -336,7 +374,15 @@ def test_feed_item_content_video_hero(blog_index, make_article, rf):
     poster = get_placeholder_images()[0]
     make_article(
         hero_style=HeroStyle.VIDEO,
-        hero_video=[{"type": "video", "value": {"video_url": "https://www.youtube.com/watch?v=hero", "alt": "Hero", "poster": poster.pk}}],
+        hero_video=[
+            build_video_block(
+                "youtube",
+                {"video_url": "https://www.youtube.com/watch?v=hero", "poster": poster.pk},
+                alt="Hero",
+                source_id="hero-source",
+                block_id="hero-block",
+            )
+        ],
     )
 
     hero_link = item_content(blog_index, rf).find("figure").a
@@ -359,7 +405,8 @@ def test_feed_item_content_linked_image_caption(blog_index, make_article, rf):
 
 def test_feed_item_content_animation_and_pictogram_show_their_images(blog_index, make_article, rf):
     image = get_placeholder_images()[0]
-    animation = {"video_url": "https://assets.mozilla.net/loop.webm", "alt": "Loop", "poster": image.pk}
+    animation_source = {"video_url": "https://assets.mozilla.net/loop.webm", "poster": image.pk}
+    animation = {"source": [{"type": "asset_link", "value": animation_source, "id": "loop-source"}], "alt": "Loop"}
     card = {"media": [{"type": "pictogram", "value": {"image": image.pk}}], "content": []}
     make_article(
         content=[
@@ -378,7 +425,20 @@ def test_feed_item_content_animation_and_pictogram_show_their_images(blog_index,
 
 def test_feed_item_content_youtube_without_a_poster_is_a_link(blog_index, make_article, rf):
     make_article(
-        content=[{"type": "media", "value": [{"type": "video", "value": {"video_url": "https://youtu.be/abc", "alt": "Demo", "poster": None}}]}]
+        content=[
+            {
+                "type": "media",
+                "value": [
+                    build_video_block(
+                        "youtube",
+                        {"video_url": "https://youtu.be/abc", "poster": None},
+                        alt="Demo",
+                        source_id="youtube-source",
+                        block_id="youtube-block",
+                    )
+                ],
+            }
+        ]
     )
 
     content = item_content(blog_index, rf)

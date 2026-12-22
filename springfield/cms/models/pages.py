@@ -524,6 +524,20 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
         choices=PLATFORM_CHOICES,
         help_text="The platform this download page is for (e.g., Windows, macOS, Linux).",
     )
+    heading = RichTextField(
+        null=True,
+        blank=True,
+        features=HEADING_TEXT_FEATURES,
+        help_text="Optional. Replaces the Download Firefox heading and its platform picker.",
+    )
+    show_all_android_download_options = models.BooleanField(
+        default=False,
+        verbose_name="Show all Android download options",
+        help_text=(
+            "Android pages only. Show Google Play, Xiaomi GetApps, Huawei AppGallery and the APK link "
+            "to every visitor, not only to visitors in China."
+        ),
+    )
     subheading = RichTextField(default="Subheading", features=HEADING_TEXT_FEATURES)
     intro_footer_text = RichTextField(null=True, blank=True, features=HEADING_TEXT_FEATURES)
     featured_image = models.ForeignKey(
@@ -581,6 +595,8 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
 
     content_panels = AbstractSpringfieldCMSPage.content_panels + [
         FieldPanel("platform"),
+        FieldPanel("show_all_android_download_options"),
+        FieldPanel("heading"),
         FieldPanel("subheading"),
         FieldPanel("intro_footer_text"),
         FieldPanel("featured_image"),
@@ -604,6 +620,7 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
     settings_panels = AbstractSpringfieldCMSPage.settings_panels
 
     search_fields = AbstractSpringfieldCMSPage.search_fields + [
+        index.SearchField("heading"),
         index.SearchField("subheading"),
         index.SearchField("intro_footer_text"),
     ]
@@ -645,6 +662,8 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
         super().clean()
         if errors := self.clean_image_alt_text():
             raise ValidationError(errors)
+        if self.show_all_android_download_options and self.platform != "android":
+            raise ValidationError({"show_all_android_download_options": "Only Android download pages can show all Android download options."})
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
