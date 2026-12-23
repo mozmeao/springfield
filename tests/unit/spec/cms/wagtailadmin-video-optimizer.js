@@ -661,6 +661,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
 
     describe('optimizeVideo', function () {
         let webReadyClip;
+        let transparentWebReadyClip;
         let thirtyFramesPerSecondClip;
         let webReadyMp4Clip;
         let portraitClip;
@@ -671,6 +672,11 @@ describe('wagtailadmin-video-optimizer.js', function () {
 
         beforeAll(async function () {
             webReadyClip = await encodeSourceClip();
+            transparentWebReadyClip = await encodeSourceClip({
+                alpha: 'keep',
+                backgroundFillStyle: 'transparent',
+                barFillStyle: 'rgba(255, 0, 0, 0.5)'
+            });
             thirtyFramesPerSecondClip = await encodeSourceClip({
                 frameRate: 30,
                 frameCount: 30
@@ -786,7 +792,28 @@ describe('wagtailadmin-video-optimizer.js', function () {
         );
 
         it(
-            'keeps -alpha on the name of a conforming webm it passes through',
+            'marks a conforming transparent webm it passes through with -alpha',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+                const sourceFile = buildSourceFile(
+                    transparentWebReadyClip,
+                    'logo.webm'
+                );
+
+                const result = await optimizeVideo(sourceFile, { encoder });
+
+                // Without the marker Safari gets a video it cannot play.
+                // flare-animations.es6.js matches -alpha in the stored name to
+                // swap in a poster image instead.
+                expect(result.name).toBe('logo-alpha.webm');
+                expect(result.blob).toBe(sourceFile);
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'strips -alpha from a conforming opaque webm it passes through',
             async function () {
                 const encoder = buildStubVideoEncoder();
 
@@ -799,10 +826,62 @@ describe('wagtailadmin-video-optimizer.js', function () {
                     { encoder }
                 );
 
-                // flare-animations.es6.js reads -alpha off the stored name to
-                // swap in a poster image on Safari.
-                expect(webmResult.name).toBe('logo-alpha.webm');
-                expect(mislabelledResult.name).toBe('logo-alpha.webm');
+                // With the marker Safari shows a poster image where the video
+                // should play.
+                expect(webmResult.name).toBe('logo.webm');
+                expect(mislabelledResult.name).toBe('logo.webm');
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'drops a trailing -alpha an opaque source was named with',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+
+                const result = await optimizeVideo(
+                    buildSourceFile(webReadyClip, 'widget-alpha.webm'),
+                    { encoder }
+                );
+
+                // A name ending in -alpha means transparency and nothing
+                // else, so the release channel an editor meant here is cut.
+                // flare-animations.es6.js has only the name to read, and
+                // keeping the word would hand Safari a poster for an opaque
+                // video.
+                expect(result.name).toBe('widget.webm');
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'strips the stored suffix when a downloaded file is uploaded again',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+
+                const storedResult = await optimizeVideo(
+                    buildSourceFile(
+                        transparentWebReadyClip,
+                        'logo-alpha_a1b2c3d.webm'
+                    ),
+                    { encoder }
+                );
+                const twiceStoredResult = await optimizeVideo(
+                    buildSourceFile(
+                        transparentWebReadyClip,
+                        'logo-alpha_a1b2c3d_e4f5g6h.webm'
+                    ),
+                    { encoder }
+                );
+
+                // Storage adds a random suffix to every upload, so a file
+                // downloaded and sent back up arrives carrying one. The name
+                // has to settle rather than grow a suffix each round trip.
+                expect(storedResult.name).toBe('logo-alpha.webm');
+                expect(twiceStoredResult.name).toBe('logo-alpha.webm');
+                expect(encoder.conversionOptions.length).toBe(0);
             },
             ENCODE_TIMEOUT_MS
         );

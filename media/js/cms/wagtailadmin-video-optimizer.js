@@ -143,11 +143,16 @@ export function getOutputFrameRate(
 const TRAILING_ALPHA_MARKER = /-alpha(?:_[A-Za-z0-9]{7})*$/i;
 
 /**
- * Returns the `.webm` filename to save an encode of originalName under, with
- * the `-alpha` marker present exactly when the encode kept transparency.
+ * Returns the filename to save a video uploaded as originalName under, with
+ * the `-alpha` marker present exactly when the stored video carries an alpha
+ * channel.
  *
  * An opaque file that keeps the marker shows a still picture on Safari where
  * it should play.
+ *
+ * The extension is always `.webm`: a file is stored under the extension it
+ * arrives with, and wagtailmedia's FileExtensionValidator rejects everything
+ * else.
  */
 export function getOutputName(originalName, outputHasAlpha) {
     const withoutExtension = originalName.replace(/\.[^.]*$/, '');
@@ -370,11 +375,6 @@ export const BROWSER_VIDEO_ENCODER = {
 // retry can cut.
 const RETRY_LONG_EDGE_SCALE = 0.5;
 
-// A file is stored under the extension it arrives with, and
-// wagtailmedia's FileExtensionValidator rejects everything but .webm.
-const getWebMFileName = (originalName) =>
-    `${originalName.replace(/\.[^.]*$/, '')}.webm`;
-
 /**
  * Returns the web-ready blob for an uploaded file, the name to store it under,
  * and the message to show the editor when a second, smaller encode was needed.
@@ -399,9 +399,13 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
     const isSubmittableAsIs =
         sourceMetadata.isWebMContainer && isAlreadyWebReady(sourceMetadata);
     if (isSubmittableAsIs) {
-        // The name keeps everything but its extension, so a -alpha marker
-        // survives into the stored file.
-        return { blob: file, name: getWebMFileName(file.name) };
+        // The marker comes off the track, not off what the editor typed, so a
+        // hand-cut file and an encode of the same video both get the Safari
+        // poster or neither does.
+        return {
+            blob: file,
+            name: getOutputName(file.name, sourceMetadata.canBeTransparent)
+        };
     }
 
     // Only an encode costs the time MAX_SOURCE_SECONDS bounds, so this check
