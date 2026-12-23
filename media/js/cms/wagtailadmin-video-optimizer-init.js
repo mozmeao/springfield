@@ -9,6 +9,7 @@
 const VIDEO_UPLOAD_INPUT_SELECTOR = 'input[type="file"][accept*=".webm"]';
 
 const STATUS_ATTRIBUTE = 'data-video-optimizer-status';
+const PROGRESS_ATTRIBUTE = 'data-video-optimizer-progress';
 
 // Wagtail styles `help-block` as a padded, coloured panel, where a bare `help`
 // is the same grey small print as the field's own hint.
@@ -21,10 +22,8 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const CONVERSION_STARTED_MESSAGE =
     'Converting this video to a web-ready .webm. Leave this page open.';
 
-const getConversionProgressMessage = (completedFraction) =>
-    `Converting this video to a web-ready .webm: ${Math.round(
-        completedFraction * 100
-    )}% done. Leave this page open.`;
+const getConversionProgressLabel = (completedFraction) =>
+    `${Math.round(completedFraction * 100)}% done`;
 
 const CONVERSION_FINISHED_MESSAGE = 'This video is ready to upload.';
 
@@ -110,9 +109,6 @@ function getOrCreateStatusElement(fileInput) {
     }
     const status = document.createElement('div');
     status.setAttribute(STATUS_ATTRIBUTE, '');
-    // An encode can run for a minute, so a screen reader needs to hear the
-    // progress without the editor moving focus to find it.
-    status.setAttribute('aria-live', 'polite');
     const icon = document.createElementNS(SVG_NAMESPACE, 'svg');
     icon.setAttribute('class', 'icon');
     icon.setAttribute('aria-hidden', 'true');
@@ -122,12 +118,23 @@ function getOrCreateStatusElement(fileInput) {
     icon.appendChild(document.createElementNS(SVG_NAMESPACE, 'use'));
     status.appendChild(icon);
     const messageParagraph = document.createElement('p');
+    // An encode can run for a minute, so a screen reader hears it start,
+    // finish or fail without the editor moving focus to the panel.
+    messageParagraph.setAttribute('aria-live', 'polite');
     // Without this the bottom margin Wagtail's `p` rule gives the paragraph
-    // pushes the field below down while the region holds no message. Wagtail
-    // already zeroes that margin once the region carries `help-block`, where
-    // the paragraph is last child.
+    // pushes the field below down while the panel holds no message. The
+    // `.help-block p:last-child` rule Wagtail ships does not reach the
+    // paragraph, because the progress span follows it.
     messageParagraph.style.marginBottom = '0';
     status.appendChild(messageParagraph);
+    const progressSpan = document.createElement('span');
+    progressSpan.setAttribute(PROGRESS_ATTRIBUTE, '');
+    // The percentage sits outside the live region because the encoder reports
+    // progress hundreds of times, and each write would queue an announcement.
+    // It is a span rather than a second paragraph because
+    // `tests/playwright/cms/video-optimizer.spec.js` matches the panel's
+    // message as its only `p`.
+    status.appendChild(progressSpan);
     fileInput.insertAdjacentElement('afterend', status);
     return status;
 }
@@ -144,6 +151,15 @@ function setStatusMessage(fileInput, message, severity) {
         severity === STATUS_SEVERITY_INFO ? '#icon-help' : '#icon-warning'
     );
     status.querySelector('p').textContent = message;
+    // Clearing here keeps the percentage the last encode reached from sitting
+    // beside the message that replaced it.
+    status.querySelector(`[${PROGRESS_ATTRIBUTE}]`).textContent = '';
+}
+
+function setConversionProgress(fileInput, completedFraction) {
+    const status = getOrCreateStatusElement(fileInput);
+    status.querySelector(`[${PROGRESS_ATTRIBUTE}]`).textContent =
+        getConversionProgressLabel(completedFraction);
 }
 
 function setSubmitButtonDisabled(fileInput, isDisabled) {
@@ -204,11 +220,7 @@ async function convertSelectedFile(fileInput) {
         const webReadyVideo = await videoOptimizer.optimizeVideo(pickedFile, {
             onProgress: (completedFraction) => {
                 if (isCurrentRun()) {
-                    setStatusMessage(
-                        fileInput,
-                        getConversionProgressMessage(completedFraction),
-                        STATUS_SEVERITY_INFO
-                    );
+                    setConversionProgress(fileInput, completedFraction);
                 }
             },
             onNotice: (message) => {

@@ -20,6 +20,9 @@ const OPTIMIZER_INSTALLING_BUNDLE_URL = encodeURI(
 );
 const MISSING_BUNDLE_URL = '/__spec__/no-such-encoder-bundle.js';
 
+const CONVERSION_STARTED_MESSAGE =
+    'Converting this video to a web-ready .webm. Leave this page open.';
+
 const ENCODER_LOAD_FAILURE_MESSAGE =
     'The video converter could not be loaded, so nothing was uploaded. ' +
     'Reload the page and try again.';
@@ -127,10 +130,12 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
     }
 
     function getStatusMessage(uploadForm) {
-        const status = uploadForm.querySelector(
-            '[data-video-optimizer-status]'
-        );
-        return status ? status.textContent : null;
+        const status = getStatusPanel(uploadForm);
+        return status ? status.querySelector('p').textContent : null;
+    }
+
+    function getConversionProgressElement(uploadForm) {
+        return uploadForm.querySelector('[data-video-optimizer-progress]');
     }
 
     // A timeout callback runs after every microtask queued so far, so the
@@ -430,6 +435,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         expect(
             getStatusPanel(uploadForm).querySelector('p').style.marginBottom
         ).toEqual('0px');
+        expect(getStatusPanel(uploadForm).offsetHeight).toEqual(0);
     });
 
     it('tells the editor the conversion has started before any progress arrives', async function () {
@@ -442,11 +448,11 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         await flushPendingWork();
 
         expect(getStatusMessage(uploadForm)).toEqual(
-            'Converting this video to a web-ready .webm. Leave this page open.'
+            CONVERSION_STARTED_MESSAGE
         );
     });
 
-    it('announces the status line to a screen reader as it changes', async function () {
+    it('announces every change of state to a screen reader', async function () {
         const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
@@ -454,13 +460,27 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
 
         selectFile(fileInput, pickedFile);
         await flushPendingWork();
-        getConversionFor(pickedFile).options.onProgress(0.1);
 
         expect(
-            uploadForm
-                .querySelector('[data-video-optimizer-status]')
+            getStatusPanel(uploadForm)
+                .querySelector('p')
                 .getAttribute('aria-live')
         ).toEqual('polite');
+    });
+
+    it('keeps the percentage out of every live region', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+        getConversionFor(pickedFile).options.onProgress(0.42);
+
+        expect(
+            getConversionProgressElement(uploadForm).closest('[aria-live]')
+        ).toBeNull();
     });
 
     it('shows the editor how far the conversion has got', async function () {
@@ -471,9 +491,40 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
 
         selectFile(fileInput, pickedFile);
         await flushPendingWork();
-        getConversionFor(pickedFile).options.onProgress(0.42);
+        // Rounding alone gives 43 then 42. Flooring and truncating give 42
+        // for both fractions, and ceiling gives 43 for both.
+        getConversionFor(pickedFile).options.onProgress(0.426);
 
-        expect(getStatusMessage(uploadForm)).toContain('42%');
+        expect(getConversionProgressElement(uploadForm).textContent).toEqual(
+            '43% done'
+        );
+
+        getConversionFor(pickedFile).options.onProgress(0.421);
+
+        expect(getConversionProgressElement(uploadForm).textContent).toEqual(
+            '42% done'
+        );
+    });
+
+    it('leaves the announced message alone while the percentage climbs', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+        const conversion = getConversionFor(pickedFile);
+        for (let frame = 0; frame <= 200; frame++) {
+            conversion.options.onProgress(frame / 200);
+        }
+
+        expect(getStatusMessage(uploadForm)).toEqual(
+            CONVERSION_STARTED_MESSAGE
+        );
+        expect(getConversionProgressElement(uploadForm).textContent).toEqual(
+            '100% done'
+        );
     });
 
     it('writes every message to one status line', async function () {
@@ -490,10 +541,12 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         expect(
             uploadForm.querySelectorAll('[data-video-optimizer-status]').length
         ).toEqual(1);
-        expect(getStatusMessage(uploadForm)).toContain('50%');
+        expect(getConversionProgressElement(uploadForm).textContent).toEqual(
+            '50% done'
+        );
     });
 
-    it('marks conversion progress as information', async function () {
+    it('keeps the status panel to a single paragraph', async function () {
         const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
@@ -502,6 +555,58 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         selectFile(fileInput, pickedFile);
         await flushPendingWork();
         getConversionFor(pickedFile).options.onProgress(0.42);
+
+        expect(getStatusPanel(uploadForm).querySelectorAll('p').length).toEqual(
+            1
+        );
+    });
+
+    it('drops the percentage once the conversion has finished', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+        getConversionFor(pickedFile).options.onProgress(1);
+        getConversionFor(pickedFile).resolve({
+            blob: buildConvertedVideoBlob(),
+            name: 'pandas.webm'
+        });
+        await flushPendingWork();
+
+        expect(getConversionProgressElement(uploadForm).textContent).toEqual(
+            ''
+        );
+    });
+
+    it('starts a second conversion without the first percentage', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const firstFile = buildPickedVideoFile('first.mp4', 'video/mp4');
+        const secondFile = buildPickedVideoFile('second.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, firstFile);
+        await flushPendingWork();
+        getConversionFor(firstFile).options.onProgress(0.75);
+        selectFile(fileInput, secondFile);
+        await flushPendingWork();
+
+        expect(getConversionProgressElement(uploadForm).textContent).toEqual(
+            ''
+        );
+    });
+
+    it('marks a running conversion as information', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
 
         expect(getStatusPanel(uploadForm).className).toEqual(
             'help-block help-info'
