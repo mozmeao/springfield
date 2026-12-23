@@ -1,0 +1,42 @@
+{#
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{% extends "cms/base-flare.html" %}
+
+{% block flare_header %}
+  {% include 'cms/includes/site-header.html' %}
+{% endblock %}
+
+{% block main_class %}{% endblock %}
+
+{% block content %}
+<div class="fl-page fl-smart-link-page">
+  {# The call this outcome stands for, read by the bundle below. Empty on purpose: the
+     page's own blocks are what a visitor sees when UITour never answers. #}
+  {% if uitour_destination %}
+    <div class="qa-smart-link-uitour"
+      data-uitour-action="{{ uitour_destination.action }}"
+      data-uitour-argument="{{ uitour_destination.argument }}"></div>
+  {% endif %}
+  <div class="fl-main has-gradient-bottom">
+    {% set ns = namespace(headings=0) %}
+    {% set block_level = 1 %}
+    {% for block in page.content %}
+      {% if block.value.has_heading %}
+        {% set block_level = 1 if ns.headings == 0 else 2 %}
+        {% set ns.headings = ns.headings + 1 %}
+      {% endif %}
+      {% include_block block %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block js %}
+  {% if uitour_destination %}
+    {{ js_bundle('cms_smart_link') }}
+  {% endif %}
+{% endblock %}
