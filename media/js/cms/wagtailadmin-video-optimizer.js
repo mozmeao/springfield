@@ -18,10 +18,12 @@ import {
     Quality,
     WebMInputFormat,
     WebMOutputFormat,
+    canEncodeAudio,
     canEncodeVideo
 } from 'mediabunny';
 
 const VIDEO_CODEC = 'vp9';
+const AUDIO_CODEC = 'opus';
 
 /**
  * A conversion that stopped, carrying a message written for the editor who
@@ -49,6 +51,14 @@ const OUTPUT_QUANTIZER = 189;
 // at 997,950 bytes for the same capture. Firefox honours neither: it returns
 // 1,922,992 bytes for that capture whatever both are set to.
 const OUTPUT_BITRATE_BITS_PER_SECOND = 500000;
+
+// A minute of sound at this rate takes around 470 KB of
+// WEB_READY_BUDGET_BYTES.
+export const OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND = 64000;
+
+// A clip long enough to exhaust the budget on sound alone cannot be rescued by
+// a resolution cut, so the retry halves the audio rate too.
+export const RETRY_AUDIO_BITRATE_BITS_PER_SECOND = 32000;
 
 /**
  * Reports whether an uploaded video already meets every encoding preset limit
@@ -147,10 +157,11 @@ const getOverBudgetMessage = ({ blob, width, height }) =>
     `over the ${getKilobyteLabel(WEB_READY_BUDGET_BYTES)} a page can carry, ` +
     `so nothing was uploaded. ${MANUAL_CONVERSION_INSTRUCTION}`;
 
-const getReducedResolutionMessage = ({ width, height }) =>
+const getReducedEncodeMessage = ({ width, height }) =>
     `This video came out over ${getKilobyteLabel(WEB_READY_BUDGET_BYTES)}, ` +
-    `so it was encoded again at ${width}x${height}. That smaller version is ` +
-    'the one that will be uploaded, so check it looks right before you publish.';
+    `so it was encoded again at ${width}x${height}, with any sound in it at ` +
+    'lower quality. That smaller version is the one that will be uploaded, ' +
+    'so check it looks and sounds right before you publish.';
 
 async function getRequiredVideoTrack(sourceInput) {
     const videoTrack = await sourceInput.getPrimaryVideoTrack();
@@ -197,17 +208,46 @@ export async function readSourceMetadata(file) {
 }
 
 /**
+ * Returns the audio options for a conversion: an Opus track at the given
+ * bitrate, or an instruction to discard the audio.
+ *
+ * canEncodeAudioCodec stands in for mediabunny's canEncodeAudio, which probes
+ * Opus at two channels and 48 kHz rather than the source's own layout.
+ */
+export async function getAudioConversionOptions(
+    bitrate,
+    canEncodeAudioCodec = canEncodeAudio
+) {
+    if (!(await canEncodeAudioCodec(AUDIO_CODEC))) {
+        // Asking for Opus anyway ends in mediabunny's own
+        // no_encodable_target_codec discard, which logs a console warning that
+        // a discard asked for does not. That path retries at a fallback
+        // channel count and sample rate, so it can keep a track this probe
+        // turned down.
+        return { discard: true };
+    }
+    // A Quality forces mediabunny to transcode, so this rate reaches even a
+    // source whose audio is already Opus and could have been copied across.
+    return { codec: AUDIO_CODEC, quality: new Quality({ bitrate }) };
+}
+
+/**
  * Encodes a video file to a VP9 WebM blob that meets the preset limits, and
  * returns it with the name to store it under.
  *
- * Audio is dropped. maxLongEdge overrides the preset cap. onProgress is
- * called with the completed fraction of the encode.
+ * The source's audio track is re-encoded to Opus at audioBitrate, or dropped
+ * where the browser cannot encode Opus. maxLongEdge overrides the preset cap.
+ * onProgress is called with the completed fraction of the encode.
  *
  * Throws a VideoOptimizerError if the file holds no video track.
  */
 export async function convertVideo(
     file,
-    { onProgress, maxLongEdge = MAX_LONG_EDGE } = {}
+    {
+        onProgress,
+        maxLongEdge = MAX_LONG_EDGE,
+        audioBitrate = OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND
+    } = {}
 ) {
     const sourceInput = new Input({
         source: new BlobSource(file),
@@ -251,7 +291,7 @@ export async function convertVideo(
             }),
             forceTranscode: true
         },
-        audio: { discard: true }
+        audio: await getAudioConversionOptions(audioBitrate)
     });
     if (onProgress) {
         conversion.onProgress = onProgress;
@@ -325,7 +365,8 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
         maxLongEdge: Math.round(
             Math.max(firstEncode.width, firstEncode.height) *
                 RETRY_LONG_EDGE_SCALE
-        )
+        ),
+        audioBitrate: RETRY_AUDIO_BITRATE_BITS_PER_SECOND
     });
     if (reducedEncode.blob.size > WEB_READY_BUDGET_BYTES) {
         throw new VideoOptimizerError(getOverBudgetMessage(reducedEncode));
@@ -334,7 +375,7 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
     return {
         blob: reducedEncode.blob,
         name: reducedEncode.name,
-        reducedResolutionNotice: getReducedResolutionMessage(reducedEncode)
+        reducedEncodeNotice: getReducedEncodeMessage(reducedEncode)
     };
 }
 
@@ -343,8 +384,9 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
  * store it under.
  *
  * onProgress is called with the completed fraction of each encode, onNotice
- * with a message for the editor when the file had to be encoded smaller than
- * the preset. encoder stands in for the browser's own.
+ * with a message for the editor when the file had to be encoded a second time
+ * at a smaller size and lower audio quality. encoder stands in for the
+ * browser's own.
  *
  * Throws a VideoOptimizerError whose message is written for the editor, for
  * every reason a file can fail to convert.
@@ -368,8 +410,8 @@ export async function optimizeVideo(file, options = {}) {
 
     // Outside the catch: a notice callback that throws is the caller's bug,
     // not a conversion that failed.
-    if (onNotice && webReadyVideo.reducedResolutionNotice) {
-        onNotice(webReadyVideo.reducedResolutionNotice);
+    if (onNotice && webReadyVideo.reducedEncodeNotice) {
+        onNotice(webReadyVideo.reducedEncodeNotice);
     }
     return { blob: webReadyVideo.blob, name: webReadyVideo.name };
 }

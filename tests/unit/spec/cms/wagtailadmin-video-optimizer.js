@@ -20,9 +20,12 @@ import {
 import {
     BROWSER_VIDEO_ENCODER,
     MAX_FRAME_RATE,
+    OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND,
+    RETRY_AUDIO_BITRATE_BITS_PER_SECOND,
     VideoOptimizerError,
     WEB_READY_BUDGET_BYTES,
     convertVideo,
+    getAudioConversionOptions,
     getOutputDimensions,
     getOutputFrameRate,
     getOutputName,
@@ -400,6 +403,31 @@ describe('wagtailadmin-video-optimizer.js', function () {
         );
     });
 
+    describe('getAudioConversionOptions', function () {
+        it('encodes opus at the bitrate it is handed', async function () {
+            expect(
+                await getAudioConversionOptions(
+                    OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND,
+                    () => Promise.resolve(true)
+                )
+            ).toEqual({
+                codec: 'opus',
+                quality: new Quality({
+                    bitrate: OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND
+                })
+            });
+        });
+
+        it('discards audio when the browser cannot encode opus', async function () {
+            expect(
+                await getAudioConversionOptions(
+                    OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND,
+                    () => Promise.resolve(false)
+                )
+            ).toEqual({ discard: true });
+        });
+    });
+
     describe('convertVideo', function () {
         let opaqueClip;
         let transparentClip;
@@ -530,7 +558,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
         );
 
         it(
-            'drops the audio track of a source that carries one',
+            'keeps the audio track of a source that carries one',
             async function () {
                 const sourceFile = buildSourceFile(
                     clipWithSound,
@@ -539,6 +567,18 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 expect(await getClipAudioTrack(sourceFile)).not.toBeNull();
 
                 const result = await convertVideo(sourceFile);
+
+                expect(await getClipAudioTrack(result.blob)).not.toBeNull();
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'adds no audio track to a silent source',
+            async function () {
+                const result = await convertVideo(
+                    buildSourceFile(opaqueClip, 'sample_animation.mov')
+                );
 
                 expect(await getClipAudioTrack(result.blob)).toBeNull();
             },
@@ -760,6 +800,12 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 expect(encoder.conversionOptions[1].maxLongEdge).toBe(
                     SOURCE_CLIP_WIDTH / 2
                 );
+                expect(
+                    encoder.conversionOptions[0].audioBitrate
+                ).toBeUndefined();
+                expect(encoder.conversionOptions[1].audioBitrate).toBe(
+                    RETRY_AUDIO_BITRATE_BITS_PER_SECOND
+                );
                 expect(encoder.conversionOptions[0].onProgress).toBe(
                     reportProgress
                 );
@@ -807,6 +853,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 expect(notices.length).toBe(1);
                 expect(notices[0]).toContain('1024 KB');
                 expect(notices[0]).toContain('80x60');
+                expect(notices[0]).toContain('sound');
                 expect(notices[0]).toContain('uploaded');
             },
             ENCODE_TIMEOUT_MS
