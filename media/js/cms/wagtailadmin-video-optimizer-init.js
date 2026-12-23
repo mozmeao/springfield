@@ -26,6 +26,8 @@ const getConversionProgressMessage = (completedFraction) =>
         completedFraction * 100
     )}% done. Leave this page open.`;
 
+const CONVERSION_FINISHED_MESSAGE = 'This video is ready to upload.';
+
 const ENCODER_LOAD_FAILURE_MESSAGE =
     'The video converter could not be loaded, so nothing was uploaded. ' +
     'Reload the page and try again.';
@@ -114,9 +116,18 @@ function getOrCreateStatusElement(fileInput) {
     const icon = document.createElementNS(SVG_NAMESPACE, 'svg');
     icon.setAttribute('class', 'icon');
     icon.setAttribute('aria-hidden', 'true');
+    // Hidden while there is no message, because Wagtail's `.icon` rule sizes
+    // the svg into a visible empty box.
+    icon.style.display = 'none';
     icon.appendChild(document.createElementNS(SVG_NAMESPACE, 'use'));
     status.appendChild(icon);
-    status.appendChild(document.createElement('p'));
+    const messageParagraph = document.createElement('p');
+    // Without this the bottom margin Wagtail's `p` rule gives the paragraph
+    // pushes the field below down while the region holds no message. Wagtail
+    // already zeroes that margin once the region carries `help-block`, where
+    // the paragraph is last child.
+    messageParagraph.style.marginBottom = '0';
+    status.appendChild(messageParagraph);
     fileInput.insertAdjacentElement('afterend', status);
     return status;
 }
@@ -124,24 +135,15 @@ function getOrCreateStatusElement(fileInput) {
 function setStatusMessage(fileInput, message, severity) {
     const status = getOrCreateStatusElement(fileInput);
     status.className = `help-block help-${severity}`;
+    const icon = status.querySelector('svg');
+    icon.style.display = '';
     // Wagtail puts this sprite on every admin page, so the ids resolve without
     // the init script shipping any icon of its own.
-    status
-        .querySelector('use')
-        .setAttribute(
-            'href',
-            severity === STATUS_SEVERITY_INFO ? '#icon-help' : '#icon-warning'
-        );
+    icon.querySelector('use').setAttribute(
+        'href',
+        severity === STATUS_SEVERITY_INFO ? '#icon-help' : '#icon-warning'
+    );
     status.querySelector('p').textContent = message;
-}
-
-// A panel with nothing in it still draws its border and icon, so a conversion
-// with nothing to say takes the whole element away.
-function clearStatusMessage(fileInput) {
-    const status = fileInput.parentNode.querySelector(`[${STATUS_ATTRIBUTE}]`);
-    if (status) {
-        status.remove();
-    }
 }
 
 function setSubmitButtonDisabled(fileInput, isDisabled) {
@@ -233,7 +235,13 @@ async function convertSelectedFile(fileInput) {
                 STATUS_SEVERITY_WARNING
             );
         } else {
-            clearStatusMessage(fileInput);
+            // Emptying the region announces nothing, so a conversion that
+            // needed no notice says it finished rather than falling silent.
+            setStatusMessage(
+                fileInput,
+                CONVERSION_FINISHED_MESSAGE,
+                STATUS_SEVERITY_INFO
+            );
         }
     } catch (conversionFailure) {
         if (!isCurrentRun()) {
@@ -266,6 +274,13 @@ export function attachVideoOptimizer(fileInput) {
     }
     attachedFileInputs.add(fileInput);
     startEncoderBundleLoad();
+    // A screen reader does not announce the first message written into a live
+    // region inserted in the same task, so the region goes in the page here.
+    // Throwing on an input the observer hands over after it has left the page
+    // again would abandon every input queued behind it in the same callback.
+    if (fileInput.parentNode) {
+        getOrCreateStatusElement(fileInput);
+    }
     fileInput.addEventListener('change', () => convertSelectedFile(fileInput));
 }
 

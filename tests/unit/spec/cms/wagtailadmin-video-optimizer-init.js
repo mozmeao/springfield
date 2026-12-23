@@ -156,11 +156,9 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         document.body.appendChild(chooserModal);
         await flushPendingWork();
 
-        const fileInput = chooserModal.querySelector('input[type="file"]');
-        selectFile(fileInput, buildPickedVideoFile('pandas.mp4', 'video/mp4'));
-        // A change handler writes its first status line before it awaits
-        // anything, so the panel is there by the time the event has been
-        // dispatched.
+        // Attaching to an input puts the status line under it, so the line
+        // appearing in a modal nobody has picked a file in is the watcher's
+        // doing.
         pageWideWatcherAttachedChooser = getStatusPanel(chooserModal) !== null;
         chooserModal.remove();
     });
@@ -401,6 +399,39 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         expect(submitButton.disabled).toBe(false);
     });
 
+    it('puts the status line in the page before any file is picked', function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+
+        attachVideoOptimizer(fileInput);
+
+        expect(getStatusPanel(uploadForm)).not.toBeNull();
+        expect(getStatusMessage(uploadForm)).toEqual('');
+    });
+
+    it('draws nothing in the status line until the first message', function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+
+        attachVideoOptimizer(fileInput);
+
+        expect(getStatusPanel(uploadForm).className).toEqual('');
+        expect(
+            getStatusPanel(uploadForm).querySelector('svg').style.display
+        ).toEqual('none');
+    });
+
+    it('keeps the empty status line from pushing the next field down', function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+
+        attachVideoOptimizer(fileInput);
+
+        expect(
+            getStatusPanel(uploadForm).querySelector('p').style.marginBottom
+        ).toEqual('0px');
+    });
+
     it('tells the editor the conversion has started before any progress arrives', async function () {
         const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
@@ -476,6 +507,9 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
             'help-block help-info'
         );
         expect(
+            getStatusPanel(uploadForm).querySelector('svg').style.display
+        ).toEqual('');
+        expect(
             getStatusPanel(uploadForm).querySelector('use').getAttribute('href')
         ).toEqual('#icon-help');
     });
@@ -523,7 +557,7 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         );
     });
 
-    it('takes the status line away when the conversion needed no notice', async function () {
+    it('tells the editor the video is ready when the conversion needed no notice', async function () {
         const uploadForm = addVideoUploadFormToPage();
         const fileInput = uploadForm.querySelector('input[type="file"]');
         const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
@@ -537,7 +571,12 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         });
         await flushPendingWork();
 
-        expect(getStatusPanel(uploadForm)).toBeNull();
+        expect(
+            uploadForm.querySelectorAll('[data-video-optimizer-status]').length
+        ).toEqual(1);
+        expect(getStatusMessage(uploadForm)).toEqual(
+            'This video is ready to upload.'
+        );
     });
 
     it('keeps the notice the optimizer sent while the file was converting', async function () {
@@ -607,6 +646,29 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         await flushPendingWork();
 
         selectFile(replacedInput, pickedFile);
+        await flushPendingWork();
+
+        expect(getConversionFor(pickedFile)).toBeDefined();
+    });
+
+    it('attaches to an injected input queued behind one with no parent left', async function () {
+        startWatchingForUploadForms(container);
+        const removedInput = document.createElement('input');
+        removedInput.type = 'file';
+        removedInput.accept = '.webm,.mp4,.mov';
+        const remainingInput = document.createElement('input');
+        remainingInput.type = 'file';
+        remainingInput.accept = '.webm,.mp4,.mov';
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+
+        // Both additions reach the observer in one callback, by which time the
+        // first input has no parent, so a throw on it would skip the second.
+        container.appendChild(removedInput);
+        container.appendChild(remainingInput);
+        removedInput.remove();
+        await flushPendingWork();
+
+        selectFile(remainingInput, pickedFile);
         await flushPendingWork();
 
         expect(getConversionFor(pickedFile)).toBeDefined();
