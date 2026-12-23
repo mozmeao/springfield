@@ -185,6 +185,9 @@ const UNEXPECTED_FAILURE_MESSAGE =
     'This video could not be converted to a .webm file, so nothing was uploaded. ' +
     MANUAL_CONVERSION_INSTRUCTION;
 
+const CONVERSION_STOPPED_MESSAGE =
+    'This conversion was stopped, so nothing was uploaded.';
+
 const getOversizedSourceMessage = (sizeInBytes) =>
     `This file is ${getMegabyteLabel(sizeInBytes)}, over the ` +
     `${getMegabyteLabel(MAX_SOURCE_BYTES)} that can be converted in the ` +
@@ -292,7 +295,9 @@ export async function getAudioConversionOptions(
  *
  * The source's audio track is re-encoded to Opus at audioBitrate, or dropped
  * where the browser cannot encode Opus. maxLongEdge overrides the preset cap.
- * onProgress is called with the completed fraction of the encode.
+ * onProgress is called with the completed fraction of the encode. Aborting
+ * signal stops the encode, and rejects with mediabunny's own
+ * ConversionCanceledError rather than a VideoOptimizerError.
  *
  * Throws a VideoOptimizerError if the file holds no video track.
  */
@@ -301,7 +306,8 @@ export async function convertVideo(
     {
         onProgress,
         maxLongEdge = MAX_LONG_EDGE,
-        audioBitrate = OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND
+        audioBitrate = OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND,
+        signal
     } = {}
 ) {
     const sourceInput = new Input({
@@ -351,7 +357,26 @@ export async function convertVideo(
     if (onProgress) {
         conversion.onProgress = onProgress;
     }
-    await conversion.execute();
+
+    const cancelConversion = () => conversion.cancel();
+    if (signal) {
+        // addEventListener never fires for a signal that aborted while
+        // Conversion.init was reading the source, so an already-aborted
+        // signal cancels here instead. A cancelled conversion makes execute()
+        // throw rather than start.
+        if (signal.aborted) {
+            await conversion.cancel();
+        } else {
+            signal.addEventListener('abort', cancelConversion);
+        }
+    }
+    try {
+        await conversion.execute();
+    } finally {
+        if (signal) {
+            signal.removeEventListener('abort', cancelConversion);
+        }
+    }
 
     return {
         blob: new Blob([convertedOutput.target.buffer], {
@@ -376,16 +401,29 @@ export const BROWSER_VIDEO_ENCODER = {
 const RETRY_LONG_EDGE_SCALE = 0.5;
 
 /**
+ * Throws a VideoOptimizerError if signal has aborted, so a caller that never
+ * reads the signal still gets a message written for the editor.
+ */
+function throwIfStopped(signal) {
+    if (signal && signal.aborted) {
+        throw new VideoOptimizerError(CONVERSION_STOPPED_MESSAGE);
+    }
+}
+
+/**
  * Returns the web-ready blob for an uploaded file, the name to store it under,
  * and the message to show the editor when a second, smaller encode was needed.
  *
  * The blob is the file itself when it already conforms, otherwise an encode
  * that fits WEB_READY_BUDGET_BYTES.
  *
- * Throws a VideoOptimizerError for a source past MAX_SOURCE_BYTES, and for one
- * past MAX_SOURCE_SECONDS that has to be encoded.
+ * Throws a VideoOptimizerError for a source past MAX_SOURCE_BYTES, for one
+ * past MAX_SOURCE_SECONDS that has to be encoded, and for a signal that has
+ * aborted.
  */
-async function getWebReadyVideo(file, { onProgress, encoder }) {
+async function getWebReadyVideo(file, { onProgress, encoder, signal }) {
+    throwIfStopped(signal);
+
     // readSourceMetadata demuxes the file, and on a multi-gigabyte source that
     // read is itself part of the stall, so the size is checked ahead of it.
     if (file.size > MAX_SOURCE_BYTES) {
@@ -393,6 +431,11 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
     }
 
     const sourceMetadata = await readSourceMetadata(file);
+    // Demuxing is the longest step a conforming file goes through, and the
+    // pass-through return below runs no encode that would notice the signal
+    // itself.
+    throwIfStopped(signal);
+
     // Re-encoding an already-optimised VP9 file inflates it: 135 KB in,
     // 157 KB out. A file cut by hand leaves here, so the support check below
     // must not get the chance to reject it.
@@ -426,7 +469,10 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
         throw new VideoOptimizerError(UNSUPPORTED_ENGINE_MESSAGE);
     }
 
-    const firstEncode = await encoder.convertVideo(file, { onProgress });
+    const firstEncode = await encoder.convertVideo(file, {
+        onProgress,
+        signal
+    });
     if (firstEncode.blob.size <= WEB_READY_BUDGET_BYTES) {
         return { blob: firstEncode.blob, name: firstEncode.name };
     }
@@ -439,6 +485,7 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
     // those encodes fall through to the throw below.
     const reducedEncode = await encoder.convertVideo(file, {
         onProgress,
+        signal,
         maxLongEdge: Math.round(
             Math.max(firstEncode.width, firstEncode.height) *
                 RETRY_LONG_EDGE_SCALE
@@ -463,16 +510,28 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
  * onProgress is called with the completed fraction of each encode, onNotice
  * with a message for the editor when the file had to be encoded a second time
  * at a smaller size and lower audio quality. encoder stands in for the
- * browser's own.
+ * browser's own. Aborting signal stops whichever encode is running.
  *
  * Throws a VideoOptimizerError whose message is written for the editor, for
- * every reason a file can fail to convert.
+ * every reason a file can fail to convert. A stop arrives as one of those
+ * too, and a stop that lands during an encode carries the message telling the
+ * editor to convert the video by hand. A caller tells a stop from a failure
+ * by its own signal, never by the error.
  */
 export async function optimizeVideo(file, options = {}) {
-    const { onProgress, onNotice, encoder = BROWSER_VIDEO_ENCODER } = options;
+    const {
+        onProgress,
+        onNotice,
+        encoder = BROWSER_VIDEO_ENCODER,
+        signal
+    } = options;
     let webReadyVideo;
     try {
-        webReadyVideo = await getWebReadyVideo(file, { onProgress, encoder });
+        webReadyVideo = await getWebReadyVideo(file, {
+            onProgress,
+            encoder,
+            signal
+        });
     } catch (conversionFailure) {
         if (conversionFailure instanceof VideoOptimizerError) {
             throw conversionFailure;

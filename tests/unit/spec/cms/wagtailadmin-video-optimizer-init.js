@@ -27,6 +27,10 @@ const ENCODER_LOAD_FAILURE_MESSAGE =
     'The video converter could not be loaded, so nothing was uploaded. ' +
     'Reload the page and try again.';
 
+const CONVERSION_STOPPED_MESSAGE =
+    'This conversion was stopped, so nothing was uploaded. Pick a video file ' +
+    'and try again.';
+
 // The optimizer reports a failure the editor can act on with this class; every
 // other error is one the init script has to write a message for itself.
 class VideoOptimizerError extends Error {}
@@ -105,6 +109,18 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
             VideoOptimizerError,
             optimizeVideo: (file, options) =>
                 new Promise((resolve, reject) => {
+                    // The real optimizer rewraps the cancellation mediabunny
+                    // throws, so a stopped conversion reaches the page as a
+                    // rejection like any other failure.
+                    if (options.signal) {
+                        options.signal.addEventListener('abort', () =>
+                            reject(
+                                new VideoOptimizerError(
+                                    'This video could not be converted.'
+                                )
+                            )
+                        );
+                    }
                     pendingConversions.push({ file, options, resolve, reject });
                 })
         };
@@ -136,6 +152,22 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
 
     function getConversionProgressElement(uploadForm) {
         return uploadForm.querySelector('[data-video-optimizer-progress]');
+    }
+
+    function getConversionStopButton(uploadForm) {
+        return uploadForm.querySelector('[data-video-optimizer-stop]');
+    }
+
+    function getConversionStopButtons(uploadForm) {
+        return uploadForm.querySelectorAll('[data-video-optimizer-stop]');
+    }
+
+    /** Picks a video, lets its conversion start, then clicks Stop. */
+    async function startAndStopConversion(fileInput, pickedFile) {
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+        getConversionStopButton(fileInput.form).click();
+        await flushPendingWork();
     }
 
     // A timeout callback runs after every microtask queued so far, so the
@@ -272,7 +304,9 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         expect(getStatusMessage(uploadForm)).toEqual(
             'This video has no video track in it.'
         );
-        expect(uploadForm.querySelector('button').disabled).toBe(false);
+        expect(uploadForm.querySelector('button[type="submit"]').disabled).toBe(
+            false
+        );
     });
 
     it('writes its own message for a failure the optimizer did not report', async function () {
@@ -402,6 +436,131 @@ describe('wagtailadmin-video-optimizer-init.js', function () {
         await flushPendingWork();
 
         expect(submitButton.disabled).toBe(false);
+    });
+
+    it('gives the stop button a type that cannot submit the upload form', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+
+        // A bare button inside the upload form submits it, posting the .mp4
+        // the editor picked to an endpoint that only takes WebM.
+        expect(getConversionStopButton(uploadForm).type).toEqual('button');
+    });
+
+    it('tells the optimizer to stop when the editor clicks the stop button', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        await startAndStopConversion(fileInput, pickedFile);
+
+        expect(getConversionFor(pickedFile).options.signal.aborted).toBe(true);
+    });
+
+    it('releases the upload form when the editor stops the conversion', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const submitButton = uploadForm.querySelector('button[type="submit"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        await startAndStopConversion(fileInput, pickedFile);
+
+        expect(submitButton.disabled).toBe(false);
+    });
+
+    it('clears the selection when the editor stops the conversion', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        await startAndStopConversion(fileInput, pickedFile);
+
+        expect(fileInput.files.length).toEqual(0);
+    });
+
+    it('tells the editor a stopped conversion stopped rather than failed', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        await startAndStopConversion(fileInput, pickedFile);
+
+        expect(getStatusMessage(uploadForm)).toEqual(
+            CONVERSION_STOPPED_MESSAGE
+        );
+        expect(getStatusPanel(uploadForm).className).toEqual(
+            'help-block help-info'
+        );
+    });
+
+    it('keeps one stop button when a second file is picked mid-conversion', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const firstFile = buildPickedVideoFile('first.mp4', 'video/mp4');
+        const secondFile = buildPickedVideoFile('second.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, firstFile);
+        await flushPendingWork();
+        selectFile(fileInput, secondFile);
+        await flushPendingWork();
+
+        // The first run leaves its button in the panel for the second to
+        // take over, because only the run that owns the status line clears up
+        // after itself.
+        expect(getConversionStopButtons(uploadForm).length).toEqual(1);
+    });
+
+    it('removes the stop button when the editor stops the conversion', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        await startAndStopConversion(fileInput, pickedFile);
+
+        expect(getConversionStopButton(uploadForm)).toBeNull();
+    });
+
+    it('moves focus to the file input when the focused stop button is removed', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+        getConversionStopButton(uploadForm).focus();
+        getConversionStopButton(uploadForm).click();
+        await flushPendingWork();
+
+        expect(document.activeElement).toBe(fileInput);
+    });
+
+    it('removes the stop button once the conversion has finished', async function () {
+        const uploadForm = addVideoUploadFormToPage();
+        const fileInput = uploadForm.querySelector('input[type="file"]');
+        const pickedFile = buildPickedVideoFile('pandas.mp4', 'video/mp4');
+        attachVideoOptimizer(fileInput);
+
+        selectFile(fileInput, pickedFile);
+        await flushPendingWork();
+        getConversionFor(pickedFile).resolve({
+            blob: buildConvertedVideoBlob(),
+            name: 'pandas.webm'
+        });
+        await flushPendingWork();
+
+        expect(getConversionStopButton(uploadForm)).toBeNull();
     });
 
     it('puts the status line in the page before any file is picked', function () {

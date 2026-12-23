@@ -10,6 +10,7 @@ const VIDEO_UPLOAD_INPUT_SELECTOR = 'input[type="file"][accept*=".webm"]';
 
 const STATUS_ATTRIBUTE = 'data-video-optimizer-status';
 const PROGRESS_ATTRIBUTE = 'data-video-optimizer-progress';
+const STOP_ATTRIBUTE = 'data-video-optimizer-stop';
 
 // Wagtail styles `help-block` as a padded, coloured panel, where a bare `help`
 // is the same grey small print as the field's own hint.
@@ -26,6 +27,12 @@ const getConversionProgressLabel = (completedFraction) =>
     `${Math.round(completedFraction * 100)}% done`;
 
 const CONVERSION_FINISHED_MESSAGE = 'This video is ready to upload.';
+
+const CONVERSION_STOP_LABEL = 'Stop converting';
+
+const CONVERSION_STOPPED_MESSAGE =
+    'This conversion was stopped, so nothing was uploaded. Pick a video file ' +
+    'and try again.';
 
 const ENCODER_LOAD_FAILURE_MESSAGE =
     'The video converter could not be loaded, so nothing was uploaded. ' +
@@ -162,6 +169,40 @@ function setConversionProgress(fileInput, completedFraction) {
         getConversionProgressLabel(completedFraction);
 }
 
+function removeConversionStopButton(fileInput) {
+    // The other panel helpers reach it through getOrCreateStatusElement,
+    // which would build a panel here only to find no button in it.
+    const stopButton =
+        fileInput.parentNode &&
+        fileInput.parentNode.querySelector(`[${STOP_ATTRIBUTE}]`);
+    if (!stopButton) {
+        return;
+    }
+    // Removing the focused button drops focus onto <body>, which sends a
+    // keyboard or screen-reader user back to the top of the admin page.
+    if (document.activeElement === stopButton) {
+        fileInput.focus();
+    }
+    stopButton.remove();
+}
+
+/**
+ * Puts a button under the status message that calls stopConversion, in place
+ * of the one any earlier conversion left behind.
+ */
+function addConversionStopButton(fileInput, stopConversion) {
+    removeConversionStopButton(fileInput);
+    const stopButton = document.createElement('button');
+    // A bare button inside the upload form submits it, posting the file the
+    // editor picked before the encode could replace it.
+    stopButton.type = 'button';
+    stopButton.setAttribute(STOP_ATTRIBUTE, '');
+    stopButton.className = 'button button-small';
+    stopButton.textContent = CONVERSION_STOP_LABEL;
+    stopButton.addEventListener('click', stopConversion);
+    getOrCreateStatusElement(fileInput).appendChild(stopButton);
+}
+
 function setSubmitButtonDisabled(fileInput, isDisabled) {
     const uploadForm = fileInput.form;
     const submitButton =
@@ -186,7 +227,8 @@ function setSelectedFile(fileInput, replacementFile) {
  * Converts the file the editor just picked and puts the result in its place.
  *
  * Anything the editor needs to know — progress, a smaller-than-asked-for
- * encode, a failure — is written to the status line under the input.
+ * encode, a failure — is written to the status line under the input. That
+ * line also holds the button that stops the conversion.
  */
 async function convertSelectedFile(fileInput) {
     const pickedFile = fileInput.files && fileInput.files[0];
@@ -201,12 +243,14 @@ async function convertSelectedFile(fileInput) {
     const isCurrentRun = () => latestRunNumbers.get(fileInput) === runNumber;
 
     let smallerEncodeNotice = '';
+    const stopRequest = new AbortController();
     setSubmitButtonDisabled(fileInput, true);
     setStatusMessage(
         fileInput,
         CONVERSION_STARTED_MESSAGE,
         STATUS_SEVERITY_INFO
     );
+    addConversionStopButton(fileInput, () => stopRequest.abort());
 
     try {
         const videoOptimizer = await getVideoOptimizer();
@@ -225,7 +269,8 @@ async function convertSelectedFile(fileInput) {
             },
             onNotice: (message) => {
                 smallerEncodeNotice = message;
-            }
+            },
+            signal: stopRequest.signal
         });
         if (!isCurrentRun()) {
             return;
@@ -262,13 +307,26 @@ async function convertSelectedFile(fileInput) {
         // Submitting the unconverted file would post an .mp4 to an endpoint
         // that only takes WebM, so the editor picks again instead.
         fileInput.value = '';
-        setStatusMessage(
-            fileInput,
-            getEditorMessage(conversionFailure),
-            STATUS_SEVERITY_CRITICAL
-        );
+        // This run's own signal, not the error, tells a stop from a failure.
+        // A stop part-way through an encode arrives as mediabunny's
+        // cancellation, which the optimizer rewraps as the failure that tells
+        // the editor to convert the video by hand.
+        if (stopRequest.signal.aborted) {
+            setStatusMessage(
+                fileInput,
+                CONVERSION_STOPPED_MESSAGE,
+                STATUS_SEVERITY_INFO
+            );
+        } else {
+            setStatusMessage(
+                fileInput,
+                getEditorMessage(conversionFailure),
+                STATUS_SEVERITY_CRITICAL
+            );
+        }
     } finally {
         if (isCurrentRun()) {
+            removeConversionStopButton(fileInput);
             setSubmitButtonDisabled(fileInput, false);
         }
     }

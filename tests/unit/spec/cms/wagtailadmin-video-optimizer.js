@@ -10,6 +10,7 @@ import {
     BlobSource,
     BufferTarget,
     CanvasSource,
+    Conversion,
     Input,
     Mp4OutputFormat,
     Output,
@@ -657,6 +658,73 @@ describe('wagtailadmin-video-optimizer.js', function () {
             },
             ENCODE_TIMEOUT_MS
         );
+
+        it(
+            'cancels the conversion when its signal aborts part-way',
+            async function () {
+                const cancellations = spyOn(
+                    Conversion.prototype,
+                    'cancel'
+                ).and.callThrough();
+                const stopRequest = new AbortController();
+
+                // execute() reports progress once before it encodes a
+                // single frame, so aborting from the first report always
+                // lands with the encode still to run.
+                const encode = convertVideo(
+                    buildSourceFile(opaqueClip, 'sample_animation.mov'),
+                    {
+                        signal: stopRequest.signal,
+                        onProgress: () => stopRequest.abort()
+                    }
+                );
+
+                await expectAsync(encode).toBeRejected();
+                expect(cancellations).toHaveBeenCalled();
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'stops listening to the signal once the encode has finished',
+            async function () {
+                const cancellations = spyOn(
+                    Conversion.prototype,
+                    'cancel'
+                ).and.callThrough();
+                const stopRequest = new AbortController();
+
+                await convertVideo(
+                    buildSourceFile(opaqueClip, 'sample_animation.mov'),
+                    { signal: stopRequest.signal }
+                );
+                stopRequest.abort();
+
+                expect(cancellations).not.toHaveBeenCalled();
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'cancels an encode whose signal aborted before it was asked for',
+            async function () {
+                const cancellations = spyOn(
+                    Conversion.prototype,
+                    'cancel'
+                ).and.callThrough();
+                const stopRequest = new AbortController();
+                stopRequest.abort();
+
+                await expectAsync(
+                    convertVideo(
+                        buildSourceFile(opaqueClip, 'sample_animation.mov'),
+                        { signal: stopRequest.signal }
+                    )
+                ).toBeRejected();
+                expect(cancellations).toHaveBeenCalled();
+            },
+            ENCODE_TIMEOUT_MS
+        );
     });
 
     describe('optimizeVideo', function () {
@@ -965,6 +1033,83 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 );
                 expect(result.blob.size).toBe(WEB_READY_BUDGET_BYTES);
                 expect(Object.keys(result).sort()).toEqual(['blob', 'name']);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'refuses an oversized source as stopped rather than as too large',
+            async function () {
+                const stopRequest = new AbortController();
+                const encoder = buildStubVideoEncoder();
+                stopRequest.abort();
+
+                // Nothing reads the signal before optimizeVideo, so a stop
+                // clicked while the encoder bundle downloads arrives here
+                // already aborted. The size refusal would be an answer about
+                // a file the editor is no longer waiting on.
+                await expectAsync(
+                    optimizeVideo(
+                        buildUnreadableSourceFile(MAX_SOURCE_BYTES + 1),
+                        {
+                            encoder,
+                            signal: stopRequest.signal
+                        }
+                    )
+                ).toBeRejectedWithError(
+                    VideoOptimizerError,
+                    /this conversion was stopped/i
+                );
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'refuses a conforming webm stopped while its metadata was read',
+            async function () {
+                const stopRequest = new AbortController();
+                const encoder = buildStubVideoEncoder();
+                const sourceFile = buildSourceFile(
+                    webReadyClip,
+                    'hand-cut.webm'
+                );
+
+                // Demuxing the source is the slow step the editor is most
+                // likely to stop during, and it has begun by the time this
+                // aborts: optimizeVideo has run as far as its first await.
+                const conversion = optimizeVideo(sourceFile, {
+                    encoder,
+                    signal: stopRequest.signal
+                });
+                stopRequest.abort();
+
+                await expectAsync(conversion).toBeRejectedWithError(
+                    VideoOptimizerError,
+                    /this conversion was stopped/i
+                );
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'hands the stop signal to the retry as well as the first encode',
+            async function () {
+                const stopRequest = new AbortController();
+                const encoder = buildStubVideoEncoder({
+                    outputSizesInBytes: [WEB_READY_BUDGET_BYTES + 1, 400]
+                });
+
+                await optimizeVideo(buildVideoToConvert(), {
+                    encoder,
+                    signal: stopRequest.signal
+                });
+
+                expect(encoder.conversionOptions[0].signal).toBe(
+                    stopRequest.signal
+                );
+                expect(encoder.conversionOptions[1].signal).toBe(
+                    stopRequest.signal
+                );
             },
             ENCODE_TIMEOUT_MS
         );
