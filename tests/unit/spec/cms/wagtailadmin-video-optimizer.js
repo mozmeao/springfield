@@ -21,6 +21,7 @@ import {
     BROWSER_VIDEO_ENCODER,
     MAX_FRAME_RATE,
     OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND,
+    PASS_THROUGH_BUDGET_BYTES,
     RETRY_AUDIO_BITRATE_BITS_PER_SECOND,
     VideoOptimizerError,
     WEB_READY_BUDGET_BYTES,
@@ -229,11 +230,19 @@ describe('wagtailadmin-video-optimizer.js', function () {
         it('accepts a vp9 file already inside every preset limit', function () {
             expect(isAlreadyWebReady(webReadyVideo)).toBe(true);
         });
-        it('accepts a file sitting exactly on the web-ready budget', function () {
+        it('accepts a file sitting exactly on the pass-through budget', function () {
             expect(
                 isAlreadyWebReady({
                     ...webReadyVideo,
-                    size: WEB_READY_BUDGET_BYTES
+                    size: PASS_THROUGH_BUDGET_BYTES
+                })
+            ).toBe(true);
+        });
+        it('accepts a conforming file past the size an encode has to fit', function () {
+            expect(
+                isAlreadyWebReady({
+                    ...webReadyVideo,
+                    size: WEB_READY_BUDGET_BYTES + 1
                 })
             ).toBe(true);
         });
@@ -256,9 +265,12 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 })
             ).toBe(false);
         });
-        it('rejects a conforming webm that is over the web-ready budget', function () {
+        it('rejects a conforming webm past the size the server accepts', function () {
             expect(
-                isAlreadyWebReady({ ...webReadyVideo, size: 2 * 1024 * 1024 })
+                isAlreadyWebReady({
+                    ...webReadyVideo,
+                    size: PASS_THROUGH_BUDGET_BYTES + 1
+                })
             ).toBe(false);
         });
         it('rejects a non-VP9 codec', function () {
@@ -679,6 +691,31 @@ describe('wagtailadmin-video-optimizer.js', function () {
         );
 
         it(
+            'submits a conforming webm over the encode budget untouched',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+                // Every clip encoded here is a few hundred bytes, far short
+                // of the gap between the two budgets. Padding past the WebM
+                // Segment leaves the container parseable, so the file still
+                // reads as the hand-cut video it stands in for.
+                const sourceFile = new File(
+                    [webReadyClip, new Uint8Array(WEB_READY_BUDGET_BYTES)],
+                    'hand-cut-large.webm',
+                    { type: 'video/webm' }
+                );
+                expect(sourceFile.size).toBeGreaterThan(WEB_READY_BUDGET_BYTES);
+                expect(sourceFile.size).toBeLessThan(PASS_THROUGH_BUDGET_BYTES);
+
+                const result = await optimizeVideo(sourceFile, { encoder });
+
+                expect(result.blob).toBe(sourceFile);
+                expect(result.name).toBe('hand-cut-large.webm');
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
             'gives a conforming webm the .webm name the server will accept',
             async function () {
                 const encoder = buildStubVideoEncoder();
@@ -851,7 +888,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 });
 
                 expect(notices.length).toBe(1);
-                expect(notices[0]).toContain('1024 KB');
+                expect(notices[0]).toContain('1.0 MB');
                 expect(notices[0]).toContain('80x60');
                 expect(notices[0]).toContain('sound');
                 expect(notices[0]).toContain('uploaded');
@@ -906,7 +943,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
         );
 
         it(
-            'names a size over the budget rather than the budget itself',
+            'names the size the second encode came out at, printed above the budget',
             async function () {
                 const encoder = buildStubVideoEncoder({
                     outputSizesInBytes: [
@@ -915,9 +952,15 @@ describe('wagtailadmin-video-optimizer.js', function () {
                     ]
                 });
 
+                // The retry's single byte over the budget rounds up to 1.1 MB,
+                // so the message cannot read "this video is 1.0 MB, over the
+                // 1.0 MB a converted video has to fit".
                 await expectAsync(
                     optimizeVideo(buildVideoToConvert(), { encoder })
-                ).toBeRejectedWithError(VideoOptimizerError, /1025 KB/);
+                ).toBeRejectedWithError(
+                    VideoOptimizerError,
+                    /is 1\.1 MB, over the 1\.0 MB/
+                );
             },
             ENCODE_TIMEOUT_MS
         );

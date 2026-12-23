@@ -33,10 +33,14 @@ export class VideoOptimizerError extends Error {
     name = 'VideoOptimizerError';
 }
 
-// The size an encode has to come in under, and the size below which a
-// conforming file is sent as it is. The upload validator accepts up to 5 MB,
-// which is far more than a page should load.
+// The size an encode has to come in at or under. A second encode still over
+// it is refused rather than uploaded.
 export const WEB_READY_BUDGET_BYTES = 1024 * 1024;
+
+// The size a conforming file may reach and still go up as it arrived. It
+// mirrors WEBM_MAX_UPLOAD_SIZE_BYTES in springfield/settings/base.py: past
+// that the upload form refuses the file whatever this module hands it.
+export const PASS_THROUGH_BUDGET_BYTES = 5 * 1024 * 1024;
 export const MAX_FRAME_RATE = 15;
 export const MAX_LONG_EDGE = 1920;
 
@@ -62,14 +66,18 @@ export const RETRY_AUDIO_BITRATE_BITS_PER_SECOND = 32000;
 
 /**
  * Reports whether an uploaded video already meets every encoding preset limit
- * and is small enough that re-encoding it would buy nothing.
+ * and is within PASS_THROUGH_BUDGET_BYTES, so it can be stored as it arrived.
+ *
+ * A file this far prepared is judged against the pass-through budget and not
+ * against the tighter WEB_READY_BUDGET_BYTES, because re-encoding it here
+ * comes out larger rather than smaller.
  */
 export function isAlreadyWebReady({ codec, frameRate, width, height, size }) {
     return (
         codec === VIDEO_CODEC &&
         frameRate <= MAX_FRAME_RATE &&
         Math.max(width, height) <= MAX_LONG_EDGE &&
-        size <= WEB_READY_BUDGET_BYTES
+        size <= PASS_THROUGH_BUDGET_BYTES
     );
 }
 
@@ -133,8 +141,18 @@ export function getOutputName(originalName, outputHasAlpha) {
     return `${baseName}${outputHasAlpha ? '-alpha' : ''}.webm`;
 }
 
-// Rounding up keeps a file a byte over the budget from printing as the budget.
-const getKilobyteLabel = (sizeInBytes) => `${Math.ceil(sizeInBytes / 1024)} KB`;
+const BYTES_IN_A_MEGABYTE = 1024 * 1024;
+
+// Rounding up keeps a file a byte over the budget from printing as the budget,
+// which would read as "this video is 1.0 MB, over the 1.0 MB a converted video
+// has to fit". A tenth of a megabyte is the only step, so a size can be
+// overstated by up to around 100 KB.
+const getMegabyteLabel = (sizeInBytes) => {
+    const tenthsOfAMegabyte = Math.ceil(
+        (sizeInBytes * 10) / BYTES_IN_A_MEGABYTE
+    );
+    return `${(tenthsOfAMegabyte / 10).toFixed(1)} MB`;
+};
 
 const MANUAL_CONVERSION_INSTRUCTION =
     'Either convert this video to a .webm file, or ask whoever prepares your ' +
@@ -153,12 +171,12 @@ const NO_VIDEO_TRACK_MESSAGE =
     'and try again.';
 
 const getOverBudgetMessage = ({ blob, width, height }) =>
-    `Even at ${width}x${height} this video is ${getKilobyteLabel(blob.size)}, ` +
-    `over the ${getKilobyteLabel(WEB_READY_BUDGET_BYTES)} a page can carry, ` +
-    `so nothing was uploaded. ${MANUAL_CONVERSION_INSTRUCTION}`;
+    `Even at ${width}x${height} this video is ${getMegabyteLabel(blob.size)}, ` +
+    `over the ${getMegabyteLabel(WEB_READY_BUDGET_BYTES)} a converted video ` +
+    `has to fit, so nothing was uploaded. ${MANUAL_CONVERSION_INSTRUCTION}`;
 
 const getReducedEncodeMessage = ({ width, height }) =>
-    `This video came out over ${getKilobyteLabel(WEB_READY_BUDGET_BYTES)}, ` +
+    `This video came out over ${getMegabyteLabel(WEB_READY_BUDGET_BYTES)}, ` +
     `so it was encoded again at ${width}x${height}, with any sound in it at ` +
     'lower quality. That smaller version is the one that will be uploaded, ' +
     'so check it looks and sounds right before you publish.';

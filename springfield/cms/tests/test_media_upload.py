@@ -97,7 +97,9 @@ def test_upload_form_asks_only_for_what_the_video_blocks_use():
     form = build_upload_form(file_name="red-pandas.webm", content=WEBM_HEADER)
 
     assert list(form.fields) == ["title", "file", "tags"]
-    expected_help_text = "A WebM, MP4 or MOV video. Your browser converts it to a web-ready WebM if it needs to. Uploads over 5.0\xa0MB are rejected."
+    expected_help_text = (
+        "A WebM, MP4 or MOV video. A web-ready WebM is uploaded as prepared, up to 5.0\xa0MB. Your browser converts MP4 or MOV to WebM."
+    )
     assert form.fields["file"].help_text == expected_help_text
 
 
