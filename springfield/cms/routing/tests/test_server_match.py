@@ -11,16 +11,27 @@ from django.test import RequestFactory, override_settings
 import pytest
 from wagtail.models import PageViewRestriction
 
+from springfield.base.tests.test_user_agent import USER_AGENTS
 from springfield.cms.routing import server_match
 from springfield.cms.routing.models import RoutingCondition, RoutingRule
-from springfield.cms.routing.server_match import SERVER_SIGNALS, condition_matches, matched_target
+from springfield.cms.routing.server_match import (
+    CDN_CACHEABLE_SERVER_SIGNALS,
+    SERVER_SIGNALS,
+    allowed_server_signals,
+    condition_matches,
+    matched_target,
+)
 from springfield.cms.tests.factories import WhatsNewPage2026Factory
 
 rf = RequestFactory()
 
 
+def routing_condition(signal, operator, expected_value):
+    return RoutingCondition(signal=signal, operator=operator, expected_value=expected_value)
+
+
 def country_condition(operator, expected_value):
-    return RoutingCondition(signal="country", operator=operator, expected_value=expected_value)
+    return routing_condition("country", operator, expected_value)
 
 
 # ---------------------------------------------------------------------------
@@ -55,11 +66,81 @@ def test_matching_is_exact_case_included():
 
 
 def test_an_unknown_operator_never_matches():
+    assert condition_matches(country_condition("nonsense", "CN"), "CN") is False
+
+
+def test_an_ordered_operator_never_matches():
+    """Ordering needs a version or a number, and the server reads neither."""
     assert condition_matches(country_condition("gt", "CN"), "CN") is False
 
 
-def test_only_country_is_a_server_signal():
-    assert set(SERVER_SIGNALS) == {"country"}
+# ---------------------------------------------------------------------------
+# Value types beyond strings: booleans.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("operator", "expected_value", "value", "matches"),
+    (
+        ("is", "true", True, True),
+        ("is", "true", False, False),
+        ("is", "1", True, True),
+        ("is", "false", False, True),
+        ("is_not", "true", False, True),
+        ("is_not", "true", True, False),
+    ),
+)
+def test_a_boolean_condition(operator, expected_value, value, matches):
+    assert condition_matches(routing_condition("is_firefox", operator, expected_value), value) is matches
+
+
+# ---------------------------------------------------------------------------
+# Which signals the server can read, and which a surface may use.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("signal", "browser", "value"),
+    (
+        ("platform", "firefox_android", "android"),
+        ("platform", "missing", "other"),
+        ("is_firefox", "firefox_windows", True),
+        ("is_firefox", "chrome_windows", False),
+    ),
+)
+def test_a_user_agent_signal_is_read_from_the_request(signal, browser, value):
+    request = rf.get("/", HTTP_USER_AGENT=USER_AGENTS[browser])
+    assert SERVER_SIGNALS[signal](request) == value
+
+
+def test_a_cdn_cached_surface_may_only_match_the_country():
+    assert CDN_CACHEABLE_SERVER_SIGNALS == {"country"}
+    assert CDN_CACHEABLE_SERVER_SIGNALS < set(SERVER_SIGNALS)
+
+
+def test_a_surface_that_declares_no_signals_gets_the_cdn_cacheable_set():
+    assert allowed_server_signals(object()) == CDN_CACHEABLE_SERVER_SIGNALS
+
+
+def test_a_surface_may_declare_a_wider_set():
+    class NeverCachedPage:
+        @classmethod
+        def get_routing_server_signals(cls):
+            return set(SERVER_SIGNALS)
+
+    assert allowed_server_signals(NeverCachedPage) == set(SERVER_SIGNALS)
+
+
+def test_a_declared_signal_the_server_cannot_read_is_left_out():
+    """Otherwise reading it would raise, 500-ing every request to that page."""
+
+    class WidenedTooFarPage:
+        @classmethod
+        def get_routing_server_signals(cls):
+            return {"country", "locale"}
+
+    assert allowed_server_signals(WidenedTooFarPage) == {"country"}
 
 
 @pytest.mark.django_db
@@ -111,10 +192,17 @@ def test_no_rule_matches(country_rules):
     assert matched_target(refetched(country_rules.canonical), rf.get("/")) is None
 
 
-def test_a_rule_with_a_browser_only_condition_is_skipped(translated_wnp):
-    # The fixture's only rule checks platform, which the server cannot read.
+def test_a_rule_on_a_signal_this_surface_may_not_match_is_skipped(translated_wnp):
+    # The fixture's only rule checks platform, which a CDN-cached surface may not match.
     RoutingCondition.objects.create(rule=translated_wnp.rule, signal="country", operator="is", expected_value="CN", sort_order=1)
     assert matched_target(refetched(translated_wnp.canonical), request_from("CN")) is None
+
+
+def test_a_rule_on_a_signal_this_surface_may_match_is_used(translated_wnp):
+    page = refetched(translated_wnp.canonical)
+    request = rf.get("/", HTTP_USER_AGENT=USER_AGENTS["firefox_windows"])
+    with patch.object(type(page), "get_routing_server_signals", classmethod(lambda cls: set(SERVER_SIGNALS))):
+        assert matched_target(page, request).pk == translated_wnp.variant.pk
 
 
 def test_a_match_all_rule_is_skipped(translated_wnp):

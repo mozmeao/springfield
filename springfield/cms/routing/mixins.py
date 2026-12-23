@@ -30,7 +30,7 @@ from springfield.cms.routing.models import RoutingConfig, localized_target, rule
 from springfield.cms.routing.params import LOOP_BREAKER_PARAM
 from springfield.cms.routing.preview import get_preview_response, is_preview_admin, is_preview_request
 from springfield.cms.routing.resolver import render_resolver, usable_rules
-from springfield.cms.routing.server_match import SERVER_SIGNALS, matched_target, redirect_to_target
+from springfield.cms.routing.server_match import CDN_CACHEABLE_SERVER_SIGNALS, matched_target, redirect_to_target
 from springfield.cms.routing.signals import registry
 
 # Consumer-agnostic guidance shown at the top of the "User Routing" tab. Kept
@@ -46,21 +46,31 @@ ROUTING_TAB_HELP = _(
 )
 
 
-# Shown instead of ROUTING_TAB_HELP on pages that match their rules on the server.
-ORGANIC_ROUTING_TAB_HELP = format_lazy(
-    _(
-        "<p>This page checks its rules <strong>on the server</strong>, for every visitor. A visitor who "
-        "matches is redirected to the rule's target; everyone else, search engines included, sees this "
-        "page unchanged.</p>"
-        "<p>Rules are checked <strong>top to bottom, first match wins</strong>. Drag to reorder. Each rule "
-        "needs at least one condition, and only signals the server knows are offered.</p>"
-        "<p>Countries use two-letter ISO codes. Mainland China is CN; Hong Kong (HK), Macao (MO) and "
-        "Taiwan (TW) have their own codes.</p>"
-        "<p>The <strong>kill switch</strong> in Options pauses routing without deleting any rules. It takes "
-        "effect when you <strong>publish</strong>, and reaches cached pages within {minutes} minutes.</p>"
-    ),
-    minutes=settings.ROUTING_RESOLVER_CACHE_SECONDS // 60,
+# Shown instead of ROUTING_TAB_HELP on pages that match their rules on the server. The
+# last sentence is filled in per surface, since how soon a pause reaches visitors depends
+# on whether that surface's responses are cached.
+ORGANIC_ROUTING_TAB_HELP = _(
+    "<p>This page checks its rules <strong>on the server</strong>, for every visitor. A visitor who "
+    "matches is redirected to the rule's target; everyone else, search engines included, sees this "
+    "page unchanged.</p>"
+    "<p>Rules are checked <strong>top to bottom, first match wins</strong>. Drag to reorder. Each rule "
+    "needs at least one condition, and only signals the server knows are offered.</p>"
+    "<p>Countries use two-letter ISO codes. Mainland China is CN; Hong Kong (HK), Macao (MO) and "
+    "Taiwan (TW) have their own codes.</p>"
+    "<p>The <strong>kill switch</strong> in Options pauses routing without deleting any rules. It takes "
+    "effect when you <strong>publish</strong>, {pause_reaches_visitors}.</p>"
 )
+
+
+def organic_routing_tab_help(responses_are_cached):
+    """``ORGANIC_ROUTING_TAB_HELP`` with the kill-switch line this surface's caching calls for."""
+    pause_reaches_visitors = (
+        format_lazy(_("and reaches cached pages within {minutes} minutes"), minutes=settings.ROUTING_RESOLVER_CACHE_SECONDS // 60)
+        if responses_are_cached
+        else _("and the next visitor sees it, because nothing on this page is cached")
+    )
+    return format_lazy(ORGANIC_ROUTING_TAB_HELP, pause_reaches_visitors=pause_reaches_visitors)
+
 
 # Save errors on pages that match their rules on the server.
 MATCH_ALL_ON_SERVER_ERROR = _("Match all would send every visitor, including search engines, to the target. Add a condition, or use a redirect.")
@@ -178,9 +188,10 @@ class RoutingPageForm(WagtailAdminPageForm):
         data = getattr(rule_form, "cleaned_data", None)
         if not data or data.get("DELETE"):
             return
+        allowed = type(self.instance).get_routing_server_signals()
         for condition_form in self._live_condition_forms(rule_form):
             signal = condition_form.cleaned_data.get("signal")
-            if signal and signal not in SERVER_SIGNALS:
+            if signal and signal not in allowed:
                 condition_form.add_error("signal", BROWSER_SIGNAL_ON_SERVER_ERROR % {"name": signal})
 
     @staticmethod
@@ -302,6 +313,16 @@ class RoutingMixin(models.Model):
         """Whether this surface's rules are matched on the server rather than in the browser."""
         return bool(getattr(cls.get_routing_trigger(), "matches_on_server", False))
 
+    @classmethod
+    def get_routing_server_signals(cls):
+        """The signals this surface may match on the server.
+
+        Defaults to the signals the CDN cache key carries, since a cached response can only
+        reach visitors it was decided for. A surface whose responses are never cached
+        overrides this to widen the set.
+        """
+        return CDN_CACHEABLE_SERVER_SIGNALS
+
     # -- Admin wiring: the framework-owned "User Routing" tab --
 
     # The condition-floor validation lives on the page form, not the rule
@@ -320,9 +341,14 @@ class RoutingMixin(models.Model):
     def get_routing_tab(cls):
         """The "User Routing" tab: guidance, page-level options, then the rules."""
         on_server = cls.routing_matches_on_server()
+        server_signals = cls.get_routing_server_signals() if on_server else None
         panels = [
-            # Consumer-agnostic guidance on how matching works.
-            HelpPanel(content=ORGANIC_ROUTING_TAB_HELP if on_server else ROUTING_TAB_HELP),
+            # Consumer-agnostic guidance on how matching works. Only an uncached surface
+            # widens its signal set, so the set it declares also says whether a pause
+            # reaches visitors at once.
+            HelpPanel(
+                content=organic_routing_tab_help(server_signals == CDN_CACHEABLE_SERVER_SIGNALS) if on_server else ROUTING_TAB_HELP,
+            ),
             # Page-level routing options, grouped so future per-page settings nest here.
             # For now it holds the kill switch (0-or-1 per page); its pause checkbox always
             # renders with no "Add" step because RoutingPageForm auto-adds the record
@@ -339,7 +365,7 @@ class RoutingMixin(models.Model):
                 panels=rule_panels(
                     cls.routing_target_page_types,
                     cls.get_routing_arming_param(),
-                    server_signals=SERVER_SIGNALS if on_server else None,
+                    server_signals=server_signals,
                 ),
                 label=_("Rules"),
             ),

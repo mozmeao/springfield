@@ -27,8 +27,8 @@ from springfield.cms.routing.mixins import (
     BROWSER_SIGNAL_ON_SERVER_ERROR,
     MATCH_ALL_ON_SERVER_ERROR,
     NO_CONDITION_ON_SERVER_ERROR,
-    ORGANIC_ROUTING_TAB_HELP,
     ROUTING_TAB_HELP,
+    organic_routing_tab_help,
 )
 from springfield.cms.routing.models import RoutingCondition, RoutingConfig, RoutingRule
 from springfield.cms.tests.factories import (
@@ -556,4 +556,5 @@ def test_an_organic_tab_offers_only_server_signals_and_its_own_help(admin_client
     assert forms, "expected at least the add-a-row template"
     for form in forms:
         assert [name for name in _offered_signals(form) if name] == ["country"]
-    assert _help_panel_contents(response) == [ORGANIC_ROUTING_TAB_HELP]
+    # A download page's responses are CDN-cached, so its kill switch reaches them in time.
+    assert _help_panel_contents(response) == [organic_routing_tab_help(responses_are_cached=True)]

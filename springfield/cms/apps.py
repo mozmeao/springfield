@@ -45,8 +45,8 @@ class CmsConfig(AppConfig):
     def _register_routing_signals():
         """Populate the routing signal registry.
 
-        Importing the module runs its ``registry.register(...)`` calls exactly once,
-        so the registry is ready before any admin surface or resolver reads it.
+        Importing the module runs its registration calls exactly once, so the registry is
+        ready before any admin surface or resolver reads it.
         """
         # Imported here (not at module top) so registration is tied to app startup
         # rather than to importing this AppConfig.
