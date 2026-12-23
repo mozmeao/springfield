@@ -20,6 +20,8 @@ import {
 import {
     BROWSER_VIDEO_ENCODER,
     MAX_FRAME_RATE,
+    MAX_SOURCE_BYTES,
+    MAX_SOURCE_SECONDS,
     OUTPUT_AUDIO_BITRATE_BITS_PER_SECOND,
     PASS_THROUGH_BUDGET_BYTES,
     RETRY_AUDIO_BITRATE_BITS_PER_SECOND,
@@ -157,6 +159,16 @@ async function encodeAudioOnlyClip() {
 
 const buildSourceFile = (clip, name) =>
     new File([clip], name, { type: clip.type });
+
+// Bytes no demuxer can read, sized as the test names. Shadowing size beats
+// allocating a real 200 MB buffer, which is slow and memory-hungry on CI.
+const buildUnreadableSourceFile = (sizeInBytes) => {
+    const sourceFile = new File([new Uint8Array(64)], 'sample_animation.mov', {
+        type: 'video/quicktime'
+    });
+    Object.defineProperty(sourceFile, 'size', { value: sizeInBytes });
+    return sourceFile;
+};
 
 /**
  * Stands in for the browser's VP9 encoder, returning outputs of the sizes the
@@ -372,7 +384,7 @@ describe('wagtailadmin-video-optimizer.js', function () {
 
     describe('readSourceMetadata', function () {
         it(
-            'reads every field isAlreadyWebReady asks for, plus the alpha capability and the container',
+            'reads every field isAlreadyWebReady asks for, plus the alpha capability, the container and the duration',
             async function () {
                 const sourceFile = new File(
                     [await encodeSourceClip()],
@@ -390,6 +402,10 @@ describe('wagtailadmin-video-optimizer.js', function () {
                     1
                 );
                 expect(metadata.size).toBe(sourceFile.size);
+                expect(metadata.durationInSeconds).toBeCloseTo(
+                    SOURCE_CLIP_FRAME_COUNT / SOURCE_CLIP_FRAME_RATE,
+                    1
+                );
                 expect(metadata.canBeTransparent).toBe(false);
                 expect(metadata.isWebMContainer).toBe(true);
             },
@@ -649,6 +665,9 @@ describe('wagtailadmin-video-optimizer.js', function () {
         let webReadyMp4Clip;
         let portraitClip;
         let audioOnlyClip;
+        let overLongMp4Clip;
+        let overLongWebMClip;
+        let atDurationCapMp4Clip;
 
         beforeAll(async function () {
             webReadyClip = await encodeSourceClip();
@@ -666,6 +685,22 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 frameCount: 30
             });
             audioOnlyClip = await encodeAudioOnlyClip();
+            // At one frame a second, a clip a second past the duration cap
+            // costs only 61 frames to encode.
+            overLongMp4Clip = await encodeSourceClip({
+                frameRate: 1,
+                frameCount: MAX_SOURCE_SECONDS + 1,
+                outputFormat: new Mp4OutputFormat()
+            });
+            overLongWebMClip = await encodeSourceClip({
+                frameRate: 1,
+                frameCount: MAX_SOURCE_SECONDS + 1
+            });
+            atDurationCapMp4Clip = await encodeSourceClip({
+                frameRate: 1,
+                frameCount: MAX_SOURCE_SECONDS,
+                outputFormat: new Mp4OutputFormat()
+            });
         }, ENCODE_TIMEOUT_MS);
 
         const buildVideoToConvert = () =>
@@ -1070,6 +1105,134 @@ describe('wagtailadmin-video-optimizer.js', function () {
                 ).toBeRejectedWithError(
                     VideoOptimizerError,
                     /no video.*nothing was uploaded/i
+                );
+
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'refuses a source past the size cap before reading anything out of it',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+                // Reaching readSourceMetadata at all would reject with a
+                // different message.
+                const sourceFile = buildUnreadableSourceFile(
+                    MAX_SOURCE_BYTES + 1
+                );
+
+                await expectAsync(
+                    optimizeVideo(sourceFile, { encoder })
+                ).toBeRejectedWithError(
+                    VideoOptimizerError,
+                    /This file is 200\.1 MB, over the 200\.0 MB.*ask whoever/
+                );
+
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'refuses a source past the duration cap when it is an mp4 that has to be encoded',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+
+                await expectAsync(
+                    optimizeVideo(
+                        buildSourceFile(overLongMp4Clip, 'long_animation.mp4'),
+                        { encoder }
+                    )
+                ).toBeRejectedWithError(
+                    VideoOptimizerError,
+                    /This video is 61 seconds, over the 60 seconds.*ask whoever/
+                );
+
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'submits the same over-long video untouched when it arrives as a conforming webm',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+                const sourceFile = buildSourceFile(
+                    overLongWebMClip,
+                    'long_animation.webm'
+                );
+
+                const result = await optimizeVideo(sourceFile, { encoder });
+
+                // The duration cap bounds how long an encode runs, and this
+                // file is never encoded.
+                expect(result.blob).toBe(sourceFile);
+                expect(result.name).toBe('long_animation.webm');
+                expect(encoder.conversionOptions.length).toBe(0);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'encodes an mp4 sitting exactly on the duration cap',
+            async function () {
+                const encoder = buildStubVideoEncoder({
+                    outputSizesInBytes: [1000]
+                });
+
+                const result = await optimizeVideo(
+                    buildSourceFile(atDurationCapMp4Clip, 'at_cap.mp4'),
+                    { encoder }
+                );
+
+                expect(result.name).toBe('at_cap.webm');
+                expect(encoder.conversionOptions.length).toBe(1);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'encodes an over-long source whose container records no duration',
+            async function () {
+                const encoder = buildStubVideoEncoder({
+                    outputSizesInBytes: [1000]
+                });
+                // A fragmented mp4 records no duration for
+                // getDurationFromMetadata to read.
+                const sourceFile = buildSourceFile(
+                    await encodeSourceClip({
+                        frameRate: 1,
+                        frameCount: MAX_SOURCE_SECONDS + 1,
+                        outputFormat: new Mp4OutputFormat({
+                            fastStart: 'fragmented'
+                        })
+                    }),
+                    'screen_recording.mp4'
+                );
+
+                const result = await optimizeVideo(sourceFile, { encoder });
+
+                expect(result.name).toBe('screen_recording.webm');
+                expect(encoder.conversionOptions.length).toBe(1);
+            },
+            ENCODE_TIMEOUT_MS
+        );
+
+        it(
+            'reads a source sitting exactly on the size cap rather than refusing it',
+            async function () {
+                const encoder = buildStubVideoEncoder();
+                const sourceFile = buildUnreadableSourceFile(MAX_SOURCE_BYTES);
+
+                // Failing at the demux is how this file shows it got past the
+                // size check. A parseable clip cannot stand in: mediabunny
+                // would read past the 64 bytes the shadowed size claims.
+                await expectAsync(
+                    optimizeVideo(sourceFile, { encoder })
+                ).toBeRejectedWithError(
+                    VideoOptimizerError,
+                    /could not be converted/
                 );
 
                 expect(encoder.conversionOptions.length).toBe(0);

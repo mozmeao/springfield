@@ -41,6 +41,20 @@ export const WEB_READY_BUDGET_BYTES = 1024 * 1024;
 // mirrors WEBM_MAX_UPLOAD_SIZE_BYTES in springfield/settings/base.py: past
 // that the upload form refuses the file whatever this module hands it.
 export const PASS_THROUGH_BUDGET_BYTES = 5 * 1024 * 1024;
+
+// A source over this is refused rather than converted in the tab. Demuxing and
+// re-encoding one runs for minutes, with BufferTarget holding the whole output
+// in memory the entire time.
+export const MAX_SOURCE_BYTES = 200 * 1024 * 1024;
+
+// How long an encode may run, not how long a video may be: a longer video
+// still goes up when it arrives already conforming and under
+// PASS_THROUGH_BUDGET_BYTES. Firefox took around four minutes a pass over 15
+// seconds of 1080p, and getOutputDimensions caps the long edge at
+// MAX_LONG_EDGE, so a minute of source costs at worst around half an hour
+// over the two passes getWebReadyVideo may run.
+export const MAX_SOURCE_SECONDS = 60;
+
 export const MAX_FRAME_RATE = 15;
 export const MAX_LONG_EDGE = 1920;
 
@@ -166,6 +180,18 @@ const UNEXPECTED_FAILURE_MESSAGE =
     'This video could not be converted to a .webm file, so nothing was uploaded. ' +
     MANUAL_CONVERSION_INSTRUCTION;
 
+const getOversizedSourceMessage = (sizeInBytes) =>
+    `This file is ${getMegabyteLabel(sizeInBytes)}, over the ` +
+    `${getMegabyteLabel(MAX_SOURCE_BYTES)} that can be converted in the ` +
+    `browser, so nothing was uploaded. ${MANUAL_CONVERSION_INSTRUCTION}`;
+
+// Rounding up for the same reason getMegabyteLabel does: 60.4 seconds printed
+// as 60 would read as "60 seconds, over the 60 seconds".
+const getOverLongSourceMessage = (durationInSeconds) =>
+    `This video is ${Math.ceil(durationInSeconds)} seconds, over the ` +
+    `${MAX_SOURCE_SECONDS} seconds that can be converted in the browser, so ` +
+    `nothing was uploaded. ${MANUAL_CONVERSION_INSTRUCTION}`;
+
 const NO_VIDEO_TRACK_MESSAGE =
     'This file has no video in it, so nothing was uploaded. Pick a video file ' +
     'and try again.';
@@ -205,8 +231,10 @@ async function getTrackMetadata(videoTrack, fileSizeInBytes) {
 
 /**
  * Reads everything isAlreadyWebReady judges an uploaded file on, together with
- * whether its video track may carry transparency and whether it arrived in a
- * WebM container.
+ * how long it runs, whether its video track may carry transparency and
+ * whether it arrived in a WebM container.
+ *
+ * durationInSeconds is null for a file whose container records no duration.
  *
  * Throws a VideoOptimizerError if the file holds no video track.
  */
@@ -219,6 +247,10 @@ export async function readSourceMetadata(file) {
     const sourceFormat = await sourceInput.getFormat();
     return {
         ...(await getTrackMetadata(sourceTrack, file.size)),
+        // getDurationFromMetadata takes the length the container records.
+        // computeDuration would read every packet of every track, which on a
+        // source just under MAX_SOURCE_BYTES is the stall being removed.
+        durationInSeconds: await sourceInput.getDurationFromMetadata(),
         // Read from the bytes, not the extension: an .mp4 renamed .webm is
         // still an .mp4 file.
         isWebMContainer: sourceFormat instanceof WebMInputFormat
@@ -349,8 +381,17 @@ const getWebMFileName = (originalName) =>
  *
  * The blob is the file itself when it already conforms, otherwise an encode
  * that fits WEB_READY_BUDGET_BYTES.
+ *
+ * Throws a VideoOptimizerError for a source past MAX_SOURCE_BYTES, and for one
+ * past MAX_SOURCE_SECONDS that has to be encoded.
  */
 async function getWebReadyVideo(file, { onProgress, encoder }) {
+    // readSourceMetadata demuxes the file, and on a multi-gigabyte source that
+    // read is itself part of the stall, so the size is checked ahead of it.
+    if (file.size > MAX_SOURCE_BYTES) {
+        throw new VideoOptimizerError(getOversizedSourceMessage(file.size));
+    }
+
     const sourceMetadata = await readSourceMetadata(file);
     // Re-encoding an already-optimised VP9 file inflates it: 135 KB in,
     // 157 KB out. A file cut by hand leaves here, so the support check below
@@ -361,6 +402,20 @@ async function getWebReadyVideo(file, { onProgress, encoder }) {
         // The name keeps everything but its extension, so a -alpha marker
         // survives into the stored file.
         return { blob: file, name: getWebMFileName(file.name) };
+    }
+
+    // Only an encode costs the time MAX_SOURCE_SECONDS bounds, so this check
+    // sits after the pass-through return above. Refusing ahead of it would
+    // turn away the long hand-cut WebM that return exists to let through. A
+    // null duration is one the container does not record. An unknown length
+    // lets the file through rather than refusing it.
+    if (
+        sourceMetadata.durationInSeconds !== null &&
+        sourceMetadata.durationInSeconds > MAX_SOURCE_SECONDS
+    ) {
+        throw new VideoOptimizerError(
+            getOverLongSourceMessage(sourceMetadata.durationInSeconds)
+        );
     }
 
     if (!(await encoder.isSupported())) {
