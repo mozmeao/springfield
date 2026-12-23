@@ -867,6 +867,12 @@
     },
     {
       "files": [
+        "js/cms/smart-link.es6.js"
+      ],
+      "name": "cms_smart_link"
+    },
+    {
+      "files": [
         "js/cms/ui-tour-buttons.js"
       ],
       "name": "ui-tour-buttons"

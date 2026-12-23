@@ -1,3 +1,8 @@
+## 2026-12-22
+
+- A Smart Link outcome's Destination opens a screen in Firefox for desktop. The screen opens from the outcome page rather than straight away, so write that page for the moment before it opens, and so it stands on its own for everyone who never gets a screen, phones included.
+- Added Smart Links, under a Smart Link Index page. A smart link resolves a click to the best place for whoever clicked it: a screen inside Firefox for someone on Firefox for desktop, and otherwise the smart link's own page, which is where you write what to tell everyone else. Each outcome is a smart link nested under its smart link, and carries either a Destination or the content to show. Which visitor gets which outcome is set in the User Routing tab, top to bottom, first match wins. Pause a smart link with the kill switch in that tab, or unpublish it. Nothing is cached, so a change takes effect on the next click.
+
 ## 2026-12-17
 
 - Cards List has an "Image alignment" setting. When every card has full width media, the media line up so the card text starts at the same height. "Tallest image" (the default) leaves space above the shorter media; "Smallest image" crops the taller images to match the shortest one, keeping each image's focal point in view. Videos and animations are resized to that shape instead of cropped, so their play button and controls stay visible. A video left at the default aspect ratio counts as 17:20. The shape comes from the light mode desktop images, so dark mode images should have the same shape. Media on phones keep their own height.

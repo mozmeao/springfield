@@ -148,6 +148,24 @@ class DownloadIndexPageFactory(wagtail_factories.PageFactory):
         model = models.DownloadIndexPage
 
 
+class SmartLinkIndexPageFactory(wagtail_factories.PageFactory):
+    title = "Test Smart Link Index Page"
+    live = True
+    slug = "go"
+
+    class Meta:
+        model = models.SmartLinkIndexPage
+
+
+class SmartLinkPageFactory(wagtail_factories.PageFactory):
+    title = "Test Smart Link"
+    live = True
+    slug = "passwords"
+
+    class Meta:
+        model = models.SmartLinkPage
+
+
 class DownloadPageFactory(wagtail_factories.PageFactory):
     title = "Test Download Page"
     live = True

@@ -64,6 +64,7 @@ from springfield.cms.fixtures.section_fixtures import get_section_test_page
 from springfield.cms.fixtures.sharing_links_fixtures import get_sharing_links_test_page
 from springfield.cms.fixtures.showcase_fixtures import get_showcase_test_page
 from springfield.cms.fixtures.sliding_carousel_fixtures import get_sliding_carousel_test_page
+from springfield.cms.fixtures.smart_link_fixtures import get_smart_link_pages
 from springfield.cms.fixtures.smart_window_explainer_page_fixtures import get_smart_window_explainer_test_page
 from springfield.cms.fixtures.smart_window_page_fixtures import get_smart_window_test_page
 from springfield.cms.fixtures.testimonial_card_fixtures import get_testimonial_cards_test_page
@@ -123,6 +124,7 @@ PAGE_FIXTURES = [
     get_media_content_test_page,
     get_topic_list_test_page,
     get_download_pages,
+    get_smart_link_pages,
     get_enterprise_download_test_page,
     get_enterprise_pages,
     get_thanks_page,

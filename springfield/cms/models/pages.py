@@ -94,7 +94,9 @@ from springfield.cms.fields import QRCodeURLField, StreamField
 from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT
 from springfield.cms.rich_text import RichTextBlock, RichTextField
 from springfield.cms.routing.arming import OrganicArmingCondition, QueryParamValueArmingCondition
+from springfield.cms.routing.destinations import destination_choices, get_destination
 from springfield.cms.routing.mixins import RoutingMixin, RoutingPageForm
+from springfield.cms.routing.server_match import SERVER_SIGNALS
 from springfield.cms.utils import mark_locale_fallback_exempt
 from springfield.firefox.firefox_details import firefox_desktop
 from springfield.firefox.referral import crypto
@@ -683,6 +685,113 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
             platform_links[page.platform] = page.get_url()
         context["platform_links"] = platform_links
         return context
+
+
+class SmartLinkIndexPage(AbstractSpringfieldCMSPage):
+    """Holds the smart links. Nothing is published at the index itself."""
+
+    subpage_types = ["cms.SmartLinkPage"]
+
+    def serve(self, request):
+        return redirect(reverse("firefox"))
+
+    def serve_preview(self, request, *args, **kwargs):
+        return redirect(reverse("firefox"))
+
+
+class SmartLinkPage(RoutingMixin, AbstractSpringfieldCMSPage):
+    """A link that resolves, at click time, to the best destination for the visitor.
+
+    Under the index, a smart link hosts the rules and renders the page a visitor gets when
+    no rule matched them. Nested under one, it is a single outcome: where it names a
+    destination the page opens that screen, and where it names none the page itself is
+    what the visitor gets.
+
+    Responses are never cached, so rules may be matched on anything the request carries
+    rather than only on what the CDN keys on.
+    """
+
+    parent_page_types = ["cms.SmartLinkIndexPage", "cms.SmartLinkPage"]
+    routing_target_page_types = ["cms.SmartLinkPage"]
+    template = "cms/smart_link_page.html"
+
+    destination = models.CharField(
+        max_length=100,
+        blank=True,
+        choices=destination_choices,
+        verbose_name="Destination",
+        help_text=(
+            "The screen in Firefox for desktop to open for a visitor who reaches this outcome. "
+            "Leave empty to show this page to them instead. Used only on an outcome nested under "
+            "a smart link; it is ignored on the smart link itself, which is the page everyone else gets."
+        ),
+    )
+    content = StreamField(
+        [
+            ("section", SectionBlock()),
+        ],
+        use_json_field=True,
+        null=True,
+        blank=True,
+    )
+
+    content_panels = AbstractSpringfieldCMSPage.content_panels + [
+        FieldPanel("destination"),
+        FieldPanel("content"),
+    ]
+
+    class Meta:
+        verbose_name = "Smart Link"
+        verbose_name_plural = "Smart Links"
+
+    def __str__(self):
+        return f"SmartLinkPage: {self.title} - {self.locale}"
+
+    @classmethod
+    def get_routing_trigger(cls):
+        """Every visitor is armed; rules are matched on the server."""
+        return OrganicArmingCondition()
+
+    @classmethod
+    def get_routing_server_signals(cls):
+        """Everything the server can read, since no response on this surface is cached."""
+        return set(SERVER_SIGNALS)
+
+    def is_routing_canonical(self):
+        """A smart link directly under the index hosts rules; its outcomes don't."""
+        parent = self.get_parent() if self.pk else None
+        return bool(parent and parent.specific_class is SmartLinkIndexPage)
+
+    def is_routing_variant(self):
+        """A smart link nested under another is an outcome, reached only through its parent."""
+        parent = self.get_parent() if self.pk else None
+        return bool(parent and parent.specific_class is SmartLinkPage)
+
+    @property
+    def noindex(self):
+        return True
+
+    def get_sitemap_urls(self, request=None):
+        return []
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        # Only an outcome opens a screen. A visitor reaches the smart link itself because
+        # no rule matched them, or because routing is paused, and opening a screen on any
+        # of those would defeat the point. None too where the destination is unset or has
+        # been withdrawn; the template then renders the page alone.
+        context["uitour_destination"] = get_destination(self.destination) if self.is_routing_variant() else None
+        return context
+
+    def serve(self, request, *args, **kwargs):
+        """Serve as routing decides, and let nothing on this surface be cached.
+
+        An outcome is decided per visitor, so a shared cache would hand one visitor's
+        outcome to the next.
+        """
+        response = super().serve(request, *args, **kwargs)
+        add_never_cache_headers(response)
+        return response
 
 
 class ThanksPage(UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage):
