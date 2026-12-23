@@ -184,6 +184,8 @@ python manage.py dumpdata \
     cms.HomePage \
     cms.DownloadPage \
     cms.DownloadIndexPage \
+    cms.SmartLinkPage \
+    cms.SmartLinkIndexPage \
     cms.ThanksPage \
     cms.RoadmapPage \
     cms.ContactPage \
