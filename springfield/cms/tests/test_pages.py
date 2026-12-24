@@ -8,10 +8,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages import get_messages
-from django.contrib.messages.middleware import MessageMiddleware
-from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.exceptions import ValidationError
-from django.urls import reverse
 
 import pytest
 from bs4 import BeautifulSoup
@@ -25,6 +22,7 @@ from springfield.cms.fixtures.block_factories import notification_block, show_to
 from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_variants
 from springfield.cms.fixtures.button_fixtures import get_buttons_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_home_test_page
+from springfield.cms.fixtures.request_factories import build_page_save_request
 from springfield.cms.fixtures.smart_window_page_fixtures import (
     get_smart_window_illustration_cards,
     get_smart_window_line_cards,
@@ -1015,18 +1013,6 @@ def conditional_intro_block(heading_text, platforms):
             "heading": {"heading_text": f"<p>{heading_text}</p>"},
         },
     }
-
-
-def build_page_save_request(rf, page):
-    """POST request for `page`'s edit view in the CMS admin.
-
-    RequestFactory runs no middleware, so session and message storage are attached by
-    hand — without them a hook cannot add a message.
-    """
-    request = rf.post(reverse("wagtailadmin_pages:edit", args=[page.id]))
-    SessionMiddleware(get_response=lambda incoming_request: None).process_request(request)
-    MessageMiddleware(get_response=lambda incoming_request: None).process_request(request)
-    return request
 
 
 def save_page_and_collect_warnings(page, content, rf):

@@ -10,17 +10,7 @@ from bs4 import BeautifulSoup
 from wagtail.models import Locale
 
 from springfield.cms.fixtures.base_fixtures import with_fresh_ids
-from springfield.cms.fixtures.block_factories import (
-    button_row,
-    card,
-    card_content,
-    card_settings,
-    cards_list,
-    download_button,
-    heading_block,
-    rich_text,
-    section,
-)
+from springfield.cms.fixtures.block_factories import rich_text, section
 from springfield.cms.fixtures.comparison_table_fixtures import get_comparison_table_variants
 from springfield.cms.models import FreeFormPage2026, SyncedBlockSnippet
 
@@ -42,26 +32,6 @@ def main_content_html(response):
 
 def comparison_table_item():
     return with_fresh_ids(get_comparison_table_variants()[0])
-
-
-def cards_list_item(button_analytics_id="cards-button-analytics-id", heading_text="Card heading", show_default_browser_checkbox=False):
-    """A cards list holding one card with a heading and a download button."""
-    download = download_button(str(uuid4()), "Download", button_analytics_id)
-    download["value"]["settings"]["show_default_browser_checkbox"] = show_default_browser_checkbox
-    return cards_list(
-        str(uuid4()),
-        cards=[
-            card(
-                str(uuid4()),
-                card_settings(),
-                [
-                    heading_block(str(uuid4()), heading_text),
-                    card_content(str(uuid4()), "Card body"),
-                    {**button_row(str(uuid4()), [download]), "type": "buttons"},
-                ],
-            )
-        ],
-    )
 
 
 def section_item(heading_text="Section heading", anchor_id="", show_to=None):

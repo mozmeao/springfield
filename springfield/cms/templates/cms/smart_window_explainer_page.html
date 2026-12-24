@@ -16,45 +16,16 @@
 {% block content %}
 <div class="fl-page fl-freeform-page">
   <main class="fl-main has-gradient-bottom">
-    {% set ns = namespace(headings=0, leading_conditional_run=True) %}
-    {% set block_level = 1 %}
-
     <div class="fl-smart-window-explainer-hero">
       <include:flare-header hide_nav_cta disable_sticky no_menu />
-      {% for block in page.upper_content %}
-        {% set block_index = loop.index %}
-        {% set block_type = block.block_type %}
-        {% set block_position = "upper-block-" ~ block_index ~ "-" ~ block_type %}
-
-        {% if block.value.has_heading %}
-          {% set block_has_display_conditions = block.value.has_display_conditions %}
-          {% set block_level = 1 if ns.headings == 0 or (ns.leading_conditional_run and block_has_display_conditions) else 2 %}
-          {% set ns.headings = ns.headings + 1 %}
-          {% if not block_has_display_conditions %}
-            {% set ns.leading_conditional_run = False %}
-          {% endif %}
-        {% endif %}
-
+      {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["upper_content"] %}
         {% include_block block %}
       {% endfor %}
     </div>
 
-    {% if page.content %}
+    {% if page.blocks_to_render["content"] %}
       <div class="fl-split-page-lower no-gap">
-        {% for block in page.content %}
-          {% set block_index = loop.index %}
-          {% set block_type = block.block_type %}
-          {% set block_position = "lower-block-" ~ block_index ~ "-" ~ block_type %}
-
-          {% if block.value.has_heading %}
-            {% set block_has_display_conditions = block.value.has_display_conditions %}
-            {% set block_level = 1 if ns.headings == 0 or (ns.leading_conditional_run and block_has_display_conditions) else 2 %}
-            {% set ns.headings = ns.headings + 1 %}
-            {% if not block_has_display_conditions %}
-              {% set ns.leading_conditional_run = False %}
-            {% endif %}
-          {% endif %}
-
+        {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["content"] %}
           {% include_block block %}
         {% endfor %}
       </div>

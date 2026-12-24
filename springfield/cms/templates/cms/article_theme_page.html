@@ -9,7 +9,7 @@
 {% block body_class %}fl-article-body{% endblock %}
 
 {% block flare_header %}
-  {% set theme = "dark" if page.upper_content|length else None %}
+  {% set theme = "dark" if page.blocks_to_render["upper_content"] else None %}
   {% include 'cms/includes/site-header.html' %}
 {% endblock %}
 
@@ -17,55 +17,24 @@
 
 {% block content %}
 <div class="fl-page fl-features-theme-page">
-  {% if page.upper_content|length %}
+  {% if page.blocks_to_render["upper_content"] %}
     <div class="fl-main">
-      {% set ns = namespace(headings=0) %}
-      {% set block_level = 1 %}
-
       <div class="fl-split-page-upper has-sitting-kit">
-        {% for block in page.upper_content %}
-          {% set block_index = loop.index %}
-          {% set block_type = block.block_type %}
-          {% set block_position = "upper-block-" ~ block_index ~ "-" ~ block_type %}
-
-          {% if block.value.has_heading %}
-            {% set block_level = 1 if ns.headings == 0 else 2 %}
-            {% set ns.headings = ns.headings + 1 %}
-          {% endif %}
-
+        {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["upper_content"] %}
           {% include_block block %}
         {% endfor %}
       </div>
 
 
       <div class="fl-split-page-lower">
-        {% for block in page.content %}
-          {% set block_index = loop.index %}
-          {% set block_type = block.block_type %}
-          {% set block_position = 'lower-block-' ~ block_index ~ "-" ~ block_type %}
-
-          {% if block.value.has_heading %}
-            {% set block_level = 1 if ns.headings == 0 else 2 %}
-            {% set ns.headings = ns.headings + 1 %}
-          {% endif %}
-
+        {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["content"] %}
           {% include_block block %}
         {% endfor %}
       </div>
     </div>
   {% else %}
     <div class="fl-main has-gradient-bottom">
-      {% set ns = namespace(headings=0) %}
-      {% for block in page.content %}
-        {% set block_index = loop.index %}
-        {% set block_type = block.block_type %}
-        {% set block_position = 'block-' ~ block_index ~ "-" ~ block_type %}
-
-        {% if block.value.has_heading %}
-          {% set block_level = 1 if ns.headings == 0 else 2 %}
-          {% set ns.headings = ns.headings + 1 %}
-        {% endif %}
-
+      {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["content"] %}
         {% include_block block %}
       {% endfor %}
     </div>

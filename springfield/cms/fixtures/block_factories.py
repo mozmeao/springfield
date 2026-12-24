@@ -406,6 +406,28 @@ def cards_list(block_id, cards, container_width="", cards_per_row="", two_wide_x
     }
 
 
+def cards_list_item(
+    button_analytics_id: str = "cards-button-analytics-id", heading_text: str = "Card heading", show_default_browser_checkbox: bool = False
+) -> dict:
+    """A cards list holding one card with a heading and a download button."""
+    download = download_button(str(uuid4()), "Download", button_analytics_id)
+    download["value"]["settings"]["show_default_browser_checkbox"] = show_default_browser_checkbox
+    return cards_list(
+        str(uuid4()),
+        cards=[
+            card(
+                str(uuid4()),
+                card_settings(),
+                [
+                    heading_block(str(uuid4()), heading_text),
+                    card_content(str(uuid4()), "Card body"),
+                    {**button_row(str(uuid4()), [download]), "type": "buttons"},
+                ],
+            )
+        ],
+    )
+
+
 def two_column_card(block_id, content_blocks, tag="", image_position=""):
     return {
         "type": "card",

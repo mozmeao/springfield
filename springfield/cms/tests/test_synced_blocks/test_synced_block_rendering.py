@@ -10,10 +10,9 @@ from django.urls import reverse
 import pytest
 from bs4 import BeautifulSoup
 
-from springfield.cms.fixtures.block_factories import show_to_value
+from springfield.cms.fixtures.block_factories import cards_list_item, show_to_value
 from springfield.cms.models import FreeFormPage2026
 from springfield.cms.tests.test_synced_blocks.conftest import (
-    cards_list_item,
     comparison_table_item,
     main_content_html,
     section_item,

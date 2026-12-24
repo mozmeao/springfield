@@ -17,11 +17,11 @@ from wagtail_localize.segments.extract import extract_segments
 
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_cards_list
+from springfield.cms.fixtures.request_factories import build_page_save_request
 from springfield.cms.fixtures.snippet_fixtures import get_pre_footer_cta_form_snippet, get_pre_footer_cta_snippet
 from springfield.cms.models import ArticleDetailPage
 from springfield.cms.models.pages import PRE_FOOTER_IMAGE_GLOBE, PRE_FOOTER_IMAGE_KIT
 from springfield.cms.tests.factories import ArticleDetailPageFactory, ArticleIndexPageFactory
-from springfield.cms.tests.test_pages import build_page_save_request
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
 
 pytestmark = [pytest.mark.django_db]

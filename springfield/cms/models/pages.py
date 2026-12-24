@@ -36,6 +36,7 @@ from sentry_sdk import capture_message, new_scope
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, InlinePanel, MultiFieldPanel, TitleFieldPanel
 from wagtail.api import APIField
+from wagtail.blocks import StreamValue
 from wagtail.blocks.stream_block import StreamBlockValidationError
 from wagtail.models import Orderable, Page as WagtailBasePage
 from wagtail.rich_text import RichText
@@ -316,6 +317,67 @@ class PreFooterImageMixin(models.Model):
         abstract = True
 
 
+# Free Form pages use a split layout when upper_content renders any blocks.
+# In that layout, content uses the "lower-block-" prefix and defaults to level 1.
+FREE_FORM_AREAS = (("upper_content", "upper-block-", 1), ("content", "block-", None))
+UPPER_LOWER_CONTENT_AREAS = (("upper_content", "upper-block-", 1), ("lower_content", "lower-block-", 1))
+
+
+class BlocksToRenderMixin:
+    """Prepare blocks for the page template from the streams in `block_areas`."""
+
+    # (field_name, position_prefix, default_level) per stream, in render order.
+    block_areas = FREE_FORM_AREAS
+    # Use this level for the first heading and for all leading conditional headings.
+    top_heading_level = 1
+
+    @cached_property
+    def blocks_to_render(self) -> dict[str, list[tuple[StreamValue.StreamChild, str, int | None, str]]]:
+        """Return blocks in render order, grouped by stream field name.
+
+        Each item is a tuple of four values:
+
+        - block: For synced blocks, use the inner block from the live snippet for the active locale.
+          Skip the block if no snippet is live for that locale.
+        - html_id_suffix: The first placement of a snippet on the page uses "". Repeats use
+          "-2", "-3", and so on to keep HTML IDs unique.
+        - block_level: The first heading uses top_heading_level. If the page starts with
+          conditional headings, they all use that level. Later headings sit one level lower.
+          Blocks without headings use the stream default.
+        - block_position: Count every block in the stream, including skipped blocks.
+        """
+        placement_counts = Counter()
+        seen_heading = False
+        leading_conditional_run = True
+        rendered = {}
+        for field_name, prefix, default_level in self.block_areas:
+            if self.block_areas == FREE_FORM_AREAS and field_name == "content" and rendered["upper_content"]:
+                prefix, default_level = "lower-block-", 1
+            rendered[field_name] = []
+            for block_index, block in enumerate(getattr(self, field_name) or [], start=1):
+                html_id_suffix = ""
+                if block.block_type == "synced_block":
+                    localized = block.value.get_localized() if block.value else None
+                    block = localized.content[0] if localized and localized.content else None
+                    if not block:
+                        continue
+                    placement_counts[localized.pk] += 1
+                    if placement_counts[localized.pk] > 1:
+                        html_id_suffix = f"-{placement_counts[localized.pk]}"
+
+                block_level = default_level
+                if getattr(block.value, "has_heading", False):
+                    conditional = block.value.has_display_conditions
+                    is_top_heading = not seen_heading or (leading_conditional_run and conditional)
+                    block_level = self.top_heading_level if is_top_heading else self.top_heading_level + 1
+                    seen_heading = True
+                    leading_conditional_run = leading_conditional_run and conditional
+
+                block_position = f"{prefix}{block_index}-{block.block_type}"
+                rendered[field_name].append((block, html_id_suffix, block_level, block_position))
+        return rendered
+
+
 class QRCodeFloatingSnippetMixin(AbstractSpringfieldCMSPage):
     """Mixin that adds per-page overrides for the floating QR code snippet."""
 
@@ -429,7 +491,8 @@ class QRCodeFloatingSnippetMixin(AbstractSpringfieldCMSPage):
             raise ValidationError("'QR Code Floating Button' fields can only be set if the 'Show Floating QR Code Snippet' is enabled.")
 
 
-class HomePage(PromotedPageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
+class HomePage(BlocksToRenderMixin, PromotedPageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
+    block_areas = UPPER_LOWER_CONTENT_AREAS
     upper_content = StreamField(
         [
             ("intro", KitIntroBlock()),
@@ -495,7 +558,9 @@ class DownloadIndexPage(AbstractSpringfieldCMSPage):
         return redirect(reverse("firefox.all"))
 
 
-class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
+class DownloadPage(BlocksToRenderMixin, RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
+    block_areas = (("content", "block-", 2),)
+    top_heading_level = 2
     # A download page may also nest under another as a routing variant.
     parent_page_types = ["cms.DownloadIndexPage", "cms.DownloadPage"]
     image_alt_fields = ("featured_image",)
@@ -666,8 +731,10 @@ class DownloadPage(RoutingMixin, ImageAltTextMixin, UTMParamsMixin, AbstractSpri
         return context
 
 
-class ThanksPage(UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage):
+class ThanksPage(BlocksToRenderMixin, UTMParamsMixin, QRCodeFloatingSnippetMixin, AbstractSpringfieldCMSPage):
     """A thank you page displayed after the user downloads Firefox."""
+
+    block_areas = (("content", "block-", 1),)
 
     ftl_files = ["firefox/download/desktop"]
 
@@ -1189,7 +1256,7 @@ class ArticleDetailPage(ImageAltTextMixin, PreFooterImageMixin, UTMParamsMixin, 
         return [snippet for snippet in snippets if snippet]
 
 
-class ArticleThemePage(UTMParamsMixin, AbstractSpringfieldCMSPage):
+class ArticleThemePage(BlocksToRenderMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page that displays articles related to a specific theme."""
 
     upper_content = StreamField(
@@ -1271,53 +1338,6 @@ class FreeFormPage2026Form(WagtailAdminPageForm):
 
 class WhatsNewPage2026Form(RoutingPageForm, FreeFormPage2026Form):
     """Admin form for WhatsNewPage2026, with the routing checks and the Free Form page's checks on its stream areas."""
-
-
-class BlocksToRenderMixin:
-    """Gives a page with upper_content and content the blocks its template renders."""
-
-    @cached_property
-    def blocks_to_render(self):
-        """upper_content and content as the page renders them, keyed by field name.
-
-        Each item is (block, html_id_suffix, block_level, block_position). A synced block is replaced
-        by the inner block of the live snippet for the active locale, and left out when nothing is
-        live. html_id_suffix is "" for a snippet's first placement on the page and "-2", "-3", … for
-        repeats, so HTML ids stay unique. The first heading block is level 1 and later ones level 2,
-        except that a leading run of conditional heading blocks all get level 1. block_position
-        numbers blocks by their place in the stream, counting left-out ones.
-        """
-        placement_counts = Counter()
-        headings = 0
-        leading_conditional_run = True
-        rendered = {}
-        for field_name in ("upper_content", "content"):
-            # The page uses the split layout when upper_content renders anything.
-            split = field_name == "upper_content" or bool(rendered["upper_content"])
-            prefix = "upper-block-" if field_name == "upper_content" else "lower-block-" if split else "block-"
-            rendered[field_name] = []
-            for block_index, block in enumerate(getattr(self, field_name) or [], start=1):
-                html_id_suffix = ""
-                if block.block_type == "synced_block":
-                    localized = block.value.get_localized() if block.value else None
-                    block = localized.content[0] if localized and localized.content else None
-                    if not block:
-                        continue
-                    placement_counts[localized.pk] += 1
-                    if placement_counts[localized.pk] > 1:
-                        html_id_suffix = f"-{placement_counts[localized.pk]}"
-
-                # Blocks without a heading keep the layout's default level.
-                block_level = 1 if split else None
-                if getattr(block.value, "has_heading", False):
-                    conditional = block.value.has_display_conditions
-                    block_level = 1 if headings == 0 or (leading_conditional_run and conditional) else 2
-                    headings += 1
-                    leading_conditional_run = leading_conditional_run and conditional
-
-                block_position = f"{prefix}{block_index}-{block.block_type}"
-                rendered[field_name].append((block, html_id_suffix, block_level, block_position))
-        return rendered
 
 
 class PencilBannerPlacement(Orderable):
@@ -1930,8 +1950,10 @@ class SmartWindowPage(ImageAltTextMixin, PromotedPageMixin, UTMParamsMixin, Abst
         return context
 
 
-class SmartWindowExplainerPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
+class SmartWindowExplainerPage(BlocksToRenderMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A Smart Window themed page"""
+
+    block_areas = (("upper_content", "upper-block-", 1), ("content", "lower-block-", 1))
 
     default_type_scale = TypeScale.COMPACT
 
@@ -2585,10 +2607,12 @@ def referral_geo_check(serve_method):
     return wrapper
 
 
-class ReferralHubPage(AbstractSpringfieldCMSPage):
+class ReferralHubPage(BlocksToRenderMixin, AbstractSpringfieldCMSPage):
     """Page where a user gets their invitation link and
     can monitor their invites' impact (an anonymous install count)
     """
+
+    block_areas = UPPER_LOWER_CONTENT_AREAS
 
     parent_page_types = ["cms.HomePage"]
     template = "cms/referral_hub_page.html"
@@ -2745,7 +2769,7 @@ class ReferralHubPage(AbstractSpringfieldCMSPage):
         return response
 
 
-class ReferralGetFirefoxPage(AbstractSpringfieldCMSPage):
+class ReferralGetFirefoxPage(BlocksToRenderMixin, AbstractSpringfieldCMSPage):
     """Landing page for an invitee, from which they can download Firefox.
 
     Will use custom, privacy-respecting attribution so we can tally up
@@ -2754,6 +2778,8 @@ class ReferralGetFirefoxPage(AbstractSpringfieldCMSPage):
     A visitor arriving without a usable invitation, or from outside the
     applicable geographic territory, is not served this page.
     """
+
+    block_areas = UPPER_LOWER_CONTENT_AREAS
 
     parent_page_types = ["cms.HomePage"]
     template = "cms/referral_get_firefox_page.html"
@@ -2865,8 +2891,10 @@ class ReferralGetFirefoxPage(AbstractSpringfieldCMSPage):
         return super().serve(request, *args, **kwargs)
 
 
-class ShareFirefoxPage(AbstractSpringfieldCMSPage):
+class ShareFirefoxPage(BlocksToRenderMixin, AbstractSpringfieldCMSPage):
     """Landing page for sharing Firefox, without referral attribution."""
+
+    block_areas = UPPER_LOWER_CONTENT_AREAS
 
     # StructuralPage so it can live under a folder such as /landing/.
     parent_page_types = ["cms.HomePage", "cms.StructuralPage"]
