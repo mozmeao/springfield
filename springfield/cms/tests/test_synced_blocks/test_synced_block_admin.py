@@ -11,9 +11,9 @@ from django.utils import translation
 import pytest
 from bs4 import BeautifulSoup
 
+from springfield.cms.fixtures.block_factories import cards_list_item
 from springfield.cms.models import SyncedBlockSnippet
 from springfield.cms.tests.test_synced_blocks.conftest import (
-    cards_list_item,
     collapse_whitespace,
     comparison_table_item,
     get_locale,

@@ -178,18 +178,7 @@
     </section>
 
     <section class="fl-split-page-lower">
-      {% set ns = namespace(headings=0) %}
-      {% set block_level = 2 %}
-      {% for block in page.content %}
-        {% set block_index = loop.index %}
-        {% set block_type = block.block_type %}
-        {% set block_position = "block-" ~ block_index ~ "-" ~ block_type %}
-
-        {% if block.value.has_heading %}
-          {% set block_level = 2 if ns.headings == 0 else 3 %}
-          {% set ns.headings = ns.headings + 1 %}
-        {% endif %}
-
+      {% for block, html_id_suffix, block_level, block_position in page.blocks_to_render["content"] %}
         {% include_block block %}
       {% endfor %}
     </section>

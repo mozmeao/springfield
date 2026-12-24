@@ -29,6 +29,7 @@ from wagtail.admin.rich_text.converters.html_to_contentstate import (
 )
 from wagtail.admin.ui.menus.pages import PageMenuItem
 from wagtail.admin.ui.tables import Column, LiveStatusTagColumn, UpdatedAtColumn, UsageCountColumn
+from wagtail.blocks import StreamValue
 from wagtail.documents.rich_text import DocumentLinkHandler
 from wagtail.documents.rich_text.contentstate import DocumentLinkElementHandler
 from wagtail.fields import StreamField
@@ -61,7 +62,6 @@ from springfield.cms.models import (
     AbstractSpringfieldCMSPage,
     ArticleDetailPage,
     BannerSnippet,
-    FreeFormPage2026,
     NavigationSnippet,
     PartnerRepack,
     PencilBannerSnippet,
@@ -72,10 +72,8 @@ from springfield.cms.models import (
     QRCodeSnippet,
     ScrollToSeeMoreSnippet,
     SetAsDefaultSnippet,
-    SmartWindowExplainerPage,
     SyncedBlockSnippet,
     Tag,
-    WhatsNewPage2026,
 )
 from springfield.cms.routing.admin import build_signal_payload
 from springfield.cms.routing.admin_views import RoutingRulesIndexView, RoutingSignalsReferenceView
@@ -962,23 +960,17 @@ def regenerate_analytics_ids_on_copy(request, page, new_page):
                 revision.publish()
 
 
-# The page types whose free form content stream supplies the page's h1. SmartWindowPage
-# is absent on purpose: it renders the same blocks below its own h1, starting at h2.
-FREEFORM_H1_PAGE_TYPES = (FreeFormPage2026, SmartWindowExplainerPage, WhatsNewPage2026)
+def leading_conditional_blocks(page: Page) -> list[StreamValue.StreamChild]:
+    """Return the leading conditional heading blocks on `page`. Each renders as an h1.
 
-
-def leading_conditional_blocks(page):
-    """The conditional heading blocks at the top of `page`, each of which renders as an h1.
-
-    The run ends at the first heading block shown to everyone, since that block takes
-    the page's only h1 and every heading block after it drops to h2.
+    Stop at the first heading shown to everyone. It renders as an h2 if any conditional headings precede it.
     """
     leading = []
     if isinstance(page, ArticleDetailPage):
         # Landing content and article text never take an h1, so only the hero can lead.
         blocks = list(page.hero or [])
     else:
-        blocks = list(page.upper_content) + list(page.content)
+        blocks = [block for field_name, *_ in page.block_areas for block in getattr(page, field_name)]
     for block in blocks:
         resolved = resolve_synced_block(block)
         if not resolved:
@@ -1000,7 +992,10 @@ def warn_about_leading_conditional_blocks(request, page):
     one h1 and gaps leave a visitor with none. The check cannot tell the two apart, so
     it flags the shape and leaves the judgement to the editor.
     """
-    if not isinstance(page, (*FREEFORM_H1_PAGE_TYPES, ArticleDetailPage)):
+    # Only streams starting at h1 can produce multiple h1s. DownloadPage renders an h1 above its stream
+    # and starts stream headings at h2. Pages without BlocksToRenderMixin, such as SmartWindowPage,
+    # have no top_heading_level.
+    if not (isinstance(page, ArticleDetailPage) or getattr(page, "top_heading_level", None) == 1):
         return
 
     count = len(leading_conditional_blocks(page))

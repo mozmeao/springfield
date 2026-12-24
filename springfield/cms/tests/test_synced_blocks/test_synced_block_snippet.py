@@ -9,9 +9,9 @@ from django.core.exceptions import ValidationError
 import pytest
 from wagtail.models import Locale
 
-from springfield.cms.fixtures.block_factories import button_row
+from springfield.cms.fixtures.block_factories import button_row, cards_list_item
 from springfield.cms.models import SyncedBlockSnippet
-from springfield.cms.tests.test_synced_blocks.conftest import cards_list_item, comparison_table_item, section_item
+from springfield.cms.tests.test_synced_blocks.conftest import comparison_table_item, section_item
 
 pytestmark = [pytest.mark.django_db]
 

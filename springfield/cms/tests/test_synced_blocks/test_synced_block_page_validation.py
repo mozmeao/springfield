@@ -10,9 +10,9 @@ import pytest
 from wagtail.test.utils.form_data import inline_formset, nested_form_data, rich_text, streamfield
 
 from springfield.cms.block_helpers import page_start_errors
-from springfield.cms.fixtures.block_factories import show_to_value
-from springfield.cms.tests.test_pages import build_page_save_request
-from springfield.cms.tests.test_synced_blocks.conftest import cards_list_item, get_locale, section_item, synced_block_item
+from springfield.cms.fixtures.block_factories import cards_list_item, show_to_value
+from springfield.cms.fixtures.request_factories import build_page_save_request
+from springfield.cms.tests.test_synced_blocks.conftest import get_locale, section_item, synced_block_item
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
 
 pytestmark = [pytest.mark.django_db]
