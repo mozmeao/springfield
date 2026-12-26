@@ -47,6 +47,8 @@ jobs:
       - name: "Run Python tests (on Docker)"
         # GIT_COMMIT and APT_REFRESH_WEEK become build args; see the Dockerfile. PR pushes skip tests
         # marked `slow`; the merge queue and main still run them, so they gate every merge.
+        # `shell: bash` adds -o pipefail, so piping the tests into tee can't hide a failure.
+        shell: bash
         env:
           GIT_COMMIT: ${{ github.sha }}
           PYTEST_ADDOPTS: ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
@@ -58,24 +60,90 @@ jobs:
             docker compose run \
                 -v "$PWD/test_db_cache:/app/test_db_cache" \
                 -e TEST_DB_TEMPLATE=/app/test_db_cache/springfield-test.sqlite3 \
-                test-image
+                test-image 2>&1 | tee pytest.log
             CONTAINER_ID=$(docker ps -alq)
             docker cp $CONTAINER_ID:/app/python_coverage .
+            # The coverage report says when the PR run skipped `slow` tests that main runs.
+            grep -oE '[0-9]+ deselected' pytest.log | head -n1 | cut -d' ' -f1 > python_coverage/deselected.txt || true
         timeout-minutes: 60
       - name: "Store coverage as an artifact"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-results
           path: python_coverage
-      - name: "Upload coverage to Codecov"
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+
+  coverage-report:
+    # Reports this PR's Python coverage against the latest main run. It is informational, so every
+    # step that can fail is allowed to, and the job always passes.
+    name: Coverage report
+    needs: test-python
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      actions: read  # Find main's latest run and download its coverage
+      pull-requests: write  # Post the report as a PR comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BASE_REF: ${{ github.base_ref }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      MARKER: "<!-- coverage-report -->"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A CodeCov token is normally NOT needed for public repos, but this workaround is suggested here:
-          # https://community.codecov.com/t/upload-issues-unable-to-locate-build-via-github-actions-api/3954/18
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: python_coverage/coverage.xml
-          fail_ci_if_error: false  # optional (default = false)
-          verbose: true  # optional (default = false)
+          fetch-depth: 0  # diff-cover compares against the base branch
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: false
+      - name: "Download this PR's coverage"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: coverage-results
+          path: pr_cov
+      - name: "Download the latest main coverage"
+        run: |
+          run_id="$(gh run list --workflow unit_tests.yml --branch main --event push \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId')" || true
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name coverage-results --dir base_cov \
+              || echo "::warning::Could not download coverage from main run $run_id"
+          fi
+      - name: "Build the coverage report"
+        run: |
+          # coverage.xml is written in the test container, whose checkout is at /app. Point its
+          # <source> paths at this checkout so diff-cover can match the files in the diff.
+          if [ -f pr_cov/coverage.xml ]; then sed -i "s#<source>/app#<source>$PWD#" pr_cov/coverage.xml; fi
+          {
+            echo "$MARKER"
+            echo "## Python coverage"
+            echo
+            python3 .github/scripts/coverage_summary.py base_cov/coverage.xml pr_cov/coverage.xml pr_cov/deselected.txt
+            echo
+          } > report.md
+          uvx diff-cover==12.0.0 pr_cov/coverage.xml \
+            --compare-branch="origin/$BASE_REF" --ignore-staged --ignore-unstaged \
+            --format markdown:patch.md \
+            || echo "::warning::diff-cover could not work out patch coverage"
+          if [ -f patch.md ]; then cat patch.md >> report.md; fi
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: "Post or update the PR comment"
+        # Fork PRs get a read-only token, so they only get the job summary above.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          # shellcheck disable=SC2016 # $ENV.MARKER is read by jq, not expanded by the shell
+          comment_id="$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($ENV.MARKER))) | .id' \
+            | head -n1)"
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$comment_id" -F body=@report.md > /dev/null \
+              || echo "::warning::Could not update the coverage comment"
+          else
+            gh pr comment "$PR_NUMBER" --body-file report.md \
+              || echo "::warning::Could not post the coverage comment"
+          fi
 
   build-release-image:
     # `test-python` above already runs the full suite against the devapp image. This job only
