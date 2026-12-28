@@ -21,6 +21,7 @@ from wagtail_localize_smartling.models import Job
 from springfield.cms.models import Tag
 from springfield.cms.tests.test_translation_management.conftest import (
     build_job_creator,
+    create_draft_order,
     create_smartling_job,
     create_unsynced_revision,
     get_current_content_hash,
@@ -131,6 +132,51 @@ def test_confirmation_lists_translation_as_eligible_without_pending_job_for_its_
     create_some_job(page_with_translations, other_page_with_translations)
 
     response = admin_client.get(get_send_to_smartling_url([page_with_translations.translations["fr"]]))
+
+    assert_confirmation_lists(response, eligible={"fr"}, no_access=set(), ineligible=set())
+
+
+def test_confirmation_sets_aside_translation_carried_by_a_submitted_orders_job(
+    admin_client, get_send_to_smartling_url, other_page_with_translations, page_with_translations, smartling_api
+):
+    translations = page_with_translations.translations
+    order = create_draft_order([translations["fr"], other_page_with_translations.translations["fr"]])
+    order.submit(user=order.created_by)
+
+    response = admin_client.get(get_send_to_smartling_url([translations["fr"], translations["de"]]))
+
+    assert_confirmation_lists(response, eligible={"de"}, no_access=set(), ineligible={"fr"})
+
+
+def test_confirmation_sets_aside_translation_waiting_in_a_draft_order(admin_client, get_send_to_smartling_url, page_with_translations, smartling_api):
+    translations = page_with_translations.translations
+    create_draft_order([translations["fr"]])
+
+    response = admin_client.get(get_send_to_smartling_url([translations["fr"], translations["de"]]))
+
+    assert_confirmation_lists(response, eligible={"de"}, no_access=set(), ineligible={"fr"})
+
+
+def test_confirmation_lists_translation_as_eligible_when_its_pending_job_belongs_to_another_smartling_project(
+    admin_client, get_send_to_smartling_url, page_with_translations, smartling_api
+):
+    fr = page_with_translations.translations["fr"]
+    job = create_smartling_job(fr, JobStatus.IN_PROGRESS, content_hash=get_current_content_hash(page_with_translations.source))
+    models.Project.objects.filter(pk=job.project_id).update(project_id="another-project")
+
+    response = admin_client.get(get_send_to_smartling_url([fr]))
+
+    assert_confirmation_lists(response, eligible={"fr"}, no_access=set(), ineligible=set())
+
+
+def test_confirmation_lists_translation_as_eligible_when_its_blocked_job_never_reached_smartling(
+    admin_client, get_send_to_smartling_url, page_with_translations, smartling_api
+):
+    fr = page_with_translations.translations["fr"]
+    job = create_smartling_job(fr, JobStatus.UNSYNCED, content_hash=get_current_content_hash(page_with_translations.source))
+    Job.objects.filter(pk=job.pk).update(sync_blocked=True)
+
+    response = admin_client.get(get_send_to_smartling_url([fr]))
 
     assert_confirmation_lists(response, eligible={"fr"}, no_access=set(), ineligible=set())
 
@@ -259,8 +305,9 @@ def test_send_creates_unsynced_job_for_eligible_translations(
     job = Job.objects.get()
     assert job.status == JobStatus.UNSYNCED
     assert job.user == translator
-    assert job.translation_source == page_with_translations.source
-    assert job.content_hash == get_current_content_hash(page_with_translations.source)
+    job_file = job.files.get()
+    assert job_file.translation_source == page_with_translations.source
+    assert job_file.content_hash == get_current_content_hash(page_with_translations.source)
     assert get_job_language_codes(job) == {"fr", "de"}
     assert job.due_date is None
 
@@ -289,7 +336,7 @@ def test_send_leaves_out_ineligible_translations(
 
     new_job = Job.objects.exclude(pk=in_progress_job.pk).get()
     assert get_job_language_codes(new_job) == {"fr"}
-    assert new_job.translation_source == page_with_translations.source
+    assert new_job.files.get().translation_source == page_with_translations.source
     assert list(in_progress_job.translations.all()) == [other_fr]
     assert "1 translation sent to Smartling" in get_messages_contents(response)
 
@@ -305,7 +352,7 @@ def test_send_creates_job_for_last_synced_content_without_syncing_source(
     translator_client.post(get_send_to_smartling_url([page_with_translations.translations["fr"]]))
 
     source.refresh_from_db()
-    assert Job.objects.get().content_hash == synced_hash
+    assert Job.objects.get().files.get().content_hash == synced_hash
     assert source.content_json == synced_content
 
 
@@ -318,8 +365,8 @@ def test_send_creates_one_job_per_source(
     response = translator_client.post(get_send_to_smartling_url([fr, other_fr]), follow=True)
 
     assert Job.objects.count() == 2
-    page_job = Job.objects.get(translation_source=page_with_translations.source)
-    other_page_job = Job.objects.get(translation_source=other_page_with_translations.source)
+    page_job = Job.objects.get(files__translation_source=page_with_translations.source)
+    other_page_job = Job.objects.get(files__translation_source=other_page_with_translations.source)
     assert list(page_job.translations.all()) == [fr]
     assert list(other_page_job.translations.all()) == [other_fr]
     assert "2 translations sent to Smartling" in get_messages_contents(response)

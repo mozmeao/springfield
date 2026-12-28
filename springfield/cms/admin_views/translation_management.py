@@ -27,7 +27,7 @@ from wagtail.models import Page
 from wagtail_localize.models import StringSegment, StringTranslation, Translation, TranslationSource
 from wagtail_localize_dashboard.views.management import PageTranslationsManageView, TranslationBulkAction
 from wagtail_localize_smartling.constants import TRANSLATED_STATUSES, UNSYNCED_OR_PENDING_STATUSES
-from wagtail_localize_smartling.models import Job
+from wagtail_localize_smartling.models import Job, OrderItem
 from wagtail_localize_smartling.settings import settings as smartling_settings
 from wagtail_localize_smartling.utils import compute_content_hash
 
@@ -80,12 +80,16 @@ class SpringfieldPageTranslationsManageView(PageTranslationsManageView):
         return format_html('<a id="translation_{}_title" href="{}">{}</a>', translation.pk, edit_url, name)
 
     def get_translated_via(self, translation: Translation) -> str:
-        jobs = list(Job.objects.filter(translations=translation).order_by("pk").only("pk", "status", "content_hash"))
+        jobs = list(Job.objects.filter(translations=translation).order_by("pk").only("pk", "status", "order_id").prefetch_related("files"))
         smartling_translated = any(job.status in TRANSLATED_STATUSES for job in jobs)
         in_progress = [job for job in jobs if job.status in UNSYNCED_OR_PENDING_STATUSES]
         outdated_job = None
-        if jobs and not in_progress and jobs[-1].content_hash and jobs[-1].content_hash != self.source_hashes[translation.source]:
-            outdated_job = jobs[-1]
+        if jobs and not in_progress:
+            # A job has one file, and so one hash, for each page it carries.
+            sent_hashes = {job_file.translation_source_id: job_file.content_hash for job_file in jobs[-1].files.all()}
+            sent_hash = sent_hashes.get(translation.source_id)
+            if sent_hash and sent_hash != self.source_hashes[translation.source]:
+                outdated_job = jobs[-1]
 
         # The package's query; only the label for strings with neither tool nor user differs.
         rows = (
@@ -117,7 +121,8 @@ class SpringfieldPageTranslationsManageView(PageTranslationsManageView):
         job_links = [(job, _("Smartling: %(status)s") % {"status": job.get_status_display()}) for job in in_progress]
         if outdated_job:
             job_links = [(outdated_job, _("Source changed since last sent to Smartling"))]
-        job_links = [(reverse("wagtail_localize_smartling_jobs:inspect", args=[job.pk]), text) for job, text in job_links]
+        # The jobs URLs take an Order pk, and a job can be without an order.
+        job_links = [(reverse("wagtail_localize_smartling_jobs:inspect", args=[job.order_id]), text) for job, text in job_links if job.order_id]
 
         if not counts and not job_links:
             return _("Not translated yet")
@@ -136,7 +141,9 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
     action_button_text = gettext_lazy("Yes, send to Smartling")
     no_action_button_text = gettext_lazy("No, don't send")
     no_access_text = gettext_lazy("You don't have permission to send these to Smartling:")
-    ineligible_text = gettext_lazy("These translations aren't translated in Smartling, aren't syncing, or are already waiting in a Smartling job:")
+    ineligible_text = gettext_lazy(
+        "These translations aren't translated in Smartling, aren't syncing, or are already waiting in a Smartling job or order:"
+    )
     template_name = "wagtail_localize_dashboard/springfield_confirm_send_to_smartling.html"
 
     @cached_property
@@ -150,12 +157,28 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
     def is_eligible(self, translation: Translation) -> bool:
         if translation.target_locale.language_code in smartling_settings.EXCLUDE_LOCALES or not translation.enabled:
             return False
-        return not Job.objects.filter(
-            translations=translation,
+        if OrderItem.objects.filter(
+            order__submitted_at__isnull=True,
             translation_source=translation.source,
-            content_hash=self.source_hashes[translation.source],
-            status__in=UNSYNCED_OR_PENDING_STATUSES,
-        ).exists()
+            translations=translation,
+        ).exists():
+            # Waiting in an order nobody has submitted: it leaves for Smartling with that order.
+            return False
+        # Unlike the library, count a job that also carries other pages: this page is already queued for Smartling.
+        return not (
+            Job.objects.filter(
+                # Project.get_current() calls Smartling, which would break the confirmation page during an outage.
+                project__environment=smartling_settings.ENVIRONMENT,
+                project__project_id=smartling_settings.PROJECT_ID,
+                translations=translation,
+                files__translation_source=translation.source,
+                files__content_hash=self.source_hashes[translation.source],
+                status__in=UNSYNCED_OR_PENDING_STATUSES,
+            )
+            # A blocked job holding a file Smartling never took cannot deliver it, so the library sends a new one.
+            .exclude(Q(sync_blocked=True) & (Q(translation_job_uid="") | Q(files__file_uri="")))
+            .exists()
+        )
 
     def has_perm(self, translation: Translation) -> bool:
         # wagtail-localize's submit views' checks: the permission, and edit rights on the source.

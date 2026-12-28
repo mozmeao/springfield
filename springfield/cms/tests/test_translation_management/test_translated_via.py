@@ -3,17 +3,19 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from django.urls import reverse
+from django.utils import timezone
 
 import pytest
 from bs4 import Tag
 from wagtail.models import Locale
 from wagtail_localize_smartling.api.types import JobStatus
-from wagtail_localize_smartling.models import Job
+from wagtail_localize_smartling.models import Job, Order
 
 from springfield.cms.tests.factories import WagtailUserFactory
 from springfield.cms.tests.test_translation_management.conftest import (
     TranslatedPage,
     build_job_creator,
+    create_draft_order,
     create_segment_translations,
     create_smartling_job,
     create_stale_segment_translation,
@@ -46,7 +48,7 @@ def request_translated_via_cell(admin_client, page_with_translations):
 
 
 def get_inspect_url(job: Job) -> str:
-    return reverse("wagtail_localize_smartling_jobs:inspect", args=[job.pk])
+    return reverse("wagtail_localize_smartling_jobs:inspect", args=[job.order_id])
 
 
 def get_list_item_texts(cell: Tag) -> list[str]:
@@ -218,6 +220,26 @@ def test_pending_job_link_shows_only_on_its_translation_row(page_with_translatio
     assert get_inspect_url(job) in get_links(request_translated_via_cell("de"))
 
 
+def test_job_link_points_at_the_order_the_job_belongs_to(page_with_translations, request_translated_via_cell, smartling_api):
+    # An earlier order keeps the job's pk and its order's pk apart.
+    Order.objects.create(name="Earlier order", created_by=WagtailUserFactory(username="earlier-order-owner"))
+    order = create_draft_order([page_with_translations.translations["fr"]])
+    job = order.submit(user=order.created_by)
+    assert job.pk != order.pk
+
+    links = get_links(request_translated_via_cell("fr"))
+
+    assert list(links) == [reverse("wagtail_localize_smartling_jobs:inspect", args=[order.pk])]
+
+
+def test_job_without_an_order_is_not_linked(page_with_translations, request_translated_via_cell):
+    fr = page_with_translations.translations["fr"]
+    job = create_smartling_job(fr, JobStatus.IN_PROGRESS, content_hash=get_current_content_hash(page_with_translations.source))
+    Job.objects.filter(pk=job.pk).update(order=None)
+
+    assert get_links(request_translated_via_cell("fr")) == {}
+
+
 # Outdated job
 
 
@@ -261,6 +283,29 @@ def test_current_newer_job_hides_outdated_older_job(page_with_translations, requ
 
     assert get_inspect_url(newer_job) not in links
     assert get_inspect_url(older_job) not in links
+
+
+@pytest.mark.parametrize(
+    ("this_page_is_stale", "expected_link_texts"),
+    [pytest.param(True, [OUTDATED], id="this_pages_file_stale"), pytest.param(False, [], id="other_pages_file_stale")],
+)
+def test_outdated_marker_reads_this_pages_file_in_a_job_carrying_several_pages(
+    this_page_is_stale, expected_link_texts, other_page_with_translations, page_with_translations, request_translated_via_cell, smartling_api
+):
+    fr = page_with_translations.translations["fr"]
+    # The other page goes in first, so this page's file is not the job's first one.
+    order = create_draft_order([other_page_with_translations.translations["fr"], fr])
+    job = order.submit(user=order.created_by)
+    Job.objects.filter(pk=job.pk).update(
+        status=JobStatus.COMPLETED, translation_job_uid="job-uid", first_synced_at=timezone.now(), last_synced_at=timezone.now()
+    )
+    assert [job_file.translation_source for job_file in job.files.all()] == [other_page_with_translations.source, page_with_translations.source]
+    stale_source = page_with_translations.source if this_page_is_stale else other_page_with_translations.source
+    job.files.filter(translation_source=stale_source).update(content_hash=OLDER_CONTENT_HASH)
+
+    links = get_links(request_translated_via_cell("fr"))
+
+    assert list(links.values()) == expected_link_texts
 
 
 @pytest.mark.parametrize(

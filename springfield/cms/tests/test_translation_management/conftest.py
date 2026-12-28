@@ -19,7 +19,7 @@ from wagtail.models import GroupPagePermission, Locale, Page
 from wagtail_localize.models import String, StringSegment, StringTranslation, Translation, TranslationContext, TranslationSource
 from wagtail_localize.strings import StringValue
 from wagtail_localize_smartling.api.types import JobStatus
-from wagtail_localize_smartling.models import Job, Project
+from wagtail_localize_smartling.models import Job, JobFile, Order, OrderItem, Project
 from wagtail_localize_smartling.settings import settings as smartling_settings
 from wagtail_localize_smartling.utils import compute_content_hash
 
@@ -103,12 +103,17 @@ def get_or_create_smartling_project() -> Project:
 
 def create_smartling_job(translation: Translation, status: JobStatus, content_hash: str) -> Job:
     synced = status != JobStatus.UNSYNCED
+    user = WagtailUserFactory(username="job-owner")
+    # Submitted, so the order is not a draft holding the translation back by itself.
+    order = Order.objects.create(name="Test order", created_by=user, submitted_at=timezone.now())
+    order_item = OrderItem.objects.create(order=order, translation_source=translation.source, added_by=user)
+    order_item.translations.add(translation)
     job = Job.objects.create(
-        user=WagtailUserFactory(username="job-owner"),
-        translation_source=translation.source,
-        content_hash=content_hash,
-        name=f"Job for {translation.target_locale.language_code}",
-        reference_number="ref",
+        order=order,
+        user=user,
+        # Job names are unique within a project.
+        name=f"Job {order.pk} for {translation.target_locale.language_code}",
+        reference_number=order.reference_number,
         status=status,
         project=get_or_create_smartling_project(),
         translation_job_uid="job-uid" if synced else "",
@@ -116,7 +121,17 @@ def create_smartling_job(translation: Translation, status: JobStatus, content_ha
         last_synced_at=timezone.now() if synced else None,
     )
     job.translations.add(translation)
+    JobFile.objects.create(job=job, translation_source=translation.source, content_hash=content_hash, file_uri=f"job-{job.pk}.po" if synced else "")
     return job
+
+
+def create_draft_order(translations: list[Translation]) -> Order:
+    """An unsubmitted order holding each translation's page, added the way the submit views add it."""
+    user = WagtailUserFactory(username="order-owner")
+    order = Order(name="Test order", created_by=user)
+    for translation in translations:
+        Job.get_or_create_from_source_and_translation_data(translation.source, [translation], user=user, due_date=None, order=order)
+    return order
 
 
 def build_job_creator(
