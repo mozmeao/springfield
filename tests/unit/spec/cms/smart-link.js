@@ -4,7 +4,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-import { openSmartLinkDestination } from '../../../../media/js/cms/smart-link.es6.js';
+import {
+    initSmartLink,
+    openSmartLinkDestination
+} from '../../../../media/js/cms/smart-link.es6.js';
 
 function makeInstruction(action, argument) {
     const element = document.createElement('div');
@@ -14,8 +17,11 @@ function makeInstruction(action, argument) {
 }
 
 describe('smart-link.es6.js', function () {
+    let realUITour;
+
     beforeEach(function () {
         window.Mozilla = window.Mozilla || {};
+        realUITour = window.Mozilla.UITour;
         window.Mozilla.UITour = {
             ping: function (callback) {
                 callback();
@@ -23,6 +29,14 @@ describe('smart-link.es6.js', function () {
             openPreferences: function () {}, // eslint-disable-line no-empty-function
             showProtectionReport: function () {} // eslint-disable-line no-empty-function
         };
+    });
+
+    afterEach(function () {
+        if (typeof realUITour === 'undefined') {
+            delete window.Mozilla.UITour;
+        } else {
+            window.Mozilla.UITour = realUITour;
+        }
     });
 
     it('makes the call the instruction names, with its argument', function () {
@@ -75,5 +89,97 @@ describe('smart-link.es6.js', function () {
         openSmartLinkDestination(makeInstruction('openSesame', ''));
 
         expect(window.Mozilla.UITour.ping).not.toHaveBeenCalled();
+    });
+});
+
+describe('smart-link.es6.js startup', function () {
+    let instruction;
+    let realClient;
+    let realUITour;
+
+    function setReadyState(state) {
+        Object.defineProperty(document, 'readyState', {
+            value: state,
+            configurable: true
+        });
+    }
+
+    function restoreGlobal(name, value) {
+        if (typeof value === 'undefined') {
+            delete window.Mozilla[name];
+        } else {
+            window.Mozilla[name] = value;
+        }
+    }
+
+    beforeEach(function () {
+        instruction = makeInstruction('openPreferences', 'privacy');
+        document.body.appendChild(instruction);
+
+        window.Mozilla = window.Mozilla || {};
+        realClient = window.Mozilla.Client;
+        realUITour = window.Mozilla.UITour;
+
+        window.Mozilla.Client = { isFirefoxDesktop: true };
+        window.Mozilla.UITour = {
+            ping: function (callback) {
+                callback();
+            },
+            openPreferences: function () {} // eslint-disable-line no-empty-function
+        };
+        spyOn(window.Mozilla.UITour, 'openPreferences');
+    });
+
+    afterEach(function () {
+        instruction.remove();
+
+        // Put the globals back. Specs run in a random order and share one window, so a
+        // stub left behind here is a stripped-down Mozilla.Client for whatever runs next.
+        restoreGlobal('Client', realClient);
+        restoreGlobal('UITour', realUITour);
+
+        // Drop the override so document.readyState is the real one again.
+        delete document.readyState;
+    });
+
+    it('opens the destination on a loaded page', function () {
+        setReadyState('complete');
+
+        initSmartLink();
+
+        expect(window.Mozilla.UITour.openPreferences).toHaveBeenCalledWith(
+            'privacy'
+        );
+    });
+
+    it('waits for the DOM on a page still loading', function () {
+        setReadyState('loading');
+
+        initSmartLink();
+        expect(window.Mozilla.UITour.openPreferences).not.toHaveBeenCalled();
+
+        document.dispatchEvent(new Event('DOMContentLoaded'));
+
+        expect(window.Mozilla.UITour.openPreferences).toHaveBeenCalledWith(
+            'privacy'
+        );
+    });
+
+    it('opens nothing outside Firefox for desktop', function () {
+        window.Mozilla.Client.isFirefoxDesktop = false;
+
+        initSmartLink();
+
+        expect(window.Mozilla.UITour.openPreferences).not.toHaveBeenCalled();
+    });
+
+    it('opens nothing where UITour is absent', function () {
+        const uitour = window.Mozilla.UITour;
+        delete window.Mozilla.UITour;
+
+        initSmartLink();
+
+        window.Mozilla.UITour = uitour;
+        expect(window.Mozilla.UITour.openPreferences).not.toHaveBeenCalled();
     });
 });

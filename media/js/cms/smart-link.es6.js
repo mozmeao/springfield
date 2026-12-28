@@ -43,15 +43,23 @@ function openDestinationOnThisPage() {
     openSmartLinkDestination(document.querySelector('[data-uitour-action]'));
 }
 
-// Auto-run when loaded as a page bundle. Unit tests drive the export directly, so
-// neither branch runs there.
-if (
-    typeof document !== 'undefined' &&
-    typeof window.Mozilla !== 'undefined' &&
-    typeof window.Mozilla.Client !== 'undefined' &&
-    typeof window.Mozilla.UITour !== 'undefined' &&
-    window.Mozilla.Client.isFirefoxDesktop
-) {
+/**
+ * Open this page's destination, once the page is ready for it.
+ *
+ * Returns without arming anything for a visitor this call cannot reach, so the page they
+ * have is all that happens. Exported so the gate itself can be driven under test.
+ */
+export function initSmartLink() {
+    if (
+        typeof document === 'undefined' ||
+        typeof window.Mozilla === 'undefined' ||
+        typeof window.Mozilla.Client === 'undefined' ||
+        typeof window.Mozilla.UITour === 'undefined' ||
+        !window.Mozilla.Client.isFirefoxDesktop
+    ) {
+        return;
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener(
             'DOMContentLoaded',
@@ -62,3 +70,5 @@ if (
         openDestinationOnThisPage();
     }
 }
+
+initSmartLink();

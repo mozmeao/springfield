@@ -3,7 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from springfield.cms.fixtures.base_fixtures import get_flare_pages_docs_page, get_or_create_page
-from springfield.cms.fixtures.block_factories import rich_text, section
+from springfield.cms.fixtures.block_factories import media_content, rich_text, section
 from springfield.cms.models import SmartLinkIndexPage, SmartLinkPage
 from springfield.cms.routing.models import RoutingCondition, RoutingRule
 
@@ -47,35 +47,47 @@ def set_rules(page, rules):
             )
 
 
+def get_instructions_section(block_id, heading_text, subheading_text, instructions_html) -> dict:
+    """A section whose body is one paragraph.
+
+    ``SectionBlock`` takes prose only through ``media_content``, which is used here with no
+    media.
+    """
+    return section(
+        block_id,
+        heading_text,
+        subheading_text=subheading_text,
+        content_blocks=[
+            media_content(
+                f"{block_id[:-1]}2",
+                heading_text="",
+                subheading_text="",
+                body_blocks=[rich_text(f"{block_id[:-1]}3", instructions_html)],
+                media=[],
+            )
+        ],
+    )
+
+
 def get_fallback_content() -> list:
     return [
-        section(
+        get_instructions_section(
             "smartlink-fallback-0000-0000-000000000001",
             "Your saved passwords",
-            subheading_text="Firefox keeps the passwords you save in one place, on your device and behind your device's own lock.",
-            content_blocks=[
-                rich_text(
-                    "smartlink-fallback-0000-0000-000000000002",
-                    "<p>In Firefox for desktop, open the application menu and choose <b>Passwords</b>. "
-                    "In Firefox for Android and iOS, open the menu, then <b>Settings</b>, then <b>Passwords</b>.</p>",
-                )
-            ],
+            "Firefox keeps the passwords you save in one place, on your device and behind your device's own lock.",
+            "<p>In Firefox for desktop, open the application menu and choose <b>Passwords</b>. "
+            "In Firefox for Android and iOS, open the menu, then <b>Settings</b>, then <b>Passwords</b>.</p>",
         )
     ]
 
 
 def get_desktop_outcome_content() -> list:
     return [
-        section(
+        get_instructions_section(
             "smartlink-desktop-00000-0000-000000000001",
-            "Opening your saved passwords",
-            subheading_text="Firefox is bringing up the passwords pane for you.",
-            content_blocks=[
-                rich_text(
-                    "smartlink-desktop-00000-0000-000000000002",
-                    "<p>If nothing opens, you can get there yourself: open the application menu and choose <b>Passwords</b>.</p>",
-                )
-            ],
+            "Opening your password settings",
+            "Firefox is opening Privacy & Security settings, where your saved passwords live.",
+            "<p>If nothing opens, you can get there yourself: open the application menu and choose <b>Passwords</b>.</p>",
         )
     ]
 

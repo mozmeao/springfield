@@ -245,8 +245,8 @@ def test_each_of_the_leading_mutually_exclusive_sections_opens_with_an_h1(client
     # Scoped to the page's own area, since the site header brings headings of its own.
     main = BeautifulSoup(response.content, "html.parser").select_one(".fl-main")
 
-    assert [h.get_text(strip=True) for h in main.select("h1")] == ["On desktop", "On a phone"]
-    assert [h.get_text(strip=True) for h in main.select("h2")] == ["Wherever you are", "One more thing"]
+    assert [heading.get_text(strip=True) for heading in main.select("h1")] == ["On desktop", "On a phone"]
+    assert [heading.get_text(strip=True) for heading in main.select("h2")] == ["Wherever you are", "One more thing"]
 
 
 @override_switch(USER_ROUTING_SWITCH, active=True)
@@ -295,3 +295,16 @@ def test_the_worked_example_keeps_its_rules_through_an_edit():
     from_revision = page.get_latest_revision_as_object()
     assert [rule.target_id for rule in from_revision.routing_rules.all()] == [rule.target_id for rule in page.routing_rules.all()]
     assert from_revision.routing_rules.count() == 1
+
+
+@override_switch(USER_ROUTING_SWITCH, active=True)
+def test_the_worked_example_renders_the_instructions_it_falls_back_on(client):
+    """A block type the section does not accept is dropped in silence, taking the prose with it."""
+    get_flare_docs_index_page()
+    page = get_passwords_smart_link()
+    outcome = page.get_children().specific().get(slug="desktop")
+
+    for smart_link_page in (page, outcome):
+        main = BeautifulSoup(client.get(smart_link_page.get_url()).content, "html.parser").select_one(".fl-main")
+        assert "Passwords" in main.get_text()
+        assert main.select("p")
