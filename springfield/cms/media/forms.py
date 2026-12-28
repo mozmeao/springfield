@@ -86,7 +86,9 @@ class SpringfieldMediaForm(BaseMediaForm):
             # the upload gets here) to WebM files.
             self.fields["file"].widget.attrs["accept"] = ",".join(CONVERTIBLE_VIDEO_EXTENSIONS)
             max_size = filesizeformat(settings.WEBM_MAX_UPLOAD_SIZE_BYTES)
-            self.fields["file"].help_text = (
+            self.fields[
+                "file"
+            ].help_text = (
                 f"A WebM, MP4 or MOV video. A web-ready WebM is uploaded as prepared, up to {max_size}. Your browser converts MP4 or MOV to WebM."
             )
 
