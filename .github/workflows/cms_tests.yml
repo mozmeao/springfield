@@ -102,6 +102,11 @@ jobs:
       #   scripts load over plain http without CSP_UPGRADE_INSECURE_REQUESTS=False.
       # - The startup marker files are normally written by the supervisor's update jobs. The image
       #   already holds the database and translations from its build, so they only need to exist.
+      # - USE_SECURE_PROXY_HEADER makes springfield/settings/base.py set SECURE_PROXY_SSL_HEADER, so
+      #   the X-Forwarded-Proto that playwright.cms.config.js sends decides whether Django treats
+      #   the request as https. Without that setting every POST, the sign-in included, fails the
+      #   CSRF origin check, because wsgi/app.py pins `wsgi.url_scheme` to https on this
+      #   plain-http listener.
       # - The referral key is the local-dev value from .env-dist.
       # - Starting it detached before the browser install below lets it boot while
       #   `npm run install-deps` downloads three browsers, so the wait step usually returns on
@@ -119,6 +124,7 @@ jobs:
             -e WAGTAIL_ENABLE_ADMIN=True \
             -e USE_SSO_AUTH=False \
             -e CSP_UPGRADE_INSECURE_REQUESTS=False \
+            -e USE_SECURE_PROXY_HEADER=True \
             -e REFERRAL_INVITE_CODE_KEY_V1=abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd \
             "mozmeao/springfield:$(git rev-parse HEAD)" \
             sh -c 'touch data/last-run-update_locales data/last-run-download_database && exec bin/run-prod.sh'

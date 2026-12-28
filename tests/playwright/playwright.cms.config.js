@@ -10,6 +10,8 @@ const { defineConfig } = require('@playwright/test');
 const baseConfig = require('./playwright.config');
 const { CMS_ADMIN_STORAGE_STATE } = require('./cms/cms-admin-session');
 
+const baseUrlIsPlainHttp = baseConfig.use.baseURL.startsWith('http://');
+
 /* These specs sign in to the CMS admin. Putting the signed-in storage state in
  * the default config's `use` block would run every other spec signed in too. */
 function getSignedInProject(projectName) {
@@ -37,6 +39,18 @@ module.exports = defineConfig({
      * three-minute cap, 2 workers run those in 14 rounds, about 42 minutes of the job's budget.
      * Not 0, because `trace: 'on-first-retry'` writes a trace only on a retry. */
     retries: process.env.CI ? 1 : 0,
+    use: {
+        /* Spread, or this block replaces `baseURL` and `trace` from `playwright.config.js`. */
+        ...baseConfig.use,
+        /* Without this header a POST to a plain-http target, the sign-in included, fails
+         * Django's CSRF origin check, because `wsgi/app.py` pins `wsgi.url_scheme` to https.
+         * `.github/workflows/cms_tests.yml` passes USE_SECURE_PROXY_HEADER, which makes Django
+         * take the scheme from this header rather than that pin. An https target already
+         * matches the origin Django computes, so it gets no header. */
+        ...(baseUrlIsPlainHttp
+            ? { extraHTTPHeaders: { 'X-Forwarded-Proto': 'http' } }
+            : {})
+    },
     projects: [
         { name: 'setup', testMatch: /.*\.setup\.js/ },
         getSignedInProject('chromium'),
