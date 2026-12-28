@@ -141,10 +141,11 @@ def test_visual_context__strips_the_page_site_root_url_rather_than_the_default_s
     )
 
     mock_job = mock.Mock()
-    mock_job.translation_source.get_source_instance.return_value = page
     mock_job.user = WagtailUserFactory()
+    mock_source = mock.Mock()
+    mock_source.get_source_instance.return_value = page
 
-    _, html = visual_context(smartling_job=mock_job)
+    _, html = visual_context(mock_job, mock_source)
 
     assert '<img src="/media/image.jpg">' in html
     assert f'<a href="{default_site.root_url}/elsewhere/">' in html
