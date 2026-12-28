@@ -4,8 +4,13 @@
 
 from __future__ import annotations
 
+import logging
+import re
+import time
 from copy import deepcopy
 from decimal import Decimal
+from fractions import Fraction
+from io import BytesIO
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -13,35 +18,59 @@ from uuid import uuid4
 from django import forms
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.files.base import ContentFile
+from django.db import transaction
 from django.forms.utils import ErrorList
 from django.forms.widgets import CheckboxSelectMultiple, TelInput
 from django.http import QueryDict
+from django.templatetags.static import static
 from django.urls import Resolver404, resolve
 from django.utils import translation
+from django.utils.functional import cached_property
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+import requests
 from product_details import product_details
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
 from wagtail import blocks
+from wagtail.admin.telepath import register
 from wagtail.blocks import StructBlockValidationError
+from wagtail.blocks.stream_block import StreamBlockAdapter
 from wagtail.images.blocks import ImageChooserBlock
+from wagtail.models import Collection
 from wagtail.snippets.blocks import SnippetChooserBlock
 from wagtail.templatetags.wagtailcore_tags import richtext
+from wagtail.utils.file import hash_filelike
 from wagtail_link_block.blocks import LinkBlock, URLValue
+from wagtail_localize.segments import StringSegmentValue
+from wagtail_localize.segments.ingest import StreamFieldSegmentsWriter
 from wagtail_thumbnail_choice_block import ThumbnailChoiceBlock
+from wagtailmedia.blocks import VideoChooserBlock
 
 from lib.l10n_utils.fluent import ftl, ftl_lazy
 from springfield.base.i18n import normalize_language, split_path_and_normalize_language
 from springfield.cms.icon_utils import icon_css_name, icon_value_fn
 from springfield.cms.models.locale import SpringfieldLocale
-from springfield.cms.rich_text import RichTextBlock
+from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT, QR_CODE_URL_LABEL, normalize_qr_code_url, validate_qr_code_url
+from springfield.cms.rich_text import PageRichTextBlock, RichTextBlock
+from springfield.cms.utils import current_request
 from springfield.cms.views import wagtail_serve_with_locale_fallback
 
 if TYPE_CHECKING:
+    from wagtailmedia.models import Media
+
     from springfield.cms.models import (
         ArticleDetailPage,
         ArticleThemePage,
         SpringfieldImage,
     )
+
+logger = logging.getLogger(__name__)
 
 HEADING_TEXT_FEATURES = [
     "bold",
@@ -54,6 +83,8 @@ HEADING_TEXT_FEATURES = [
     "fxa",
     "fx-logo",
 ]
+
+LIMITED_TEXT_FEATURES = HEADING_TEXT_FEATURES
 
 EXPANDED_TEXT_FEATURES = [
     *HEADING_TEXT_FEATURES,
@@ -162,11 +193,13 @@ UITOUR_BUTTON_ABOUT_PREFERENCES_GENERAL = "open_about_preferences_general"
 UITOUR_BUTTON_ABOUT_PREFERENCES_HOME = "open_about_preferences_home"
 UITOUR_BUTTON_ABOUT_PREFERENCES_SEARCH = "open_about_preferences_search"
 UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY = "open_about_preferences_privacy"
+UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY_VPN = "open_about_preferences_privacy_vpn"
 UITOUR_BUTTON_ABOUT_PREFERENCES_AI = "open_about_preferences_ai"
 UITOUR_BUTTON_ABOUT_PREFERENCES_EXPERIMENTAL = "open_about_preferences_experimental"
 UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC = "open_about_preferences_sync"
 UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC_IMPORT_BROWSER_DATA = "open_about_preferences_sync_import_browser_data"
 UITOUR_BUTTON_ABOUT_PREFERENCES_MORE_FROM_MOZILLA = "open_about_preferences_more_from_mozilla"
+UITOUR_BUTTON_ABOUT_PREFERENCES_ABOUT = "open_about_preferences_about"
 UITOUR_BUTTON_PROTECTIONS_REPORT = "open_protections_report"
 UITOUR_BUTTON_SMART_WINDOW = "open_smart_window"
 UITOUR_BUTTON_PIN_TO_TASKBAR = "pin_to_taskbar"
@@ -182,6 +215,7 @@ UITOUR_BUTTON_CHOICES = (
     (UITOUR_BUTTON_ABOUT_PREFERENCES_HOME, "Open Preferences - Home"),
     (UITOUR_BUTTON_ABOUT_PREFERENCES_SEARCH, "Open Preferences - Search"),
     (UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY, "Open Preferences - Privacy"),
+    (UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY_VPN, "Open Preferences - Privacy (VPN)"),
     (UITOUR_BUTTON_ABOUT_PREFERENCES_AI, "Open Preferences - AI Controls"),
     (UITOUR_BUTTON_ABOUT_PREFERENCES_EXPERIMENTAL, "Open Preferences - Experimental"),
     (UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC, "Open Preferences - Sync"),
@@ -190,6 +224,7 @@ UITOUR_BUTTON_CHOICES = (
         UITOUR_BUTTON_ABOUT_PREFERENCES_MORE_FROM_MOZILLA,
         "Open Preferences - More From Mozilla",
     ),
+    (UITOUR_BUTTON_ABOUT_PREFERENCES_ABOUT, "Open Preferences - About (Firefox Updates)"),
     (UITOUR_BUTTON_PROTECTIONS_REPORT, "Open Protections Report"),
     (UITOUR_BUTTON_SMART_WINDOW, "Open Smart Window"),
     (UITOUR_BUTTON_PIN_TO_TASKBAR, "Pin to Taskbar (Windows and Mac only)"),
@@ -206,11 +241,13 @@ UI_TOUR_CLASSES = {
     UITOUR_BUTTON_ABOUT_PREFERENCES_HOME: "ui-tour-open-about-preferences-home",
     UITOUR_BUTTON_ABOUT_PREFERENCES_SEARCH: "ui-tour-open-about-preferences-search",
     UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY: "ui-tour-open-about-preferences-privacy",
+    UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY_VPN: "ui-tour-open-about-preferences-privacy-vpn",
     UITOUR_BUTTON_ABOUT_PREFERENCES_AI: "ui-tour-open-about-preferences-ai",
     UITOUR_BUTTON_ABOUT_PREFERENCES_EXPERIMENTAL: "ui-tour-open-about-preferences-experimental",
     UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC: "ui-tour-open-about-preferences-sync",
     UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC_IMPORT_BROWSER_DATA: "ui-tour-open-about-preferences-sync-importBrowserData",
     UITOUR_BUTTON_ABOUT_PREFERENCES_MORE_FROM_MOZILLA: "ui-tour-open-about-preferences-moreFromMozilla",
+    UITOUR_BUTTON_ABOUT_PREFERENCES_ABOUT: "ui-tour-open-about-preferences-about",
     UITOUR_BUTTON_PROTECTIONS_REPORT: "ui-tour-open-protections-report",
     UITOUR_BUTTON_SMART_WINDOW: "ui-tour-open-smart-window",
     UITOUR_BUTTON_PIN_TO_TASKBAR: "ui-tour-pin-to-taskbar",
@@ -253,33 +290,159 @@ def validate_animation_url(value):
 
 
 def validate_video_url(value):
-    if value and "youtube.com" not in value and "youtu.be" not in value and "assets.mozilla.net" not in value:
+    if value and not is_youtube_url(value) and "assets.mozilla.net" not in value:
         raise ValidationError("Please provide a valid YouTube or assets.mozilla.net URL for the video.")
     return value
 
 
-def youtube_video_id(url):
-    """Return the video ID from a YouTube watch, youtu.be, shorts or embed URL, or None."""
+YOUTUBE_VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def get_youtube_video_id(url):
+    """Return the video ID from a YouTube watch, youtu.be, shorts or embed URL, or None.
+
+    Only IDs made of the characters YouTube uses are returned, so one is safe to put in a URL or file name.
+    """
     parsed = urlparse(url or "")
     host = parsed.netloc.lower().removeprefix("www.").removeprefix("m.")
+    video_id = None
     if host == "youtu.be":
-        return parsed.path.strip("/").split("/")[0] or None
-    if host in ("youtube.com", "youtube-nocookie.com"):
-        if parsed.path == "/watch":
-            return QueryDict(parsed.query).get("v") or None
+        video_id = parsed.path.strip("/").split("/")[0]
+    elif host in ("youtube.com", "youtube-nocookie.com"):
         path_segments = parsed.path.strip("/").split("/")
-        if len(path_segments) >= 2 and path_segments[0] in ("shorts", "embed") and path_segments[1]:
-            return path_segments[1]
-    return None
+        if parsed.path == "/watch":
+            video_id = QueryDict(parsed.query).get("v")
+        elif len(path_segments) >= 2 and path_segments[0] in ("shorts", "embed"):
+            video_id = path_segments[1]
+    return video_id if video_id and YOUTUBE_VIDEO_ID_PATTERN.match(video_id) else None
+
+
+YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
+
+
+def is_youtube_url(url):
+    return any(host in url for host in YOUTUBE_HOSTS)
 
 
 def validate_youtube_url(value):
-    if value and not youtube_video_id(value):
+    if value and not get_youtube_video_id(value):
         raise ValidationError("Please provide a YouTube video URL, e.g. https://www.youtube.com/watch?v=VIDEO_ID.")
     return value
 
 
+YOUTUBE_THUMBNAIL_COLLECTION_NAME = "YouTube Thumbnails"
+YOUTUBE_THUMBNAIL_SIZES = ("maxresdefault", "hqdefault")
+# Thumbnails are stored as "<video id>-<size>.jpg"; Django's storage adds "_" and 7 characters when the name is taken.
+YOUTUBE_THUMBNAIL_FILENAME_PATTERN = re.compile(r"^(?P<video_id>[A-Za-z0-9_-]+)-(?:maxresdefault|hqdefault)(?:_[A-Za-z0-9]{7})?\.jpg$")
+# (connect, read) seconds, and a total for every thumbnail fetched while serving one save, because
+# the downloads run inside the editor's request and it has its own timeout.
+YOUTUBE_THUMBNAIL_TIMEOUT = (3, 5)
+YOUTUBE_THUMBNAIL_BUDGET_SECONDS = 10
+YOUTUBE_THUMBNAIL_DEADLINE_ATTR = "youtube_thumbnail_deadline"
+
+
+class YouTubeThumbnailUnavailable(Exception):
+    """No thumbnail could be stored for a video. The message is written for the editor."""
+
+
+def get_or_create_youtube_poster(video_id, alt):
+    """Return YouTube's thumbnail for `video_id` from the YouTube Thumbnails collection, downloading it the first time.
+
+    Stored locally so that visitors never request anything from YouTube before they play the video.
+    Raises YouTubeThumbnailUnavailable when there is none to use.
+    """
+    # Inline because springfield.cms.models imports this module.
+    from springfield.cms.models import SpringfieldImage
+
+    collection = get_or_create_youtube_thumbnail_collection()
+    for image in SpringfieldImage.objects.filter(collection=collection, file__startswith=f"original_images/{video_id}-"):
+        if get_stored_thumbnail_video_id(image) == video_id:
+            return image
+
+    content, size = download_youtube_thumbnail(video_id)
+    user = getattr(current_request.get(), "user", None)
+    try:
+        with transaction.atomic():
+            return SpringfieldImage.objects.create(
+                title=f"YouTube thumbnail: {alt or video_id}"[:255],
+                is_decorative=True,
+                collection=collection,
+                file=ContentFile(content, name=f"{video_id}-{size}.jpg"),
+                file_hash=hash_filelike(BytesIO(content)),
+                uploaded_by_user=user if user is not None and user.is_authenticated else None,
+            )
+    except Exception as exc:
+        # Reading the image's dimensions or writing it to storage can fail on a bad download or a
+        # storage outage. Report it on the block instead of failing the whole save.
+        logger.exception("Could not store the YouTube thumbnail for video %s", video_id)
+        raise YouTubeThumbnailUnavailable("Couldn't save YouTube's thumbnail. Save again, or choose a poster image.") from exc
+
+
+def get_or_create_youtube_thumbnail_collection():
+    """The image collection that YouTube thumbnails are stored in, created the first time it's needed."""
+    root = Collection.get_first_root_node()
+    collection = root.get_children().filter(name=YOUTUBE_THUMBNAIL_COLLECTION_NAME).first()
+    return collection or root.add_child(name=YOUTUBE_THUMBNAIL_COLLECTION_NAME)
+
+
+def get_stored_thumbnail_video_id(image):
+    """The video ID of a thumbnail stored by get_or_create_youtube_poster, or None if `image` isn't one."""
+    if image.collection.name != YOUTUBE_THUMBNAIL_COLLECTION_NAME:
+        return None
+    match = YOUTUBE_THUMBNAIL_FILENAME_PATTERN.match(image.filename)
+    return match["video_id"] if match else None
+
+
+def download_youtube_thumbnail(video_id):
+    """Fetch the widest thumbnail YouTube has for `video_id`, returning its bytes and size name.
+
+    Stops at the request's thumbnail deadline, overrunning it by at most one read timeout.
+    """
+    for size in YOUTUBE_THUMBNAIL_SIZES:
+        url = f"https://img.youtube.com/vi/{video_id}/{size}.jpg"
+        timeout = tuple(min(limit, start_or_check_youtube_thumbnail_deadline(url)) for limit in YOUTUBE_THUMBNAIL_TIMEOUT)
+        try:
+            # Streamed, because a read timeout limits each read rather than the whole download.
+            with requests.get(url, timeout=timeout, stream=True) as response:
+                content_type = response.headers.get("Content-Type", "")
+                if response.status_code != 200 or not content_type.startswith("image/"):
+                    logger.info("No YouTube thumbnail at %s (HTTP %s, %s)", url, response.status_code, content_type)
+                    continue
+                chunks = []
+                for chunk in response.iter_content(chunk_size=64 * 1024):
+                    start_or_check_youtube_thumbnail_deadline(url)
+                    chunks.append(chunk)
+                return b"".join(chunks), size
+        except requests.RequestException as exc:
+            # The next size is on the same host, so it would fail the same way.
+            logger.warning("Could not reach YouTube for the thumbnail %s: %s", url, exc)
+            raise YouTubeThumbnailUnavailable("Couldn't reach YouTube to get this video's thumbnail. Save again, or choose a poster image.") from exc
+    logger.warning("YouTube has no thumbnail for video %s", video_id)
+    raise YouTubeThumbnailUnavailable("YouTube has no thumbnail for this video. Choose a poster image.")
+
+
+def start_or_check_youtube_thumbnail_deadline(url):
+    """Start the current request's thumbnail deadline on the first call, and return the seconds left before it.
+
+    Every thumbnail fetched while serving one request shares the budget. Raises YouTubeThumbnailUnavailable
+    once it has run out, naming `url` as the one skipped.
+    """
+    request = current_request.get()
+    if request is None:
+        return YOUTUBE_THUMBNAIL_BUDGET_SECONDS
+    deadline = getattr(request, YOUTUBE_THUMBNAIL_DEADLINE_ATTR, None)
+    if deadline is None:
+        deadline = time.monotonic() + YOUTUBE_THUMBNAIL_BUDGET_SECONDS
+        setattr(request, YOUTUBE_THUMBNAIL_DEADLINE_ATTR, deadline)
+    seconds_left = deadline - time.monotonic()
+    if seconds_left <= 0:
+        logger.warning("Out of time for YouTube thumbnails in this request, skipped %s", url)
+        raise YouTubeThumbnailUnavailable("Ran out of time getting YouTube thumbnails for this page. Save again to get the rest.")
+    return seconds_left
+
+
 _ICON_LABEL_OVERRIDES = {
+    "proton": "Proton VPN",
     "screenshot-camera": "Camera (Screenshot)",
 }
 
@@ -292,6 +455,28 @@ def icon_display_label(stem: str) -> str:
     """
     css_name = icon_css_name(stem)
     return _ICON_LABEL_OVERRIDES.get(css_name) or css_name.replace("-", " ").title()
+
+
+class QRCodeURLBlock(blocks.CharBlock):
+    def __init__(self, required=True, help_text=QR_CODE_URL_HELP_TEXT, **kwargs):
+        kwargs.setdefault("label", QR_CODE_URL_LABEL)
+        super().__init__(required=required, help_text=help_text, validators=[validate_qr_code_url], **kwargs)
+
+    def clean(self, value):
+        return super().clean(normalize_qr_code_url(value))
+
+
+class OverridableQRCodeURLBlock(blocks.URLBlock):
+    """A QR Code URL field that stays a URLBlock, so each locale overrides it instead of translating it."""
+
+    def __init__(self, required=True, help_text=QR_CODE_URL_HELP_TEXT, **kwargs):
+        kwargs.setdefault("label", QR_CODE_URL_LABEL)
+        super().__init__(required=required, help_text=help_text, **kwargs)
+        # Django's URLField would add http:// itself and reject tel: and mailto: links.
+        self.field = forms.CharField(required=required, help_text=help_text, validators=[validate_qr_code_url])
+
+    def clean(self, value):
+        return super().clean(normalize_qr_code_url(value))
 
 
 class UntranslatableCharBlock(blocks.CharBlock):
@@ -319,6 +504,23 @@ class LocalizedLiveSnippetChooserBlock(SnippetChooserBlock):
         if value and not value.live:
             raise ValidationError("The selected snippet is not published.")
         return super().clean(value)
+
+
+class SyncedBlockChooserBlock(LocalizedLiveSnippetChooserBlock):
+    """Places a synced block snippet on a page.
+
+    It is not sent for translation, so translated pages keep pointing at the same snippet and the
+    page picks the snippet's translation for the active locale when it renders.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__("cms.SyncedBlockSnippet", **kwargs)
+
+    def get_translatable_segments(self, value):
+        return []
+
+    def restore_translated_segments(self, value, segments):
+        return value
 
 
 class LabelSourceMixin(blocks.StructBlock):
@@ -427,6 +629,75 @@ class RequireAltTextMixin(blocks.StructBlock):
         return cleaned
 
 
+class VideoSourceValue(blocks.StructValue):
+    @property
+    def source_url(self) -> str:
+        """The URL the video plays from: the uploaded file when there is one, otherwise the linked video."""
+        video_file = self.get("video_file")
+        return video_file.url if video_file else self.get("video_url")
+
+
+class UploadedVideoChooserBlock(VideoChooserBlock):
+    """A chooser for a video from the media library that translators cannot change.
+
+    wagtail-localize has no widget for this chooser, so a translation keeps the video of its source page.
+    """
+
+    def get_translatable_segments(self, value: Media | None) -> list:
+        return []
+
+
+class VideoSourceMixin(blocks.StructBlock):
+    """Requires the block's video to come from exactly one of its `video_file` and `video_url` fields.
+
+    `video_file` is a video from the media library, which only takes WebM videos. A block that may
+    be saved without a video sets `video_required` to False. A draft may be saved without a video.
+    """
+
+    video_required = True
+
+    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
+        try:
+            cleaned = super().clean(value)
+            errors = {}
+        except StructBlockValidationError as exc:
+            # Keep validating, so the editor sees every error at once.
+            cleaned = value
+            errors = dict(exc.block_errors)
+
+        video_file = cleaned.get("video_file")
+        video_url = cleaned.get("video_url")
+        message = None
+        if video_file and video_url:
+            message = "Use either an uploaded video or a video URL, not both."
+        elif self.video_required and not self.is_deferred_validation and not video_file and not video_url:
+            message = "Upload a video or enter a video URL."
+
+        if message:
+            errors.setdefault("video_file", ValidationError(message))
+        if errors:
+            raise StructBlockValidationError(block_errors=errors)
+        return cleaned
+
+    def restore_translated_segments(self, value: blocks.StructValue, segments: list) -> blocks.StructValue:
+        """Apply translated segments to a block, leaving out a `video_url` override when an uploaded video is set.
+
+        An override saved this way skips `clean()`, and would leave the block with both a file and a URL.
+        """
+        if value.get("video_file"):
+            segments = [segment for segment in segments if segment.path.split(".")[0] != "video_url"]
+        return StreamFieldSegmentsWriter(field=None, src_locale=None, tgt_locale=None).handle_struct_block(value, segments)
+
+    class Meta:
+        value_class = VideoSourceValue
+
+
+class IconPositionBlock(blocks.ChoiceBlock):
+    def __init__(self, default="after", **kwargs):
+        kwargs.setdefault("label", "Icon position")
+        super().__init__(choices=(("before", "Before text"), ("after", "After text")), default=default, **kwargs)
+
+
 class IconChoiceBlock(ThumbnailChoiceBlock):
     def __init__(self, thumbnail_size=20, **kwargs):
         super().__init__(
@@ -451,6 +722,70 @@ class ConditionalDisplayValue(blocks.StructValue):
         """True when at least one display condition is set, meaning the block is
         shown to a subset of users rather than to everyone."""
         return any(self.values())
+
+
+class SpringfieldStructValue(blocks.StructValue):
+    @property
+    def has_heading(self) -> bool:
+        """True when the block takes a level (h1 or h2) from the page's heading count.
+
+        A rich-text `heading` doesn't count: the block sets that heading's level in its own template.
+        """
+        heading = self.get("heading")
+        return bool((isinstance(heading, blocks.StructValue) and heading.get("heading_text")) or self.get("headline"))
+
+    @property
+    def has_display_conditions(self) -> bool:
+        """True when the block is shown only to some visitors."""
+        block_settings = self.get("settings")
+        settings_show_to = block_settings.get("show_to") if block_settings else None
+        if settings_show_to and settings_show_to.has_conditions:
+            return True
+        show_to = self.get("show_to")
+        return bool(show_to and show_to.has_conditions)
+
+    @property
+    def can_start_page(self) -> bool:
+        """True when the block may come before the page's h1, which is the heading of its first block with a heading.
+
+        A block without its own heading skips a level: its inner headings sit a level below the block, so above the
+        h1 they would be h2s with no h1 before them.
+        """
+        return self.has_heading
+
+    @property
+    def has_blank_heading(self) -> bool:
+        """True when the block has a heading the editor left blank."""
+        heading = self.get("heading")
+        if isinstance(heading, blocks.StructValue):
+            return not heading.get("heading_text")
+        return "headline" in self and not self.get("headline")
+
+
+class NotificationValue(SpringfieldStructValue):
+    @property
+    def has_heading(self) -> bool:
+        """A notification renders its headline as plain text, never as a heading element."""
+        return False
+
+    @property
+    def can_start_page(self) -> bool:
+        """A notification renders no heading elements, so the page's first heading block still gets the h1."""
+        return True
+
+
+class InnerHeadingsValue(SpringfieldStructValue):
+    """A block with no heading of its own and that has items with headings, a level below the block."""
+
+    @property
+    def can_start_page(self) -> bool:
+        """The page would start with the items' headings (usually h2) instead of an h1."""
+        return False
+
+
+class SpringfieldStructBlock(blocks.StructBlock):
+    class Meta:
+        value_class = SpringfieldStructValue
 
 
 def ConditionalDisplayBlock(include_sample_rate=True, *args, **kwargs):
@@ -700,12 +1035,7 @@ def BaseButtonSettings(themes=BUTTON_THEMES, **kwargs):
             inline_form=True,
         )
         icon = IconChoiceBlock(required=False)
-        icon_position = blocks.ChoiceBlock(
-            choices=(("left", "Left"), ("right", "Right")),
-            default="right",
-            label="Icon Position",
-            inline_form=True,
-        )
+        icon_position = IconPositionBlock(inline_form=True)
         analytics_id = UUIDBlock(
             label="Analytics ID",
             help_text="Unique identifier for analytics tracking. Leave blank to auto-generate.",
@@ -1032,7 +1362,7 @@ def SetAsDefaultButtonBlock(themes=BUTTON_THEMES, **kwargs):
 def QRCodeModalButtonBlock(themes=BUTTON_THEMES, **kwargs):
     class _QRCodeModalButtonBlock(LabelSourceMixin, blocks.StructBlock):
         settings = BaseButtonSettings(themes=themes)
-        url = blocks.URLBlock(label="QR Code URL", help_text="URL to encode as a QR code")
+        url = OverridableQRCodeURLBlock()
         heading = blocks.CharBlock(label="Modal heading")
         content = blocks.CharBlock(label="Modal caption", required=False)
 
@@ -1050,8 +1380,8 @@ def QRCodeModalButtonBlock(themes=BUTTON_THEMES, **kwargs):
 
 
 class VideoModalButtonValue(BaseButtonValue):
-    def video_id(self) -> str:
-        return youtube_video_id(self.get("video_url")) or ""
+    def get_video_id(self) -> str:
+        return get_youtube_video_id(self.get("video_url")) or ""
 
 
 def VideoModalButtonBlock(themes=BUTTON_THEMES, **kwargs):
@@ -1096,12 +1426,7 @@ def DownloadFirefoxButtonSettings(themes=BUTTON_THEMES, **kwargs):
             label="Button Size",
             inline_form=True,
         )
-        icon_position = blocks.ChoiceBlock(
-            choices=(("left", "Left"), ("right", "Right")),
-            default="right",
-            label="Icon Position",
-            inline_form=True,
-        )
+        icon_position = IconPositionBlock(inline_form=True)
         icon = IconChoiceBlock(required=False)
         analytics_id = UUIDBlock(
             label="Analytics ID",
@@ -1216,7 +1541,7 @@ def MixedButtonsBlock(
     min_num: int,
     max_num: int,
     themes=BUTTON_THEMES,
-    label="Buttons",
+    label=None,
     template="cms/blocks/mixed-buttons.html",
     **kwargs,
 ):
@@ -1240,6 +1565,9 @@ def MixedButtonsBlock(
         VIDEO_MODAL_BUTTON_TYPE: VideoModalButtonBlock(themes=themes),
         REFERRAL_DOWNLOAD_BUTTON_TYPE: ReferralDownloadBlock(),
     }
+    if label is None:
+        # Code calls every list of buttons "buttons"; only editors see the singular.
+        label = "Button" if max_num == 1 else "Buttons"
     return blocks.StreamBlock(
         [(button_type, button_blocks[button_type]) for button_type in button_types],
         max_num=max_num,
@@ -1289,14 +1617,19 @@ def ButtonRowBlock(allow_uitour=False, max_buttons=3, **kwargs):
             min_num=1,
             max_num=max_buttons,
         )
-        help_text = blocks.RichTextBlock(required=False)
+        supporting_text = RichTextBlock(
+            features=LIMITED_TEXT_FEATURES,
+            required=False,
+            label="Supporting text",
+            help_text="Optional short text shown below the buttons.",
+        )
 
         class Meta:
-            label = "Button Row"
-            label_format = "Button Row"
+            label = "Buttons with Layout"
+            label_format = "Buttons with Layout"
             template = "cms/blocks/button-row.html"
             form_layout = blocks.BlockGroup(
-                children=["buttons", "help_text"],
+                children=["buttons", "supporting_text"],
                 settings=["orientation", "spacing", "alignment", "auto_width_buttons"],
             )
 
@@ -1335,12 +1668,7 @@ class CTABlock(blocks.StructBlock):
 class TagBlock(blocks.StructBlock):
     title = blocks.CharBlock()
     icon = IconChoiceBlock()
-    icon_position = blocks.ChoiceBlock(
-        choices=(("before", "Before"), ("after", "After")),
-        default="before",
-        label="Icon Position",
-        inline_form=True,
-    )
+    icon_position = IconPositionBlock(default="before", inline_form=True)
     color = blocks.ChoiceBlock(
         choices=[
             ("purple", "Purple"),
@@ -1446,18 +1774,18 @@ class ComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(ComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(ComparisonTableRowBlock, min_num=1)
-    fine_print = RichTextBlock(
-        features=HEADING_TEXT_FEATURES,
+    supporting_text = RichTextBlock(
+        features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Fine print",
-        help_text="Optional text displayed below the table.",
+        label="Supporting text",
+        help_text="Optional short text shown below the table.",
     )
 
     class Meta:
         template = "cms/blocks/comparison-table.html"
         label = "Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "fine_print"],
+            children=["header_row", "content_rows", "supporting_text"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -1603,18 +1931,18 @@ class BrowserComparisonTableBlock(blocks.StructBlock):
     )
     header_row = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1, max_num=1)
     content_rows = blocks.ListBlock(BrowserComparisonTableRowBlock, min_num=1)
-    fine_print = RichTextBlock(
-        features=HEADING_TEXT_FEATURES,
+    supporting_text = RichTextBlock(
+        features=LIMITED_TEXT_FEATURES,
         required=False,
-        label="Fine print",
-        help_text="Optional text displayed below the table.",
+        label="Supporting text",
+        help_text="Optional short text shown below the table.",
     )
 
     class Meta:
         template = "cms/blocks/browser-comparison-table.html"
         label = "Browser Comparison Table"
         form_layout = blocks.BlockGroup(
-            children=["header_row", "content_rows", "fine_print"],
+            children=["header_row", "content_rows", "supporting_text"],
             settings=["highlighted_column", "mobile_behavior"],
         )
 
@@ -1698,14 +2026,30 @@ class ImageCaptionBlock(blocks.StructBlock):
         )
 
 
-class VideoBlock(blocks.StructBlock):
+class VideoValue(VideoSourceValue):
+    def get_video_id(self):
+        return get_youtube_video_id(self.get("video_url")) or ""
+
+
+class VideoBlock(VideoSourceMixin, blocks.StructBlock):
+    video_file = UploadedVideoChooserBlock(
+        required=False,
+        label="Uploaded Video",
+        help_text="Choose a WebM video from Media or upload a new one. Use this or the Video URL.",
+    )
     video_url = blocks.URLBlock(
+        required=False,
         label="Video URL",
         help_text="Link to a video from YouTube or assets.mozilla.net.",
         validators=[validate_video_url],
     )
     alt = blocks.CharBlock(label="Alt Text", default="", help_text="Text for screen readers describing the video.")
-    poster = ImageChooserBlock(help_text="Poster image displayed before the video is played.")
+    poster = ImageChooserBlock(
+        required=False,
+        label="Poster image",
+        help_text="Displayed before the video is played. Leave empty on a YouTube video to use its thumbnail, "
+        "which is added to the YouTube Thumbnails collection when you save. Required for uploaded videos and assets.mozilla.net videos.",
+    )
     aspect_ratio = blocks.ChoiceBlock(
         choices=VIDEO_ASPECT_RATIO_CHOICES,
         default="",
@@ -1714,16 +2058,81 @@ class VideoBlock(blocks.StructBlock):
         help_text="Match this to the file's real dimensions so it isn't stretched or cropped. Leave as Default if already 16:9.",
     )
 
+    def clean(self, value: blocks.StructValue) -> blocks.StructValue:
+        """Validate the video and fill in its poster: the editor's own image, or else the YouTube thumbnail.
+
+        A draft saves without a poster; one is required when the page is published.
+        """
+        errors = {}
+        try:
+            value = super().clean(value)
+        except StructBlockValidationError as exc:
+            errors.update(exc.block_errors)
+
+        if "video_url" not in errors and "video_file" not in errors:
+            try:
+                value["poster"] = self.get_or_create_poster(value)
+            except YouTubeThumbnailUnavailable as exc:
+                value["poster"] = None
+                poster_errors = {"poster": ValidationError(str(exc))}
+            else:
+                poster_errors = self.get_missing_poster_errors(value)
+            if not self.is_deferred_validation:
+                errors.update(poster_errors)
+
+        if errors:
+            raise StructBlockValidationError(block_errors=errors)
+        return value
+
+    @staticmethod
+    def get_or_create_poster(value):
+        """Return the poster to show: the editor's own image, or else the YouTube video's thumbnail, downloading and storing it if needed.
+
+        A thumbnail of the video the block used to show is swapped for the current video's. Returns
+        None when there's neither. The thumbnail is stored during validation, so if another field on
+        the page fails, the next save reuses it instead of downloading again.
+        Raises YouTubeThumbnailUnavailable when the thumbnail can't be stored.
+        """
+        poster = value["poster"]
+        if poster and get_stored_thumbnail_video_id(poster) is None:
+            return poster
+        video_id = get_youtube_video_id(value["video_url"])
+        return get_or_create_youtube_poster(video_id, value["alt"]) if video_id else None
+
+    @staticmethod
+    def get_missing_poster_errors(value: blocks.StructValue) -> dict[str, ValidationError]:
+        """Errors for a video that has no poster image."""
+        video_url = value["video_url"]
+        if value["poster"] or not (video_url or value["video_file"]):
+            return {}
+        if video_url and is_youtube_url(video_url):
+            return {
+                "video_url": ValidationError(
+                    "Couldn't find a video in this YouTube link, so there's no thumbnail to use. "
+                    "Use a link such as https://www.youtube.com/watch?v=VIDEO_ID, or choose a poster image."
+                )
+            }
+        return {"poster": ValidationError("Choose a poster image. Uploaded videos and videos from assets.mozilla.net need one.")}
+
     class Meta:
         label = "Video"
-        label_format = "Video - {video_url}"
+        label_format = "Video - {video_file}{video_url}"
         template = "cms/blocks/video.html"
+        value_class = VideoValue
 
 
 def AnimationBlock(required=True, *args, **kwargs):
-    class _AnimationBlock(blocks.StructBlock):
+    class _AnimationBlock(VideoSourceMixin, blocks.StructBlock):
+        video_required = required
+
+        video_file = UploadedVideoChooserBlock(
+            required=False,
+            label="Uploaded Animation",
+            help_text="Choose a WebM video from Media or upload a new one. Use this or the Animation URL. "
+            "For transparent/alpha-channel webm, name the file with -alpha.webm",
+        )
         video_url = blocks.URLBlock(
-            required=required,
+            required=False,
             label="Animation URL",
             help_text="Link to a webm video from assets.mozilla.net. For transparent/alpha-channel webm, name the file with -alpha.webm",
             validators=[validate_animation_url],
@@ -1759,14 +2168,14 @@ def AnimationBlock(required=True, *args, **kwargs):
 
         class Meta:
             label = "Animation"
-            label_format = "Animation - {video_url}"
+            label_format = "Animation - {video_file}{video_url}"
             template = "cms/blocks/animation.html"
 
     return _AnimationBlock(*args, **kwargs)
 
 
 class QRCodeBlock(blocks.StructBlock):
-    data = blocks.CharBlock(label="QR Code Data", help_text="The URL or text encoded in the QR code.")
+    data = QRCodeURLBlock()
     background = ImageChooserBlock(
         required=False,
         help_text="This QR Code background should be 1200x675, expecting a 300px square directly in the center. "
@@ -2120,7 +2529,12 @@ class TabBlock(blocks.StructBlock):
     impact_dash = TabImpactDashBlock(max_num=1, min_num=0, required=False)
     comparison_table = TabComparisonTableBlock(max_num=1, min_num=0, required=False)
     browser_comparison_table = TabBrowserComparisonTableBlock(max_num=1, min_num=0, required=False)
-    note = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
+    supporting_text = RichTextBlock(
+        features=LIMITED_TEXT_FEATURES,
+        required=False,
+        label="Supporting text",
+        help_text="Optional short text shown at the end of the tab.",
+    )
 
     class Meta:
         label = "Tab"
@@ -2142,10 +2556,26 @@ class TabsBlock(blocks.StructBlock):
         template = "cms/blocks/tabs.html"
 
 
-def MediaBlock(allow_tabs=False, *args, **kwargs):
+class NonReferralTabBlock(TabBlock):
+    """A tab without Referral controls or Impact dashboard, which only work on referral pages."""
+
+    referral_controls = None
+    impact_dash = None
+
+
+class NonReferralTabsBlock(TabsBlock):
+    tabs = blocks.ListBlock(NonReferralTabBlock(), required=False)
+
+
+def MediaBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
+    """
+    Args:
+        allow_referral_tabs: If True, tabs offer Referral controls and Impact dashboard.
+    """
     local_blocks = []
     if allow_tabs:
-        local_blocks.append(("tabs", TabsBlock(required=False)))
+        tabs_block = TabsBlock if allow_referral_tabs else NonReferralTabsBlock
+        local_blocks.append(("tabs", tabs_block(required=False)))
 
     class _MediaBlock(blocks.StreamBlock):
         image = ImageVariantsBlock(required=False)
@@ -2239,7 +2669,7 @@ def MediaContentBlock(allow_uitour=False, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _MediaContentBlock(blocks.StructBlock):
+    class _MediaContentBlock(SpringfieldStructBlock):
         settings = MediaContentSettings()
         media = MediaBlock(max_num=1)
         heading = HeadingBlock(required=False)
@@ -2310,15 +2740,90 @@ class IconListWithImageBlock(RequireAltTextMixin, blocks.StructBlock):
         template = "cms/blocks/icon-list-with-image.html"
 
 
+CODE_PROSE_LANGUAGES = {"prompt", "output"}
+
+CODE_LANGUAGE_CHOICES = [
+    ("", "Plain text"),
+    ("prompt", "Prompt"),
+    ("output", "Model output"),
+    ("javascript", "JavaScript"),
+    ("typescript", "TypeScript"),
+    ("python", "Python"),
+    ("cpp", "C++"),
+    ("rust", "Rust"),
+    ("bash", "Shell"),
+    ("json", "JSON"),
+    ("html", "HTML"),
+    ("css", "CSS"),
+]
+
+# Programming language names shown above the block; the template labels prompts and output with Fluent strings.
+CODE_LANGUAGE_LABELS = {value: label for value, label in CODE_LANGUAGE_CHOICES if value and value not in CODE_PROSE_LANGUAGES}
+
+
+def highlight_code(language: str, code: str) -> str:
+    """Return Pygments HTML for the code, using classes rather than inline styles (CSP blocks those).
+
+    A language Pygments doesn't know, e.g. one later removed from the choices, falls back to escaped plain text.
+    """
+    try:
+        lexer = get_lexer_by_name(language)
+    except ClassNotFound:
+        return escape(code)
+    return highlight(code, lexer, HtmlFormatter(nowrap=True, classprefix="tok-"))
+
+
+class CodeBlockValue(blocks.StructValue):
+    def language_label(self) -> str:
+        return CODE_LANGUAGE_LABELS.get(self.get("language") or "", "")
+
+    def is_prose(self) -> bool:
+        return self.get("language") in CODE_PROSE_LANGUAGES
+
+    def highlighted_code(self) -> str:
+        language = self.get("language") or ""
+        code = self.get("code") or ""
+        if not language or language in CODE_PROSE_LANGUAGES:
+            return escape(code)
+        # Pygments escapes the source, and the fallback is escaped too.
+        return mark_safe(highlight_code(language, code))
+
+
 class CodeBlock(blocks.StructBlock):
+    language = blocks.ChoiceBlock(
+        choices=CODE_LANGUAGE_CHOICES,
+        default="",
+        required=False,
+        label="Language",
+        help_text="Adds colours and a label. Prompt and Model output wrap long lines; code scrolls sideways.",
+    )
     code = blocks.TextBlock(
         label="Code",
-        help_text="Paste the code snippet here.",
+        help_text="Paste the code snippet here. Code isn't sent for translation; Prompt and Model output text is.",
+    )
+    caption = blocks.CharBlock(
+        required=False,
+        default="",
+        label="Caption",
+        help_text="Optional, e.g. the file the code comes from.",
     )
 
     class Meta:
         label = "Code"
+        label_format = "Code - {code}"
         template = "cms/blocks/code.html"
+        value_class = CodeBlockValue
+        form_classname = "struct-block fl-admin-code-block"
+
+    def get_translatable_segments(self, value):
+        """Send the caption for translation, and the text too when it's a prompt or model output, never code."""
+        fields = ["caption", "code"] if value.get("language") in CODE_PROSE_LANGUAGES else ["caption"]
+        return [StringSegmentValue(field, value.get(field) or "") for field in fields]
+
+    def restore_translated_segments(self, value, segments):
+        for segment in segments:
+            value[segment.path] = segment.render_text()
+        return value
 
 
 class QuoteBlock(blocks.StructBlock):
@@ -2546,6 +3051,41 @@ def CardBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
     return _CardBlock(*args, **kwargs)
 
 
+CARD_VIDEO_DEFAULT_ASPECT_RATIO = Fraction(17, 20)
+
+
+def get_full_width_media_aspect_ratio(card: blocks.StreamValue.StreamChild) -> Fraction | None:
+    """The width / height of the card's full width media, or None when the card has none or its shape is unknown."""
+    card_media = card.value["media"]
+    if not card_media or card_media[0].block_type != "media" or not card_media[0].value:
+        return None
+    media = card_media[0].value[0]
+    if media.block_type == "image":
+        image = media.value["image"]
+        return Fraction(image.width, image.height) if image else None
+    if media.block_type in ("video", "animation"):
+        aspect_ratio = media.value["aspect_ratio"]
+        return Fraction(aspect_ratio) if aspect_ratio else CARD_VIDEO_DEFAULT_ASPECT_RATIO
+    return None
+
+
+class CardsListValue(InnerHeadingsValue):
+    def get_media_aspect_ratio(self) -> str:
+        """The `width / height` all cards' full width media is shown at, or "" when any card lacks full width media.
+
+        "tallest" picks the narrowest ratio, so shorter media sit at the bottom with space above.
+        "smallest" picks the widest ratio, so taller media are cropped to it.
+        """
+        aspect_ratios = [get_full_width_media_aspect_ratio(card) for card in self["cards"]]
+        if not aspect_ratios or None in aspect_ratios:
+            return ""
+        if self["settings"]["image_alignment"] == "smallest":
+            aspect_ratio = max(aspect_ratios)
+        else:
+            aspect_ratio = min(aspect_ratios)
+        return f"{aspect_ratio.numerator} / {aspect_ratio.denominator}"
+
+
 def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
     """Factory function to create CardsListBlock with appropriate button types.
 
@@ -2583,6 +3123,16 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
             default=False,
             help_text="Display 2 cards wide on mobile",
         )
+        image_alignment = blocks.ChoiceBlock(
+            choices=[
+                ("tallest", "Tallest image"),
+                ("smallest", "Smallest image"),
+            ],
+            default="tallest",
+            help_text="When every card has full width media, line the media up to the tallest one, leaving space above "
+            "the shorter ones, or to the smallest one, cropping the taller ones. The light mode desktop images set the "
+            "shape, so give dark mode images the same shape.",
+        )
 
         class Meta:
             icon = "cog"
@@ -2599,6 +3149,7 @@ def CardsListBlock(allow_uitour=False, max_buttons=3, *args, **kwargs):
         )
 
         class Meta:
+            value_class = CardsListValue
             template = "cms/blocks/cards-list.html"
             label = "Cards List"
             label_format = "Cards List"
@@ -2626,6 +3177,7 @@ class LineCardsBlock(blocks.StructBlock):
     cards = blocks.ListBlock(CardLineItemBlock())
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/line-cards.html"
         label = "Line Cards"
         label_format = "Line Cards"
@@ -2655,6 +3207,7 @@ class ResourcesBlock(blocks.StructBlock):
     columns = blocks.ListBlock(ResourcesColumnBlock(), min_num=1)
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/resources.html"
         icon = "list-ul"
         label = "Resources"
@@ -3076,7 +3629,7 @@ class NotificationSettings(blocks.StructBlock):
         value_class = IconStructValue
 
 
-class NotificationBlock(blocks.StructBlock):
+class NotificationBlock(SpringfieldStructBlock):
     settings = NotificationSettings()
     headline = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
     message = RichTextBlock(features=HEADING_TEXT_FEATURES)
@@ -3086,6 +3639,7 @@ class NotificationBlock(blocks.StructBlock):
         label = "Notification"
         label_format = "{message}"
         form_classname = "compact-form struct-block"
+        value_class = NotificationValue
 
 
 class IntroBlockSettings(blocks.StructBlock):
@@ -3139,7 +3693,7 @@ def IntroBlock(allow_uitour=False, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _IntroBlock(blocks.StructBlock):
+    class _IntroBlock(SpringfieldStructBlock):
         settings = IntroBlockSettings()
         media = MediaBlock(max_num=1, min_num=0, required=False)
         heading = HeadingBlock()
@@ -3179,7 +3733,7 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
                       If False, only allows regular buttons.
     """
 
-    class _SectionBlock(blocks.StructBlock):
+    class _SectionBlock(SpringfieldStructBlock):
         settings = SectionBlockSettings()
         pictogram = ImageChooserBlock(
             required=False,
@@ -3210,12 +3764,11 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
             ],
             required=False,
         )
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(allow_uitour),
             min_num=0,
             max_num=1,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -3227,7 +3780,7 @@ def SectionBlock(allow_uitour=False, require_heading=True, *args, **kwargs):
 
 
 def FeaturedImageSectionBlock(allow_uitour=False, *args, **kwargs):
-    class _FeaturedImageSectionBlock(blocks.StructBlock):
+    class _FeaturedImageSectionBlock(SpringfieldStructBlock):
         scroll_to_see_more_snippet = LocalizedLiveSnippetChooserBlock(
             "cms.ScrollToSeeMoreSnippet", label="Scroll To See More Snippet", required=False
         )
@@ -3307,6 +3860,7 @@ def TopicListBlock(allow_uitour=False, *args, **kwargs):
         topics = blocks.ListBlock(TopicBlock(allow_uitour=allow_uitour), min=1)
 
         class Meta:
+            value_class = InnerHeadingsValue
             template = "cms/blocks/sections/topic-list.html"
             label = "Topic List"
             label_format = "{heading}"
@@ -3365,7 +3919,7 @@ class BannerSettings(blocks.StructBlock):
 def BannerBlock(allow_uitour=False, *args, **kwargs):
     """Factory function to create BannerBlock with appropriate button types."""
 
-    class _BannerBlock(blocks.StructBlock):
+    class _BannerBlock(SpringfieldStructBlock):
         settings = BannerSettings()
         media = MediaBlock(max_num=1, min_num=0, required=False)
         heading = HeadingBlock()
@@ -3417,7 +3971,7 @@ class KitBannerSettings(blocks.StructBlock):
 def KitBannerBlock(allow_uitour=False, button_themes=BUTTON_THEMES, *args, **kwargs):
     """Factory function to create KitBannerBlock with appropriate button types."""
 
-    class _KitBannerBlock(blocks.StructBlock):
+    class _KitBannerBlock(SpringfieldStructBlock):
         settings = KitBannerSettings()
         heading = HeadingBlock()
         content = BaseContentBlock(allow_uitour=allow_uitour, required=False)
@@ -3475,7 +4029,7 @@ def KitIntroBlock(allow_uitour=False, allow_referral_download=False, allow_media
             )
         )
 
-    class _KitIntroBlock(blocks.StructBlock):
+    class _KitIntroBlock(SpringfieldStructBlock):
         settings = KitBlockSettings()
         scroll_to_see_more_snippet = LocalizedLiveSnippetChooserBlock(
             "cms.ScrollToSeeMoreSnippet",
@@ -3528,16 +4082,21 @@ class CarouselSettings(blocks.StructBlock):
         label="Show To",
         help_text="Control which users can see this content block",
     )
+    anchor_id = blocks.CharBlock(
+        required=False,
+        default="",
+        help_text="Add an ID to make this section linkable from navigation (e.g., 'overview', 'features')",
+    )
 
     class Meta:
         icon = "cog"
         collapsed = True
         label = "Settings"
-        label_format = "Show to: {show_to}"
+        label_format = "Anchor ID: {anchor_id} - Show to: {show_to}"
         form_classname = "compact-form struct-block"
 
 
-class CarouselBlock(blocks.StructBlock):
+class CarouselBlock(SpringfieldStructBlock):
     settings = CarouselSettings()
     heading = HeadingBlock()
     buttons = MixedButtonsBlock(
@@ -3568,6 +4127,7 @@ class SlidingCarouselBlock(blocks.StructBlock):
     slides = blocks.ListBlock(SlidingCarouselItemBlock(), min_num=2, max_num=6)
 
     class Meta:
+        value_class = InnerHeadingsValue
         template = "cms/blocks/sliding-carousel.html"
         label = "Sliding Carousel"
         label_format = "Sliding Carousel"
@@ -3592,20 +4152,19 @@ class ShowcaseSettings(blocks.StructBlock):
         form_classname = "compact-form struct-block"
 
 
-def ShowcaseBlock(allow_tabs=False, *args, **kwargs):
-    class _ShowcaseBlock(blocks.StructBlock):
+def ShowcaseBlock(allow_tabs=False, allow_referral_tabs=False, *args, **kwargs):
+    class _ShowcaseBlock(SpringfieldStructBlock):
         settings = ShowcaseSettings()
         headline = RichTextBlock(features=HEADING_TEXT_FEATURES)
         description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
-        media = MediaBlock(allow_tabs=allow_tabs, max_num=1)
+        media = MediaBlock(allow_tabs=allow_tabs, allow_referral_tabs=allow_referral_tabs, max_num=1)
         caption_title = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
         caption_description = RichTextBlock(features=HEADING_TEXT_FEATURES, required=False)
-        cta = MixedButtonsBlock(
+        buttons = MixedButtonsBlock(
             button_types=get_button_types(),
             min_num=0,
             max_num=2,
             required=False,
-            label="Call to Action",
         )
 
         class Meta:
@@ -3639,12 +4198,16 @@ class CardGalleryCallout(blocks.StructBlock):
     description = RichTextBlock(features=EXPANDED_TEXT_FEATURES)
 
 
-class CardGalleryBlock(blocks.StructBlock):
+class CardGalleryBlock(SpringfieldStructBlock):
+    show_to = ConditionalDisplayBlock(
+        label="Show To",
+        help_text="Control which users can see this content block",
+    )
     heading = HeadingBlock()
     main_card = CardGalleryCard()
     secondary_card = CardGalleryCard()
     callout_card = CardGalleryCallout()
-    cta = MixedButtonsBlock(
+    buttons = MixedButtonsBlock(
         button_types=get_button_types(),
         min_num=0,
         max_num=1,
@@ -3655,6 +4218,10 @@ class CardGalleryBlock(blocks.StructBlock):
         template = "cms/blocks/sections/card-gallery.html"
         label = "Card Gallery"
         label_format = "{heading}"
+        form_layout = blocks.BlockGroup(
+            children=["heading", "main_card", "secondary_card", "callout_card", "buttons"],
+            settings=["show_to"],
+        )
 
 
 class HomeKitBannerSettings(blocks.StructBlock):
@@ -3678,10 +4245,10 @@ class HomeKitBannerSettings(blocks.StructBlock):
 def HomeKitBannerBlock(allow_uitour=False, *args, **kwargs):
     """Factory function to create KitBannerBlock with appropriate button types."""
 
-    class _HomeKitBannerBlock(blocks.StructBlock):
+    class _HomeKitBannerBlock(SpringfieldStructBlock):
         settings = HomeKitBannerSettings()
         heading = HeadingBlock()
-        qr_code = blocks.CharBlock(required=False, help_text="QR Code Data or URL.")
+        qr_code = QRCodeURLBlock(required=False)
         buttons = MixedButtonsBlock(
             button_types=get_button_types(allow_uitour),
             min_num=0,
@@ -3700,16 +4267,13 @@ def HomeKitBannerBlock(allow_uitour=False, *args, **kwargs):
 # Mobile
 
 
-class MobileStoreQRCodeBlock(RequireAltTextMixin, blocks.StructBlock):
+class MobileStoreQRCodeBlock(RequireAltTextMixin, SpringfieldStructBlock):
     """Block for displaying mobile app store buttons with a QR code."""
 
     alt_text_fields = ("mobile_image",)
 
     heading = HeadingBlock()
-    qr_code_data = blocks.CharBlock(
-        label="QR Code Data",
-        help_text="The URL or text encoded in the QR code.",
-    )
+    qr_code_data = QRCodeURLBlock()
     mobile_image = ImageChooserBlock(
         label="Mobile Image",
         help_text="Image shown on mobile instead of the QR code.",
@@ -3782,9 +4346,7 @@ class RoadmapItemBlock(blocks.StructBlock):
     # to make it more flexible like the figma designs.
     secondary_button_link = SpringfieldLinkBlock(required=False, label="Primary Button Link")
     secondary_button_icon = IconChoiceBlock(required=False, label="Primary Button Icon")
-    secondary_button_icon_position = blocks.ChoiceBlock(
-        choices=[("left", "Left"), ("right", "Right")], default="right", label="Primary Button Icon Position"
-    )
+    secondary_button_icon_position = IconPositionBlock(label="Primary Button Icon Position")
     secondary_button_label = blocks.CharBlock(required=False, label="Primary Button Label")
     secondary_button_analytics_id = UUIDBlock(
         label="Primary Button Analytics ID",
@@ -3831,12 +4393,12 @@ class RoadmapItemBlock(blocks.StructBlock):
         )
 
 
-class RoadmapListSectionValue(blocks.StructValue):
+class RoadmapListSectionValue(SpringfieldStructValue):
     def get_tag_settings(self):
         return [{"value": tag, "label": ROADMAP_TAG_LABELS.get(tag, ""), "icon": ROADMAP_TAG_ICONS.get(tag, "")} for tag in ROADMAP_TAG_LABELS.keys()]
 
 
-class RoadmapListSectionBlock(blocks.StructBlock):
+class RoadmapListSectionBlock(SpringfieldStructBlock):
     headline = blocks.CharBlock(label="Headline")
     subheadline = blocks.CharBlock(required=False, label="Subheadline")
     list_items = blocks.ListBlock(RoadmapItemBlock())
@@ -3857,7 +4419,7 @@ class DownloadSupportBlock(blocks.StaticBlock):
         label = "Download Support Message"
 
 
-class EnterpriseDownloadBlock(blocks.StructBlock):
+class EnterpriseDownloadBlock(SpringfieldStructBlock):
     """Enterprise download section."""
 
     section_heading = RichTextBlock(
@@ -4289,7 +4851,7 @@ class ContactFormBlock(blocks.StructBlock):
         return context
 
 
-class FormContentBlock(blocks.StructBlock):
+class FormContentBlock(SpringfieldStructBlock):
     """A contact page's form beside a heading and content. On mobile the form always follows the content."""
 
     form_before = blocks.BooleanBlock(
@@ -4352,12 +4914,7 @@ class NavLinkValue(blocks.StructValue):
 class NavLinkBlock(LabelSourceMixin, blocks.StructBlock):
     link = SpringfieldLinkBlock()
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4396,12 +4953,7 @@ class NavWhatsNewLinkBlock(LabelSourceMixin, blocks.StructBlock):
     """A link to the What's New Index page when available for the active locale"""
 
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4429,12 +4981,7 @@ class NavWhatsNextLinkBlock(LabelSourceMixin, blocks.StructBlock):
     """A link to the What's Next page when available for the active locale"""
 
     icon = IconChoiceBlock(required=False, label="Icon")
-    icon_position = blocks.ChoiceBlock(
-        choices=(("left", "Left"), ("right", "Right")),
-        default="left",
-        required=False,
-        label="Icon position",
-    )
+    icon_position = IconPositionBlock(default="before", required=False)
     has_button_style = blocks.BooleanBlock(
         required=False,
         default=False,
@@ -4503,3 +5050,85 @@ class TopLevelLinkBlock(LabelSourceMixin, blocks.StructBlock):
             children=["pretranslated_label", "custom_label", "link"],
             settings=["analytics_id"],
         )
+
+
+SYNCED_BLOCK_TYPES = ("comparison_table", "cards_list", "section")
+
+
+def get_freeform_page_blocks(allow_uitour=True, allow_kit_intro=False):
+    """Factory function to create block list for FreeFormPage2026 with appropriate button types.
+
+    Args:
+        allow_uitour: If True, allows both regular buttons and UI Tour buttons in blocks.
+                      If False, only allows regular buttons.
+
+    Returns:
+        List of tuples containing block names and instances configured
+        with the appropriate button types.
+    """
+    base_blocks = [
+        ("notification", NotificationBlock(group="Notification")),
+        ("intro", IntroBlock(allow_uitour=allow_uitour, group="Intro")),
+        ("section", SectionBlock(allow_uitour=allow_uitour, group="Main")),
+        ("showcase", ShowcaseBlock(allow_tabs=True, group="Media")),
+        ("carousel", CarouselBlock(group="Media")),
+        ("sliding_carousel", SlidingCarouselBlock(group="Media")),
+        ("card_gallery", CardGalleryBlock(group="Media")),
+        ("media_content", MediaContentBlock(group="Media", template="cms/blocks/sections/media-content-section.html")),
+        (
+            "form_content",
+            FormContentBlock(group="Main", template="cms/blocks/sections/form-content-section.html"),
+        ),
+        ("cards_list", CardsListBlock(template="cms/blocks/sections/cards-list-section.html", allow_uitour=allow_uitour, group="Main")),
+        ("featured_image_section", FeaturedImageSectionBlock(allow_uitour=allow_uitour, group="Media")),
+        ("mobile_store_qr_code", MobileStoreQRCodeBlock(group="Media")),
+        ("banner", BannerBlock(allow_uitour=allow_uitour, group="Banners")),
+        ("topic_list", TopicListBlock(allow_uitour=allow_uitour, group="Main")),
+        ("line_cards", LineCardsBlock(allow_uitour=allow_uitour, template="cms/blocks/sections/line-cards-section.html", group="Main")),
+        ("resources", ResourcesBlock(template="cms/blocks/sections/resources-section.html", group="Main")),
+        ("button_row", ButtonRowBlock(allow_uitour=allow_uitour, group="Main")),
+        ("comparison_table", ComparisonTableBlock(group="Main")),
+        ("browser_comparison_table", BrowserComparisonTableBlock(group="Main")),
+        ("enterprise_download", EnterpriseDownloadBlock(group="Main")),
+        ("contact_form", ContactFormBlock(template="cms/blocks/sections/contact-form-section.html", group="Main")),
+        ("kit_banner", KitBannerBlock(allow_uitour=allow_uitour, group="Banners")),
+        (
+            "banner_snippet",
+            LocalizedLiveSnippetChooserBlock(
+                target_model="cms.BannerSnippet",
+                template="cms/snippets/banner-snippet.html",
+                label="Banner Snippet",
+                group="Banners",
+            ),
+        ),
+        ("image_caption", ImageCaptionBlock(group="Media")),
+        (
+            "rich_text",
+            PageRichTextBlock(features=settings.WAGTAIL_RICHTEXT_FEATURES_FULL, group="Main", template="cms/blocks/sections/rich-text-section.html"),
+        ),
+    ]
+    if allow_kit_intro:
+        return base_blocks + [
+            ("kit_intro", KitIntroBlock(allow_uitour=allow_uitour, group="Intro")),
+        ]
+    return base_blocks
+
+
+class SyncableStreamBlock(blocks.StreamBlock):
+    """A StreamBlock whose editor offers a synced block in place of a newly inserted syncable block."""
+
+
+class SyncableStreamBlockAdapter(StreamBlockAdapter):
+    js_constructor = "springfield.cms.SyncableStreamBlock"
+
+    def js_args(self, block: SyncableStreamBlock) -> list:
+        args = super().js_args(block)
+        # Meta is the last argument; replacing it by position survives arguments added before it.
+        return [*args[:-1], {**args[-1], "syncableTypes": list(SYNCED_BLOCK_TYPES)}]
+
+    @cached_property
+    def media(self) -> forms.Media:
+        return super().media + forms.Media(js=[static("js/wagtailadmin-syncable-stream-block.js")])
+
+
+register(SyncableStreamBlockAdapter(), SyncableStreamBlock)

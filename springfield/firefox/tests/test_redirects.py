@@ -5,10 +5,12 @@
 from functools import partial
 from unittest.mock import patch
 
+from django.conf import settings
 from django.http.response import HttpResponse
 from django.test import RequestFactory
 
 import pytest
+from waffle.testutils import override_switch
 
 import springfield.firefox.redirects as redirects_module
 from springfield.firefox.redirects import mobile_app, validate_param_value
@@ -64,32 +66,92 @@ def test_param_verification(test_param, is_valid):
         assert validate_param_value(test_param) is None
 
 
-def test_mobile_app():
-    rf = RequestFactory()
+NO_UTM_PARAMS = {"utm_source": None, "utm_medium": None, "utm_campaign": None, "utm_content": None, "utm_term": None}
+ANDROID_UA = "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0"
+IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
 
-    # both args exist and have valid values
-    req = rf.get("/firefox/app/?product=focus&campaign=firefox-all")
-    with patch("springfield.firefox.redirects.mobile_app_redirector") as mar:
-        mobile_app(req)
-        mar.assert_called_with(req, "focus", "firefox-all")
 
-    # neither args exist
-    req = rf.get("/firefox/app/")
-    with patch("springfield.firefox.redirects.mobile_app_redirector") as mar:
-        mobile_app(req)
-        mar.assert_called_with(req, "firefox", None)
+@pytest.mark.parametrize(
+    "path, expected_product, expected_utm_params",
+    (
+        ("/firefox/app/?product=focus&campaign=firefox-all", "focus", NO_UTM_PARAMS | {"utm_campaign": "firefox-all"}),
+        ("/firefox/app/", "firefox", NO_UTM_PARAMS),
+        ("/firefox/app/?product=dude&campaign=walter$", "firefox", NO_UTM_PARAMS),
+        ("/firefox/app/?bunny=dude&maude=artist", "firefox", NO_UTM_PARAMS),
+        (
+            "/firefox/app/?product=firefox&utm_source=meta&utm_medium=paid_video&utm_campaign=ke-belva&utm_content=sync&utm_term=browser",
+            "firefox",
+            {"utm_source": "meta", "utm_medium": "paid_video", "utm_campaign": "ke-belva", "utm_content": "sync", "utm_term": "browser"},
+        ),
+        ("/firefox/app/?campaign=legacy&utm_campaign=modern", "firefox", NO_UTM_PARAMS | {"utm_campaign": "legacy"}),
+        ("/firefox/app/?campaign=bad$&utm_campaign=modern", "firefox", NO_UTM_PARAMS | {"utm_campaign": "modern"}),
+        ("/firefox/app/?utm_source=bad<script>&utm_medium=paid&utm_content=ǖnicode", "firefox", NO_UTM_PARAMS | {"utm_medium": "paid"}),
+    ),
+)
+def test_mobile_app(path, expected_product, expected_utm_params):
+    request = RequestFactory().get(path)
+    with patch("springfield.firefox.redirects.mobile_app_redirector") as mobile_app_redirector:
+        mobile_app(request)
+        mobile_app_redirector.assert_called_with(request, expected_product, expected_utm_params)
 
-    # both args exist but invalid values
-    req = rf.get("/firefox/app/?product=dude&campaign=walter$")
-    with patch("springfield.firefox.redirects.mobile_app_redirector") as mar:
-        mobile_app(req)
-        mar.assert_called_with(req, "firefox", None)
 
-    # other args exist
-    req = rf.get("/firefox/app/?bunny=dude&maude=artist")
-    with patch("springfield.firefox.redirects.mobile_app_redirector") as mar:
-        mobile_app(req)
-        mar.assert_called_with(req, "firefox", None)
+@pytest.mark.parametrize(
+    "query, store_link_setting, expected_query",
+    (
+        ("product=firefox", "GOOGLE_PLAY_FIREFOX_LINK", ""),
+        (
+            "product=firefox&campaign=firefox-com-mobile-page",
+            "GOOGLE_PLAY_FIREFOX_LINK",
+            "&referrer=utm_source%3Dwww.firefox.com%26utm_medium%3Dreferral%26utm_campaign%3Dfirefox-com-mobile-page",
+        ),
+        (
+            "product=firefox&utm_source=meta&utm_medium=paid_video&utm_campaign=ke-belva&utm_content=sync",
+            "GOOGLE_PLAY_FIREFOX_LINK",
+            "&referrer=utm_source%3Dmeta%26utm_medium%3Dpaid_video%26utm_campaign%3Dke-belva%26utm_content%3Dsync",
+        ),
+        (
+            "product=focus&utm_campaign=spring&utm_term=private-browser",
+            "GOOGLE_PLAY_FOCUS_LINK",
+            "&referrer=utm_source%3Dwww.firefox.com%26utm_medium%3Dreferral%26utm_campaign%3Dspring%26utm_term%3Dprivate-browser",
+        ),
+        (
+            "product=klar&utm_content=sync",
+            "GOOGLE_PLAY_KLAR_LINK",
+            "&referrer=utm_source%3Dwww.firefox.com%26utm_medium%3Dreferral%26utm_content%3Dsync",
+        ),
+    ),
+)
+def test_mobile_app_android_destination(client, query, store_link_setting, expected_query):
+    response = client.get(f"/browsers/mobile/app/?{query}", HTTP_USER_AGENT=ANDROID_UA)
+    assert response.status_code == 302
+    assert response["Location"] == getattr(settings, store_link_setting) + expected_query
+
+
+@pytest.mark.parametrize(
+    "query, store_link_setting, expected_query",
+    (
+        ("product=firefox&utm_source=meta&utm_medium=paid_video", "APPLE_APPSTORE_FIREFOX_LINK", ""),
+        (
+            "product=firefox&campaign=firefox-com-mobile-page",
+            "APPLE_APPSTORE_FIREFOX_LINK",
+            "?pt=373246&ct=firefox-com-mobile-page&mt=8&mz_pr=firefox_mobile",
+        ),
+        (
+            "product=focus&utm_source=meta&utm_campaign=ke-belva&utm_content=sync",
+            "APPLE_APPSTORE_FOCUS_LINK",
+            "?pt=373246&ct=ke-belva&mt=8&mz_pr=focus",
+        ),
+        (
+            "product=firefox&campaign=legacy&utm_campaign=modern",
+            "APPLE_APPSTORE_FIREFOX_LINK",
+            "?pt=373246&ct=legacy&mt=8&mz_pr=firefox_mobile",
+        ),
+    ),
+)
+def test_mobile_app_ios_destination(client, query, store_link_setting, expected_query):
+    response = client.get(f"/browsers/mobile/app/?{query}", HTTP_USER_AGENT=IOS_UA)
+    assert response.status_code == 302
+    assert response["Location"] == getattr(settings, store_link_setting).replace("/{country}/", "/") + expected_query
 
 
 def _get_refresh_middleware():
@@ -332,3 +394,51 @@ def test_redirect_destinations(client, source, destination, permanent):
     resp = client.get(source, follow=False)
     assert resp.status_code == 302
     assert resp.headers["Location"] == destination
+
+
+ANDROID_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Mobile Safari/537.36"
+IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
+
+@pytest.mark.django_db
+@override_switch("ANDROID_DOWNLOAD_OPTIONS_CHINA", active=True)
+@pytest.mark.parametrize(
+    "source, destination",
+    (
+        ("/browsers/mobile/app/?product=firefox", "/download/android/"),
+        ("/zh-CN/browsers/mobile/app/?product=firefox", "/zh-CN/download/android/"),
+        (
+            "/zh-CN/browsers/mobile/app/?product=firefox&utm_source=nimbus&utm_campaign=migration&utm_term=ignored%20value",
+            "/zh-CN/download/android/?utm_source=nimbus&utm_campaign=migration",
+        ),
+        ("/zh-CN/browsers/mobile/app/?product=firefox&campaign=migration", "/zh-CN/download/android/?utm_campaign=migration"),
+    ),
+)
+def test_mobile_app_sends_android_visitors_in_china_to_the_android_download_page(client, source, destination):
+    resp = client.get(source, HTTP_USER_AGENT=ANDROID_UA, HTTP_CF_IPCOUNTRY="CN")
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == destination
+
+
+@pytest.mark.django_db
+@override_switch("ANDROID_DOWNLOAD_OPTIONS_CHINA", active=False)
+def test_mobile_app_sends_android_visitors_in_china_to_google_play_when_the_switch_is_off(client):
+    resp = client.get("/browsers/mobile/app/?product=firefox", HTTP_USER_AGENT=ANDROID_UA, HTTP_CF_IPCOUNTRY="CN")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].startswith("https://play.google.com/")
+
+
+@pytest.mark.django_db
+@override_switch("ANDROID_DOWNLOAD_OPTIONS_CHINA", active=True)
+@pytest.mark.parametrize(
+    "product, user_agent, country_code, destination_prefix",
+    (
+        ("firefox", ANDROID_UA, "US", "https://play.google.com/"),
+        ("firefox", IOS_UA, "CN", "https://apps.apple.com/"),
+        ("focus", ANDROID_UA, "CN", "https://play.google.com/"),
+    ),
+)
+def test_mobile_app_sends_other_visitors_to_the_app_store(client, product, user_agent, country_code, destination_prefix):
+    resp = client.get(f"/browsers/mobile/app/?product={product}", HTTP_USER_AGENT=user_agent, HTTP_CF_IPCOUNTRY=country_code)
+    assert resp.status_code == 302
+    assert resp.headers["Location"].startswith(destination_prefix)

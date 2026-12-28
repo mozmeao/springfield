@@ -1,0 +1,32 @@
+{#
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{% from "macros.html" import google_play_button, apple_app_store_button with context %}
+
+{% set campaign = (utm_parameters or {}).get("utm_campaign", "firefox-mobile") %}
+
+<div data-testid="mobile-store-qr-code">
+  <include:mobile-store-qr-code qr_code_data="{{ qr_code_data }}">
+    <content:heading>
+      <include:heading
+        level="h2"
+        alignment_class="text-center"
+        superheading_text="{{ heading.superheading_text }}"
+        heading_text="{{ heading.heading_text }}"
+        subheading_text="{{ heading.subheading_text }}"
+      />
+    </content:heading>
+    <content:android_button>
+      {{ google_play_button(href=play_store_url('firefox', campaign), class_name="fl-store-button") }}
+    </content:android_button>
+    <content:ios_button>
+      {{ apple_app_store_button(href=app_store_url('firefox', campaign), class_name="fl-store-button") }}
+    </content:ios_button>
+    <content:mobile_image>
+      <img src="{{ image.url }}" alt="{{ image.alt }}" loading="lazy" />
+    </content:mobile_image>
+  </include:mobile-store-qr-code>
+</div>

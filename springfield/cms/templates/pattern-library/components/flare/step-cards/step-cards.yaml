@@ -22,7 +22,7 @@ context:
         - label: Learn More
           link: /learn-more/
           icon_name: forward
-          icon_position: right
+          icon_position: after
     - image: "/media/img/firefox/flare/homepage/Group_1597882542.width-800.png"
       superheading: "Step superheading"
       heading: "Drag the Firefox icon into your Applications folder."
@@ -31,7 +31,7 @@ context:
         - label: Learn More
           link: /learn-more/
           icon_name: forward
-          icon_position: right
+          icon_position: after
     - image: "/media/img/firefox/flare/dock.png"
       superheading: "Step superheading"
       heading: "Open your Applications folder and drag Firefox to your dock."
@@ -40,4 +40,4 @@ context:
         - label: Learn More
           link: /learn-more/
           icon_name: forward
-          icon_position: right
+          icon_position: after

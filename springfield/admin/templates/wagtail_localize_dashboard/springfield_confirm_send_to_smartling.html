@@ -1,0 +1,17 @@
+{% extends "wagtail_localize_dashboard/confirm_bulk_action.html" %}
+
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
+
+{% load i18n %}
+
+{% block items_with_access %}
+    {% if source_behind %}
+        <p class="help-block help-warning">{% trans "The page has changes that haven't been synced. The Smartling job will use the content as last synced, so later changes won't be included." %}</p>
+    {% endif %}
+    {{ block.super }}
+{% endblock items_with_access %}

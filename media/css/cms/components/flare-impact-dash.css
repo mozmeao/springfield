@@ -5,9 +5,6 @@
  */
 
 .fl-impact-dash-summary-heading {
-    font-family: var(--token-font-family-mozilla-headline);
-    font-size: var(--fl-theme-font-size-heading-sm);
-    font-weight: var(--token-font-weight-semibold);
     margin: 0 auto;
     text-align: center;
 }
@@ -201,7 +198,7 @@
 }
 
 .fl-badge-name {
-    font-family: var(--token-font-family-mozilla-headline);
+    font-family: var(--fl-theme-heading-font-family);
     font-size: var(--token-font-size-sm);
     font-weight: var(--token-font-weight-semibold);
     margin: var(--token-spacing-xs) 0 0;

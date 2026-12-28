@@ -232,6 +232,7 @@ jobs:
           TIMEOUT=3600
           INTERVAL=30
           ELAPSED=0
+          WARNED=
           while [ $ELAPSED -lt $TIMEOUT ]; do
             RUNS=$(gh run list \
               --repo mozmeao/springfield \
@@ -242,7 +243,15 @@ jobs:
             SUCCESS_COUNT=$(echo "$RUNS" | jq '[.[] | select(.conclusion == "success")] | length')
             FAILED_COUNT=$(echo "$RUNS" | jq '[.[] | select(.conclusion | . == "failure" or . == "cancelled" or . == "timed_out" or . == "startup_failure")] | length')
             TOTAL=$(echo "$RUNS" | jq 'length')
-            echo "Integration tests (main/dev): $TOTAL found, $SUCCESS_COUNT succeeded, $FAILED_COUNT failed"
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "No integration test runs yet for main/dev. They start once the deploy finishes, usually 5-10 minutes after the build."
+              if [ $ELAPSED -ge 900 ] && [ -z "$WARNED" ]; then
+                echo "::warning::Still no integration test runs for main/dev after 15 minutes. Check whether the main/dev deploy happened."
+                WARNED=1
+              fi
+            else
+              echo "Integration tests (main/dev): $TOTAL found, $SUCCESS_COUNT succeeded, $FAILED_COUNT failed"
+            fi
             if [ "$FAILED_COUNT" -gt 0 ]; then
               echo "::error::An integration test run failed for main/dev"
               exit 1
@@ -375,6 +384,7 @@ jobs:
           TIMEOUT=3600
           INTERVAL=30
           ELAPSED=0
+          WARNED=
           REQUIRED=2
           # Query is intentionally not time-filtered: a release retry may rely on integration
           # test runs that were dispatched (by external infra) during a prior partial run.
@@ -388,7 +398,15 @@ jobs:
             SUCCESS_COUNT=$(echo "$RUNS" | jq '[.[] | select(.conclusion == "success")] | length')
             FAILED_COUNT=$(echo "$RUNS" | jq '[.[] | select(.conclusion | . == "failure" or . == "cancelled" or . == "timed_out" or . == "startup_failure")] | length')
             TOTAL=$(echo "$RUNS" | jq 'length')
-            echo "Integration tests (stage): $TOTAL found, $SUCCESS_COUNT succeeded, $FAILED_COUNT failed"
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "No integration test runs yet for stage. They start once the deploy finishes, usually 5-10 minutes after the build."
+              if [ $ELAPSED -ge 900 ] && [ -z "$WARNED" ]; then
+                echo "::warning::Still no integration test runs for stage after 15 minutes. Check whether the stage deploy happened."
+                WARNED=1
+              fi
+            else
+              echo "Integration tests (stage): $TOTAL found, $SUCCESS_COUNT succeeded, $FAILED_COUNT failed"
+            fi
             if [ "$FAILED_COUNT" -gt 0 ]; then
               echo "::error::An integration test run failed for stage"
               exit 1
@@ -561,6 +579,7 @@ jobs:
           TIMEOUT=3600
           INTERVAL=30
           ELAPSED=0
+          WARNED=
           REQUIRED=2
           while [ $ELAPSED -lt $TIMEOUT ]; do
             RUNS=$(gh run list \
@@ -572,7 +591,15 @@ jobs:
             SUCCESS_COUNT=$(echo "$RUNS" | jq '[.[] | select(.conclusion == "success")] | length')
             FAILED_COUNT=$(echo "$RUNS" | jq '[.[] | select(.conclusion | . == "failure" or . == "cancelled" or . == "timed_out" or . == "startup_failure")] | length')
             TOTAL=$(echo "$RUNS" | jq 'length')
-            echo "Integration tests (prod): $TOTAL found, $SUCCESS_COUNT succeeded, $FAILED_COUNT failed"
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "No integration test runs yet for prod. They start once the deploy finishes, usually 5-10 minutes after the build."
+              if [ $ELAPSED -ge 900 ] && [ -z "$WARNED" ]; then
+                echo "::warning::Still no integration test runs for prod after 15 minutes. Check whether the prod deploy happened."
+                WARNED=1
+              fi
+            else
+              echo "Integration tests (prod): $TOTAL found, $SUCCESS_COUNT succeeded, $FAILED_COUNT failed"
+            fi
             if [ "$FAILED_COUNT" -gt 0 ]; then
               echo "::error::An integration test run failed for prod"
               exit 1

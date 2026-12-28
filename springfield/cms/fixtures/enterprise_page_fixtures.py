@@ -155,7 +155,7 @@ def control_layer_section():
                     "id": "ent-b3-cards-list",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "ent-b3-section",
     }
@@ -260,7 +260,7 @@ def two_ways_section():
                     "id": "ent-b6-two-column-cards",
                 }
             ],
-            "cta": [],
+            "buttons": [],
         },
         "id": "ent-b6-section",
     }
@@ -353,7 +353,7 @@ def enterprise_content():
                     size="large",
                 )
             ],
-            help_text=(
+            supporting_text=(
                 '<p data-block-key="entb10help">Not ready for Firefox Enterprise?<br/>'
                 f'<a href="{DOWNLOAD_URL}">Download Firefox for your organization for free.</a></p>'
             ),
@@ -375,7 +375,7 @@ def get_enterprise_test_page() -> FreeFormPage2026:
             "title": "Enterprise",
         },
     )
-
+    page.title = "Enterprise"
     page.theme = "enterprise"
     page.show_pre_footer = False
     page.upper_content = enterprise_upper_content()
@@ -881,7 +881,7 @@ def get_enterprise_navigation_snippet(parent, product_page, support_page, contac
             "logo_alt": "Firefox Enterprise",
             "logo_dark": None,
             "logo_link": [{"type": "link", "value": link_value(page=parent), "id": "ent-nav-logolink"}],
-            "cta_button": [
+            "buttons": [
                 {
                     "type": "button",
                     "value": [

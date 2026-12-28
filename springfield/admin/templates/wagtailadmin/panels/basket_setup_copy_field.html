@@ -1,0 +1,26 @@
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
+{% load i18n %}
+<div class="w-mt-3" data-controller="w-clipboard w-clone" data-w-clone-auto-clear-value="5_000" data-action="w-clipboard:copy->w-clone#clear w-clipboard:copied->w-clone#add w-clipboard:error->w-clone#add">
+  <label class="w-field__label" for="{{ field_id }}">{{ label }}</label>
+  {% if help %}<div class="help">{{ help }}</div>{% endif %}
+  {% if multiline %}
+    <textarea readonly id="{{ field_id }}" rows="12" data-w-clipboard-target="value">{{ value }}</textarea>
+  {% else %}
+    <input type="text" readonly id="{{ field_id }}" value="{{ value }}" data-w-clipboard-target="value">
+  {% endif %}
+  <div class="w-flex w-items-center w-gap-3 w-mt-3">
+    <button type="button" class="button button-small button-secondary" data-action="w-clipboard#copy" aria-describedby="{{ field_id }}-feedback">{% trans "Copy" %}</button>
+    <div id="{{ field_id }}-feedback" data-w-clone-target="container" aria-atomic="true" aria-live="polite"></div>
+  </div>
+  <template data-w-clone-target="template" data-type="success">
+    <span class="w-inline-block w-text-grey-50 w-bg-positive-100 w-px-2 w-py-1 w-rounded-sm">{% blocktrans trimmed %}Copied to clipboard{% endblocktrans %}</span>
+  </template>
+  <template data-w-clone-target="template" data-type="error">
+    <span class="w-inline-block w-text-grey-50 w-bg-critical-100 w-px-2 w-py-1 w-rounded-sm">{% blocktrans trimmed %}Copying failed, select the text and copy it manually.{% endblocktrans %}</span>
+  </template>
+</div>

@@ -8,11 +8,15 @@ from datetime import datetime
 from django.conf import settings
 
 from lib.l10n_utils import translation
-from springfield.base.geo import get_country_from_request
+from springfield.base.geo import get_country_from_request, shows_android_download_options
 
 
 def geo(request):
-    return {"country_code": get_country_from_request(request)}
+    country_code = get_country_from_request(request)
+    return {
+        "country_code": country_code,
+        "shows_android_download_options": shows_android_download_options(country_code),
+    }
 
 
 def i18n(request):

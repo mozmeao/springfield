@@ -1,0 +1,49 @@
+{#
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{% for variant in variants %}
+  <div data-testid="browser-comparison-table-text-{{ variant.testid }}" style="margin-bottom: 2em;">
+    <h2 class="pl-demo-heading">{{ variant.title }}</h2>
+    <include:browser-comparison-table mobile_behavior="{{ variant.mobile_behavior }}">
+      <content:header>
+        <tr>
+          {% for label in header_cells %}
+            {% set cell_tag = 'th' if label else 'td' %}
+            <{{ cell_tag }} {% if label %}scope="col"{% endif %} {% if loop.index == 2 %}class="highlighted"{% endif %}>{{ label }}</{{ cell_tag }}>
+          {% endfor %}
+        </tr>
+      </content:header>
+      <content:body>
+        {% for row in text_rows %}
+          <tr>
+            <th scope="row">{{ row.label }}</th>
+            {% for text in row.cells %}
+              <td class="{{ 'highlighted' if loop.first }} text">{{ text }}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        {% for row in result_rows %}
+          <tr>
+            <th scope="row">{{ row.label }}</th>
+            {% for result in row.results %}
+              <td {% if loop.first %}class="highlighted"{% endif %}>
+                <include:comparison-result
+                  icon_name="{{ result.icon_name }}"
+                  label="{{ result.label }}"
+                />
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        <tr>
+          {% for label in header_cells %}
+            <td {% if loop.index == 2 %}class="highlighted"{% endif %}></td>
+          {% endfor %}
+        </tr>
+      </content:body>
+    </include:browser-comparison-table>
+  </div>
+{% endfor %}

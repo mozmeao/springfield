@@ -24,6 +24,11 @@
         padding-inline: var(--token-spacing-lg);
     }
 
+    .fl-c-flow-step-title {
+        font-stretch: normal;
+        line-height: var(--token-heading-line-height);
+    }
+
     /* override defaults */
     .fl-c-flow-step-title,
     .fl-c-flow-selection,

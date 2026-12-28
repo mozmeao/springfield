@@ -22,9 +22,11 @@ from wagtail.blocks import CharBlock, StreamBlockValidationError, StructBlockVal
 from wagtail.documents.models import Document
 from wagtail.images.jinja2tags import image, srcset_image
 from wagtail.models import Locale, Page, PageViewRestriction, Site
+from wagtail_localize.segments import StringSegmentValue
+from wagtail_localize.segments.extract import StreamFieldSegmentExtractor
 
 from lib.l10n_utils import fluent_l10n, get_locale
-from springfield.base.templatetags.qrcode import qrcode_rounded
+from springfield.base.templatetags.qrcode import qrcode_rounded_svg
 from springfield.blog.fixtures.blog_fixtures import (
     FEATURED_DESCRIPTIONS,
     FEATURED_TITLES,
@@ -41,47 +43,67 @@ from springfield.cms.blocks import (
     ROADMAP_TAG_ICONS,
     ROADMAP_TAG_LABELS,
     UI_TOUR_CLASSES,
+    UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY_VPN,
     UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC_IMPORT_BROWSER_DATA,
     UITOUR_BUTTON_NEW_TAB,
     UITOUR_BUTTON_SET_NEWTAB_WALLPAPER,
     UITOUR_BUTTON_SET_TREATMENT_TAG,
     ArticleBlock,
+    BannerBlock,
     BaseArticleValue,
     BrowserComparisonTableBlock,
     ButtonBlock,
     ButtonRowBlock,
+    CardBlock,
+    CardGalleryBlock,
     CardsListBlock,
+    CarouselBlock,
+    CarouselSettings,
     CertificationListBlock,
+    CodeBlock,
     ComparisonImageHeaderBlock,
     ComparisonTableBlock,
     ContactFormBlock,
     FirefoxFocusButtonBlock,
     FXAccountButtonBlock,
+    HomeKitBannerBlock,
     IconChoiceBlock,
     IconListItemValue,
     IconListWithImageBlock,
     ImageVariantsBlock,
     ImpactDashBlock,
+    IntroBlock,
+    KitIntroBlock,
+    MixedButtonsBlock,
     MobileStoreQRCodeBlock,
+    NotificationBlock,
+    OverridableQRCodeURLBlock,
+    QRCodeBlock,
     QRCodeModalButtonBlock,
+    QRCodeURLBlock,
     QuoteBlock,
     RelatedArticleBlock,
     SectionBlock,
     SetAsDefaultButtonBlock,
     ShowcaseBlock,
+    SlidingCarouselBlock,
     SpringfieldLinkBlock,
+    StepCardBlock,
+    StepCardListBlock,
     TabBlock,
     TabsBlock,
     TextFieldBlock,
+    TimelineBlock,
     TopicBlock,
     TwoColumnCardBlock,
     UITourButtonBlock,
     UntranslatableCharBlock,
     UUIDBlock,
     VideoModalButtonBlock,
+    get_button_types,
+    get_youtube_video_id,
     icon_display_label,
     validate_youtube_url,
-    youtube_video_id,
 )
 from springfield.cms.fixtures.article_page_fixtures import (
     get_article_pages,
@@ -96,11 +118,14 @@ from springfield.cms.fixtures.article_page_fixtures import (
     get_theme_page_pictogram_row_section,
 )
 from springfield.cms.fixtures.banner_fixtures import get_banner_test_page, get_banner_variants
-from springfield.cms.fixtures.base_fixtures import SHOW_TO_ALL, get_or_create_page, get_placeholder_images
+from springfield.cms.fixtures.base_fixtures import SHOW_TO_ALL, get_or_create_page, get_or_create_placeholder_image, get_placeholder_images
 from springfield.cms.fixtures.block_factories import (
     browser_table_cell,
     browser_table_image_header_cell,
     browser_table_result_cell,
+    build_full_width_media_card,
+    cards_list,
+    icon_card,
     table_cell,
     table_row,
 )
@@ -207,6 +232,7 @@ from springfield.cms.models import (
     WhatsNewPage2026,
 )
 from springfield.cms.models.locale import SpringfieldLocale
+from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT, QR_CODE_URL_LABEL
 from springfield.cms.templatetags.cms_tags import add_utm_parameters, alt_text
 from springfield.cms.tests.factories import ArticleDetailPageFactory, LocaleFactory
 from springfield.firefox.firefox_details import firefox_desktop
@@ -221,7 +247,7 @@ _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 _BTN_SETTINGS = {
     "theme": "",
     "icon": "",
-    "icon_position": "right",
+    "icon_position": "after",
     "analytics_id": "00000000-0000-0000-0000-000000000001",
 }
 
@@ -301,9 +327,10 @@ def _render_context(request, block_text="Heading", block_position="block-1-intro
     }
 
 
-def _render_button(btn_type, request, **label_kwargs):
+def _render_button(btn_type, request, size="", **label_kwargs):
     snippet_pk = get_set_as_default_snippet().id if btn_type == "set_as_default_button" else None
     block, raw = _button_block_and_value(btn_type, snippet_pk=snippet_pk, **label_kwargs)
+    raw["settings"]["size"] = size
     bound = block.to_python(raw)
     return block.render(bound, context=_render_context(request))
 
@@ -385,10 +412,10 @@ def assert_button_attributes(
     if icon:
         icon_span = button_element.find("span", class_="fl-icon")
         assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
-        if icon_position == "left":
-            assert "fl-icon-left" in icon_span["class"]
+        if icon_position == "before":
+            assert "fl-icon-before" in icon_span["class"]
         else:
-            assert "fl-icon-right" in icon_span["class"]
+            assert "fl-icon-after" in icon_span["class"]
     assert button_element["data-cta-uid"] == analytics_id
     if cta_position:
         assert button_element["data-cta-position"] == cta_position
@@ -442,10 +469,10 @@ def assert_download_button_attributes(
     if icon:
         icon_span = button_element.find("span", class_="fl-icon")
         assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
-        if icon_position == "left":
-            assert "fl-icon-left" in icon_span["class"]
+        if icon_position == "before":
+            assert "fl-icon-before" in icon_span["class"]
         else:
-            assert "fl-icon-right" in icon_span["class"]
+            assert "fl-icon-after" in icon_span["class"]
     assert button_element["data-cta-uid"] == analytics_id
     if cta_position:
         assert button_element["data-cta-position"] == cta_position
@@ -501,9 +528,9 @@ def assert_tag_attributes(tag_element: BeautifulSoup, tag_data: dict):
     icon_span = tag_element.find("span", class_="fl-icon")
     assert icon_span and f"fl-icon-{icon}" in icon_span["class"]
     if icon_position == "before":
-        assert "icon-left" in icon_span["class"]
+        assert "fl-icon-before" in icon_span["class"]
     else:
-        assert "icon-right" in icon_span["class"]
+        assert "fl-icon-after" in icon_span["class"]
 
 
 def assert_section_heading_attributes(section_element: BeautifulSoup, heading_data: dict, index: int):
@@ -685,26 +712,30 @@ def assert_article_card_attributes(
     assert description_element and description_element.get_text().strip() == description_text.strip()
 
 
-def assert_video_attributes(video_element: BeautifulSoup, video_data: dict):
+# Written out rather than worked out with get_youtube_video_id, which these tests check.
+FIXTURE_YOUTUBE_VIDEO_IDS = {
+    "https://www.youtube.com/watch?v=F-nFQryDB0s&list=PLFlAJDI87Jg3WeEerUpaKQNaYoDlIwPbG": "F-nFQryDB0s",
+    "https://www.youtube.com/watch?v=firefoxdemo": "firefoxdemo",
+}
+
+
+def assert_video_attributes(video_element: BeautifulSoup, video_data: dict, expected_video_id: str | None = None):
     """
     Compares the rendered video element with the expected video data.
+
+    A YouTube video's ID is `expected_video_id`, or else looked up in FIXTURE_YOUTUBE_VIDEO_IDS.
     """
     video_url = video_data["value"]["video_url"]
     alt = video_data["value"]["alt"]
     poster = video_data["value"]["poster"]
 
-    youtube_id = None
-    if "youtube.com" in video_url or "youtu.be" in video_url:
-        youtube_id = video_url.split("watch?v=")[-1].split("youtu.be/")[-1].split("&")[0].split("?")[0]
-
     button = video_element.find("button", class_="fl-video-play")
     assert button and button["aria-label"] == alt
 
-    if youtube_id:
-        assert button["data-video-id"] == youtube_id
-    else:
-        assert "assets.mozilla.net" in video_url
+    if "assets.mozilla.net" in video_url:
         assert button["data-video-url"] == video_url
+    else:
+        assert button["data-video-id"] == (expected_video_id or FIXTURE_YOUTUBE_VIDEO_IDS[video_url])
 
     if poster:
         image = SpringfieldImage.objects.get(id=poster)
@@ -861,6 +892,39 @@ def test_image_variants_block_renders_one_alt_on_every_variant(placeholder_image
         assert rendered_image["alt"] == "Firefox running on a laptop"
 
 
+def test_image_variants_block_renders_each_image_focal_point(placeholder_images):
+    """The placeholder image is 800x450, so a focal point centred at (200, 90) sits at 25% across and 20% down.
+
+    The dark mode image has no focal point, so it is centred.
+    """
+    image = placeholder_images.image
+    image.focal_point_x, image.focal_point_y, image.focal_point_width, image.focal_point_height = 200, 90, 10, 10
+    image.save()
+    block = ImageVariantsBlock()
+    value = block.to_python(
+        {
+            "image": image.id,
+            "image_alt": "Firefox running on a laptop",
+            "settings": {"dark_mode_image": placeholder_images.dark_image.id},
+        }
+    )
+
+    rendered_images = BeautifulSoup(block.render(value), "html.parser").select(".image-variants-display img")
+
+    assert [rendered_image["data-focal-point"] for rendered_image in rendered_images] == ["25.0% 20.0%", "center"]
+
+
+def test_image_variants_block_renders_without_an_image():
+    """MediaBlock leaves the image optional, and a deleted image comes back as None."""
+    block = ImageVariantsBlock(required=False)
+    value = block.to_python({"image": None, "image_alt": "", "settings": {}})
+
+    images_display = BeautifulSoup(block.render(value), "html.parser").select_one(".image-variants-display")
+
+    assert images_display
+    assert not images_display.select("img")
+
+
 def test_image_variants_block_rejects_a_blank_alt_for_a_non_decorative_image(placeholder_images):
     block = ImageVariantsBlock()
     with pytest.raises(StructBlockValidationError) as excinfo:
@@ -939,6 +1003,55 @@ def test_mobile_store_qr_code_block_reports_a_blank_alt_alongside_other_field_er
     with pytest.raises(StructBlockValidationError) as excinfo:
         block.clean(value)
     assert set(excinfo.value.block_errors) == {"qr_code_data", "mobile_image_alt"}
+
+
+def test_mobile_store_qr_code_block_adds_https_to_its_qr_code_url(placeholder_images):
+    block = MobileStoreQRCodeBlock()
+    value = block.to_python(
+        {
+            "heading": {"heading_text": '<p data-block-key="h">Get the app</p>'},
+            "qr_code_data": "www.firefox.com/mobile/",
+            "mobile_image": placeholder_images.image.id,
+            "mobile_image_alt": "Firefox in the app store",
+        }
+    )
+    assert block.clean(value)["qr_code_data"] == "https://www.firefox.com/mobile/"
+
+
+def test_qr_code_url_block_adds_https_to_a_bare_address():
+    assert QRCodeURLBlock().clean("www.firefox.com/mobile/") == "https://www.firefox.com/mobile/"
+
+
+def test_qr_code_url_block_rejects_an_invalid_url():
+    with pytest.raises(ValidationError):
+        QRCodeURLBlock().clean("javascript:alert(1)")
+
+
+def test_overridable_qr_code_url_block_keeps_tel_links_and_adds_https():
+    block = OverridableQRCodeURLBlock()
+    assert block.clean("tel:+15551234567") == "tel:+15551234567"
+    assert block.clean("www.firefox.com/") == "https://www.firefox.com/"
+
+
+def test_overridable_qr_code_url_block_is_a_url_block():
+    # wagtail-localize lets each locale override a URLBlock value instead of sending it for translation.
+    assert isinstance(OverridableQRCodeURLBlock(), blocks.URLBlock)
+
+
+@pytest.mark.parametrize(
+    "parent_block, field_name, field_block_class",
+    [
+        (QRCodeBlock(), "data", QRCodeURLBlock),
+        (MobileStoreQRCodeBlock(), "qr_code_data", QRCodeURLBlock),
+        (HomeKitBannerBlock(), "qr_code", QRCodeURLBlock),
+        (QRCodeModalButtonBlock(), "url", OverridableQRCodeURLBlock),
+    ],
+)
+def test_qr_code_fields_use_the_qr_code_url_blocks(parent_block, field_name, field_block_class):
+    field_block = parent_block.child_blocks[field_name]
+    assert type(field_block) is field_block_class
+    assert field_block.label == QR_CODE_URL_LABEL
+    assert field_block.field.help_text == QR_CODE_URL_HELP_TEXT
 
 
 def test_topic_block_renders_its_alt(placeholder_images):
@@ -1076,6 +1189,16 @@ class TestButtonBlockLabelRendering:
         """
         html = _render_button(btn_type, rf.get("/"))
         assert "None" not in html
+
+
+class TestButtonBlockSizeRendering:
+    """Tests that every button template applies the block's size setting."""
+
+    @pytest.mark.parametrize("btn_type", _BUTTON_BLOCK_TYPES_NOT_DOWNLOAD)
+    def test_large_size_renders_large_button(self, btn_type, rf):
+        html = _render_button(btn_type, rf.get("/"), size="large", custom_label="Large button")
+        button = BeautifulSoup(html, "html.parser").find(class_="fl-button")
+        assert "fl-button-large" in button["class"]
 
 
 class TestButtonBlockCleanComposition:
@@ -1309,9 +1432,9 @@ def assert_sharing_links(
     assert "fl-qr-code-dialog" in dialog["class"]
     assert dialog["aria-label"] == sharing_links_value["qr_label"]
     assert dialog.find("button", class_="fl-dialog-close-button")["aria-label"] == "Close"
-    qr_code_image = dialog.find("div", class_="fl-qr-code-image").find("img")
-    expected_qr_code_image = BeautifulSoup(qrcode_rounded(url), "html.parser").find("img")
-    assert qr_code_image["src"] == expected_qr_code_image["src"], "The QR code encodes the shared URL"
+    qr_code_svg = dialog.find("div", class_="fl-qr-code-image").find("svg")
+    expected_qr_code_svg = BeautifulSoup(qrcode_rounded_svg(url, 12), "html.parser").find("svg")
+    assert str(qr_code_svg) == str(expected_qr_code_svg), "The QR code encodes the shared URL"
 
     if sharing_links_value["qr_heading"]:
         heading = dialog.find(qr_heading_tag, class_="fl-heading")
@@ -1678,7 +1801,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
 
-    for region_name, region, variants in [("upper", upper, upper_variants), ("lower", lower, lower_variants)]:
+    # The upper region opens with an intro, so its topic lists start at block 2.
+    for region_name, region, variants, first_block_number in [("upper", upper, upper_variants, 2), ("lower", lower, lower_variants, 1)]:
         topic_lists = region.find_all("div", class_="fl-topic-list")
         assert len(topic_lists) == len(variants)
 
@@ -1717,7 +1841,8 @@ def test_topic_list_block(index_page, placeholder_images, rf):
                 button_elements = section.find_all("a", class_="fl-button")
                 for button_index, button in enumerate(buttons):
                     button_element = button_elements[button_index]
-                    cta_position = f"{region_name}-block-{block_index + 1}-topic_list.topic-{topic_index + 1}.button-{button_index + 1}"
+                    block_position = f"{region_name}-block-{first_block_number + block_index}-topic_list"
+                    cta_position = f"{block_position}.topic-{topic_index + 1}.button-{button_index + 1}"
                     cta_text = f"{heading_text.strip()} - {button['value']['custom_label'].strip()}"
                     assert_button_attributes(
                         button_element=button_element,
@@ -1828,14 +1953,14 @@ def test_home_pictogram_cards_list_block(index_page, placeholder_images, rf):
     content = response.content
     soup = BeautifulSoup(content, "html.parser")
 
-    cards_list = get_cards_list()
+    cards_list_data = get_cards_list()
 
     cards_list_div = soup.find("div", class_="fl-card-grid")
     assert cards_list_div
 
     card_elements = cards_list_div.find_all("article", class_="fl-card")
 
-    cards = cards_list["value"]["cards"]
+    cards = cards_list_data["value"]["cards"]
     assert len(card_elements) == len(cards)
 
     for index, card in enumerate(cards):
@@ -2360,7 +2485,9 @@ def test_mobile_store_qr_code_block(index_page, placeholder_images, rf):
     assert qr_code_div, "QR code div should be present"
     assert qr_code_div.find("svg"), "QR code SVG should be rendered inside the QR code div"
 
-    assert upper_qr.find("div", class_="fl-mobile-store-buttons"), "Store buttons should render"
+    buttons = upper_qr.find("div", class_="fl-mobile-store-buttons")
+    assert buttons.select_one('.condition-android a[data-cta-text="Play Store"]'), "Play Store button should show only on Android"
+    assert buttons.select_one('.condition-ios a[data-cta-text="App Store"]'), "App Store button should show only on iOS"
 
     mobile_image_div = upper_qr.find("div", class_="fl-mobile-store-mobile-image")
     assert mobile_image_div, "Mobile image div should be present"
@@ -2376,7 +2503,9 @@ def test_mobile_store_qr_code_block(index_page, placeholder_images, rf):
     assert qr_code_div, "QR code div should be present"
     assert qr_code_div.find("svg"), "QR code SVG should be rendered inside the QR code div"
 
-    assert lower_qr_section.find("div", class_="fl-mobile-store-buttons"), "Store buttons should render"
+    buttons = lower_qr_section.find("div", class_="fl-mobile-store-buttons")
+    assert buttons.select_one('.condition-android a[data-cta-text="Play Store"]'), "Play Store button should show only on Android"
+    assert buttons.select_one('.condition-ios a[data-cta-text="App Store"]'), "App Store button should show only on iOS"
 
     lower_mobile_image_div = lower_qr_section.find("div", class_="fl-mobile-store-mobile-image")
     assert lower_mobile_image_div, "Mobile image div should be present"
@@ -2609,7 +2738,9 @@ def test_intro_block(index_page, placeholder_images, rf):
                 elif media_block["type"] == "qr_code":
                     qr_div = media_el.find("div", class_="fl-media-qr-code")
                     assert qr_div
-                    assert qr_div.find("div", class_="fl-qr-code").find("svg")
+                    svg = qr_div.find("div", class_="fl-qr-code").find("svg")
+                    expected_svg = BeautifulSoup(qrcode_rounded_svg(media_block["value"]["data"], 12), "html.parser").find("svg")
+                    assert str(svg) == str(expected_svg)
                     if media_block["value"].get("background"):
                         assert qr_div.find("img")
             else:
@@ -3213,11 +3344,11 @@ def test_showcase_block(index_page, placeholder_images, rf):
                 caption_description_text = BeautifulSoup(variant["value"]["caption_description"], "html.parser").get_text()
                 assert caption_description_text in caption.get_text()
 
-            cta = showcase_el.find("div", class_="fl-showcase-cta")
-            if variant["value"].get("cta"):
-                assert cta, "Expected .fl-showcase-cta to be present when CTA buttons are set"
+            cta = showcase_el.find("div", class_="fl-showcase-buttons")
+            if variant["value"].get("buttons"):
+                assert cta, "Expected .fl-showcase-buttons to be present when CTA buttons are set"
             else:
-                assert not cta, "Expected .fl-showcase-cta to be absent when no CTA buttons are set"
+                assert not cta, "Expected .fl-showcase-buttons to be absent when no CTA buttons are set"
 
 
 def _render_showcase(media, allow_tabs=False):
@@ -3291,6 +3422,8 @@ def test_card_gallery_block(index_page, placeholder_images, rf):
         for gallery_index, (gallery_el, variant) in enumerate(zip(gallery_sections, variants)):
             gallery = gallery_el.find("div", class_="fl-card-gallery")
             assert gallery
+
+            assert_conditional_display(element=gallery, show_to=variant["value"]["show_to"], wraps_own_section=True)
 
             # Gallery heading: first gallery in upper region gets h1, all others get h2
             heading_text = BeautifulSoup(variant["value"]["heading"]["heading_text"], "html.parser").get_text()
@@ -3385,12 +3518,12 @@ def test_card_gallery_block(index_page, placeholder_images, rf):
                 assert callout_superheading_text in callout_card.get_text()
 
             # CTA button (optional)
-            if variant["value"].get("cta"):
-                cta_wrap = gallery.find("div", class_="fl-section-cta-wrap")
+            if variant["value"].get("buttons"):
+                cta_wrap = gallery.find("div", class_="fl-section-buttons-wrap")
                 assert cta_wrap
                 gallery_heading_text = BeautifulSoup(variant["value"]["heading"]["heading_text"], "html.parser").get_text()
                 cta_elements = cta_wrap.find_all("a", class_="fl-button")
-                for cta_index, button_data in enumerate(variant["value"]["cta"]):
+                for cta_index, button_data in enumerate(variant["value"]["buttons"]):
                     if button_data["type"] == "button":
                         button_el = cta_elements[cta_index]
                         cta_text = f"{gallery_heading_text.strip()} - {button_data['value']['custom_label'].strip()}"
@@ -3565,6 +3698,39 @@ def test_carousel_block(index_page, placeholder_images, rf):
                 )
 
 
+@pytest.mark.parametrize("anchor_id", ["how-it-works", ""])
+def test_carousel_block_anchor_id_is_the_section_id(placeholder_images, rf, anchor_id):
+    block = CarouselBlock()
+    raw_value = get_home_carousel()["value"]
+    value = block.to_python({**raw_value, "settings": {"show_to": SHOW_TO_ALL, "anchor_id": anchor_id}})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
+    assert section.get("id") == (anchor_id or None)
+
+
+@pytest.mark.parametrize("anchor_id", ["how-it-works", ""])
+def test_sliding_carousel_block_anchor_id_is_the_section_id(placeholder_images, rf, anchor_id):
+    block = SlidingCarouselBlock()
+    value = block.to_python({"settings": {"show_to": SHOW_TO_ALL, "anchor_id": anchor_id}, "slides": get_sliding_carousel_slides()})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    section = BeautifulSoup(html, "html.parser").find("section", class_="fl-section")
+    assert section.get("id") == (anchor_id or None)
+
+
+def test_carousel_settings_saved_without_anchor_id_extract_for_translation():
+    block = CarouselSettings()
+    value = block.to_python({"show_to": SHOW_TO_ALL})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+
+    assert value["anchor_id"] == ""
+    assert "anchor_id" in [segment.path for segment in segments]
+
+
 def test_sliding_carousel_block(index_page, placeholder_images, rf):
     slides = get_sliding_carousel_slides()
     page = get_sliding_carousel_test_page()
@@ -3578,14 +3744,17 @@ def test_sliding_carousel_block(index_page, placeholder_images, rf):
     upper = soup.find("div", class_="fl-split-page-upper")
     lower = soup.find("div", class_="fl-split-page-lower")
     assert upper and lower
+    assert len(soup.find_all("h1")) == 1
 
     for region in [upper, lower]:
-        carousel_el = region.find("div", class_="fl-sliding-carousel")
+        carousel = region.find("div", class_="fl-sliding-carousel")
+        # The page gives blocks without a heading block_level 1, so slide titles are h2.
+        assert {heading_element.name for heading_element in carousel.find_all(class_="fl-sliding-carousel-heading-text")} == {"h2"}
 
-        controls = carousel_el.find_all("li", class_="fl-sliding-carousel-control")
+        controls = carousel.find_all("li", class_="fl-sliding-carousel-control")
         assert len(controls) == len(slides)
 
-        slide_panels = carousel_el.find_all("div", class_="fl-sliding-carousel-slide")
+        slide_panels = carousel.find_all("div", class_="fl-sliding-carousel-slide")
         assert len(slide_panels) == len(slides)
 
         # First control is active
@@ -4032,6 +4201,16 @@ def test_notification_block(index_page, rf):
                 assert message in heading_el.get_text()
 
 
+def test_notification_block_anchor_id_is_the_wrapper_id(rf):
+    block = NotificationBlock()
+    value = block.to_python({"settings": {"show_to": SHOW_TO_ALL, "anchor_id": "update-notice"}, "message": "<p>Message</p>"})
+
+    html = block.render(value, context={"request": rf.get("/")})
+
+    wrapper = BeautifulSoup(html, "html.parser").find("div", class_="fl-notification-wrapper")
+    assert wrapper["id"] == "update-notice"
+
+
 def test_two_column_cards_block(index_page, rf):
     variants = get_two_column_cards_variants()
     page = get_two_column_cards_test_page()
@@ -4254,7 +4433,7 @@ def comparison_cell_is_filled(cell_data: dict) -> bool:
 
 
 def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_class: str = "fl-comparison-table"):
-    """Assert a comparison table's cells, highlight and fine print.
+    """Assert a comparison table's cells, highlight and supporting text.
 
     Shared by the comparison table and the browser comparison table, which render
     the same rows into their own set of classes.
@@ -4309,12 +4488,12 @@ def assert_comparison_table(wrapper_el: BeautifulSoup, block_data: dict, table_c
             if cell_data["column_span"] > 1:
                 assert cell_el.get("colspan") == str(cell_data["column_span"])
 
-    fine_print = value.get("fine_print")
-    fine_print_el = wrapper_el.find("div", class_=f"{table_class}-fine-print")
-    if fine_print:
-        assert fine_print_el.get_text(strip=True) == BeautifulSoup(fine_print, "html.parser").get_text(strip=True)
+    supporting_text = value.get("supporting_text")
+    supporting_text_el = wrapper_el.find("div", class_=f"{table_class}-supporting-text")
+    if supporting_text:
+        assert supporting_text_el.get_text(strip=True) == BeautifulSoup(supporting_text, "html.parser").get_text(strip=True)
     else:
-        assert fine_print_el is None
+        assert supporting_text_el is None
 
 
 def test_comparison_table_variants(index_page, rf):
@@ -4399,7 +4578,8 @@ def _render_browser_comparison_table(header_cells, content_rows, mobile_behavior
             "content_rows": content_rows,
         }
     )
-    return BeautifulSoup(block.render(value), "html.parser")
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    return BeautifulSoup(block.render(value, context=context), "html.parser")
 
 
 def _render_comparison_result_row(cell_data):
@@ -4446,6 +4626,82 @@ def test_comparison_cell_optional_content_replaces_plain_text():
     value_cell = soup.find("tbody").find_all(["th", "td"])[1]
     assert "Ignored text" not in value_cell.get_text()
     assert_comparison_result(value_cell, cell_data["value"]["optional_content"][0]["value"])
+
+
+def test_comparison_body_cells_mark_plain_text_only():
+    result_with_fallback_text = browser_table_result_cell(result="yes", cell_id="c1")
+    result_with_fallback_text["value"]["content"] = "Ignored text"
+    soup = _render_browser_comparison_table(
+        header_cells=[
+            browser_table_cell(content="", cell_id=""),
+            browser_table_cell(content="Firefox", cell_id=""),
+            browser_table_cell(content="Other browsers", cell_id=""),
+        ],
+        content_rows=[
+            table_row(
+                cells=[
+                    browser_table_cell(content="Price", cell_id=""),
+                    browser_table_cell(content="Free", cell_id=""),
+                    browser_table_cell(content="Paid", cell_id=""),
+                ],
+                row_id="r0",
+            ),
+            table_row(
+                cells=[
+                    browser_table_cell(content="Trackers", cell_id=""),
+                    result_with_fallback_text,
+                    browser_table_result_cell(result="no", cell_id="c2"),
+                ],
+                row_id="r1",
+            ),
+            table_row(
+                cells=[
+                    browser_table_cell(content="", cell_id=""),
+                    browser_table_cell(content="", cell_id=""),
+                    browser_table_cell(content="", cell_id=""),
+                ],
+                row_id="r2",
+            ),
+        ],
+        highlighted_column=2,
+    )
+
+    for header_cell in soup.select("thead th, thead td"):
+        assert "text" not in header_cell.get("class", [])
+
+    text_row, result_row, spacer_row = soup.select("tbody tr")
+    assert text_row.select_one("th").get("class") is None
+    _, highlighted_text_cell, text_cell = text_row.select("th, td")
+    assert highlighted_text_cell.get("class") == ["highlighted", "text"]
+    assert text_cell.get("class") == ["text"]
+    _, highlighted_result_cell, result_cell = result_row.select("th, td")
+    assert highlighted_result_cell.get("class") == ["highlighted"]
+    assert result_cell.get("class") is None
+    _, highlighted_empty_cell, empty_cell = spacer_row.select("th, td")
+    assert highlighted_empty_cell.get("class") == ["highlighted"]
+    assert empty_cell.get("class") is None
+
+
+@pytest.mark.parametrize(("mobile_behavior", "is_scroll_region"), (("scroll", True), ("stacked", False)))
+def test_browser_comparison_table_scroll_region_is_keyboard_reachable(mobile_behavior, is_scroll_region):
+    """A table that scrolls sideways on phones is a named region keyboard users can focus and scroll."""
+    soup = _render_browser_comparison_table(
+        header_cells=[browser_table_cell(content="", cell_id=""), browser_table_cell(content="Firefox", cell_id="")],
+        content_rows=[
+            table_row(cells=[browser_table_cell(content="Price", cell_id=""), browser_table_cell(content="Free", cell_id="")], row_id="r0")
+        ],
+        mobile_behavior=mobile_behavior,
+    )
+
+    wrapper = soup.select_one(".fl-browser-comparison-table-wrapper")
+    if is_scroll_region:
+        assert wrapper.get("role") == "region"
+        assert wrapper.get("tabindex") == "0"
+        assert wrapper.get("aria-label")
+    else:
+        assert wrapper.get("role") is None
+        assert wrapper.get("tabindex") is None
+        assert wrapper.get("aria-label") is None
 
 
 def test_comparison_header_cell_with_image_header_is_a_column_header(placeholder_images):
@@ -4521,7 +4777,8 @@ def test_browser_comparison_table_renders_cells_saved_before_optional_content_ex
 
     assert len(value["content_rows"][0]["cells"][0]["optional_content"]) == 0
 
-    soup = BeautifulSoup(block.render(value), "html.parser")
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    soup = BeautifulSoup(block.render(value, context=context), "html.parser")
 
     assert soup.find("div", class_="fl-comparison-result") is None
     assert soup.find("thead").find("th").get_text(strip=True) == "PREMIUM"
@@ -4599,6 +4856,9 @@ class TestIconDisplayLabel:
         """For an exception, icon_display_label() returns the expected value."""
         assert icon_display_label("screenshot-camera-16") == "Camera (Screenshot)"
 
+    def test_proton_override(self):
+        assert icon_display_label("proton-24") == "Proton VPN"
+
 
 class TestIconValueFn:
     def test_strips_directory_and_size_suffix(self):
@@ -4621,6 +4881,9 @@ class TestIconValueFn:
 
     def test_non_colliding_path_returns_css_name(self):
         assert icon_value_fn("mobile-24/cursors/cursors-24") == "cursors"
+
+    def test_browser_logo_returns_css_name(self):
+        assert icon_value_fn("mobile-24/browsers/proton-24") == "proton"
 
 
 def _make_icon_list_item_value(icon_name, thumbnail_url=None):
@@ -4791,30 +5054,30 @@ def test_article_card_pictogram_renders_an_empty_alt(article_detail_page, placeh
     assert pictogram["alt"] == ""
 
 
-def _make_button_row_value(count, allow_uitour=False):
+def build_buttons_with_layout_value(count, allow_uitour=False):
     block = ButtonRowBlock(allow_uitour=allow_uitour)
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btn-{i}") for i in range(count)]
     return block.to_python({"buttons": buttons})
 
 
-def test_button_row_block_three_buttons_is_valid():
+def test_buttons_with_layout_block_three_buttons_is_valid():
     block = ButtonRowBlock()
-    block.clean(_make_button_row_value(3))
+    block.clean(build_buttons_with_layout_value(3))
 
 
-def test_button_row_block_four_buttons_raises():
+def test_buttons_with_layout_block_four_buttons_raises():
     block = ButtonRowBlock()
     with pytest.raises(StructBlockValidationError):
-        block.clean(_make_button_row_value(4))
+        block.clean(build_buttons_with_layout_value(4))
 
 
-def test_button_row_block_honours_max_buttons_override():
+def test_buttons_with_layout_block_honours_max_buttons_override():
     block = ButtonRowBlock(max_buttons=5)
-    block.clean(_make_button_row_value(5))
+    block.clean(build_buttons_with_layout_value(5))
 
     with pytest.raises(StructBlockValidationError):
-        block.clean(_make_button_row_value(6))
+        block.clean(build_buttons_with_layout_value(6))
 
 
 def test_cards_list_block_passes_max_buttons_down_to_cards():
@@ -4826,7 +5089,94 @@ def test_cards_list_block_passes_max_buttons_down_to_cards():
     assert button_row.child_blocks["buttons"].meta.max_num == 5
 
 
-def test_section_block_accepts_button_row():
+def build_image_media(block_id: str, image) -> dict:
+    return {"type": "image", "value": {"image": image.id, "image_alt": "Card image", "settings": {}}, "id": block_id}
+
+
+def build_video_media(block_id: str, poster, aspect_ratio: str) -> dict:
+    return {
+        "type": "video",
+        "value": {"video_url": "https://www.youtube.com/watch?v=F-nFQryDB0s", "alt": "Card video", "poster": poster.id, "aspect_ratio": aspect_ratio},
+        "id": block_id,
+    }
+
+
+def render_cards_list_grid(cards: list[dict], image_alignment: str) -> BeautifulSoup:
+    block = CardsListBlock()
+    value = block.to_python(cards_list(block_id="cards-list", cards=cards, image_alignment=image_alignment)["value"])
+    grid = BeautifulSoup(block.render(value), "html.parser").select_one(".fl-card-grid")
+    assert grid
+    return grid
+
+
+@pytest.mark.parametrize(
+    ("image_alignment", "expected_aspect_ratio"),
+    [
+        ("tallest", "3 / 5"),
+        ("smallest", "16 / 9"),
+    ],
+)
+def test_cards_list_aligns_full_width_images(placeholder_images, image_alignment, expected_aspect_ratio):
+    """The landscape placeholder image is 800x450 (16 / 9) and the portrait one is 300x500 (3 / 5)."""
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        build_full_width_media_card(block_id="card-2", media=build_image_media(block_id="image-2", image=placeholder_images.mobile_image)),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment=image_alignment)
+
+    assert grid["data-media-alignment"] == image_alignment
+    assert grid["data-media-aspect-ratio"] == expected_aspect_ratio
+
+
+@pytest.mark.parametrize(
+    ("video_aspect_ratio", "expected_aspect_ratio"),
+    [
+        ("", "17 / 20"),
+        ("9/16", "9 / 16"),
+    ],
+)
+def test_cards_list_aligns_videos_by_their_aspect_ratio(placeholder_images, video_aspect_ratio, expected_aspect_ratio):
+    """A video left at the default aspect ratio shows at 17 / 20 inside a card."""
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        build_full_width_media_card(
+            block_id="card-2", media=build_video_media(block_id="video-1", poster=placeholder_images.image, aspect_ratio=video_aspect_ratio)
+        ),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert grid["data-media-aspect-ratio"] == expected_aspect_ratio
+
+
+def test_cards_list_leaves_media_unaligned_when_a_card_has_no_full_width_media(placeholder_images):
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        icon_card(block_id="card-2", icon="activity", content="Card with an icon"),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert grid.select_one(".fl-card-top-media img")
+    assert not grid.has_attr("data-media-alignment")
+    assert not grid.has_attr("data-media-aspect-ratio")
+
+
+def test_cards_list_leaves_media_unaligned_when_a_card_shows_a_qr_code(placeholder_images):
+    cards = [
+        build_full_width_media_card(block_id="card-1", media=build_image_media(block_id="image-1", image=placeholder_images.image)),
+        build_full_width_media_card(
+            block_id="card-2", media={"type": "qr_code", "value": {"data": "https://www.firefox.com/", "background": None}, "id": "qr-1"}
+        ),
+    ]
+
+    grid = render_cards_list_grid(cards=cards, image_alignment="tallest")
+
+    assert not grid.has_attr("data-media-aspect-ratio")
+
+
+def test_section_block_accepts_buttons_with_layout():
     block = SectionBlock(require_heading=False)
     child_block_names = [name for name, _ in block.declared_blocks["content"].child_blocks.items()]
     assert "button_row" in child_block_names
@@ -4864,7 +5214,7 @@ def test_section_block_renders_decorative_svg_pictogram(index_page, rf):
                 "pictogram": pictogram.pk,
                 "heading": {"superheading_text": "", "heading_text": '<p data-block-key="pic1">Sovereignty</p>', "subheading_text": ""},
                 "content": [],
-                "cta": [],
+                "buttons": [],
             },
             "id": "pic00001-0000-0000-0000-000000000001",
         }
@@ -4893,7 +5243,7 @@ def test_section_block_without_pictogram_renders_no_wrapper(index_page, rf):
                 "settings": {"show_to": SHOW_TO_ALL, "anchor_id": ""},
                 "heading": {"superheading_text": "", "heading_text": '<p data-block-key="pic2">No pictogram</p>', "subheading_text": ""},
                 "content": [],
-                "cta": [],
+                "buttons": [],
             },
             "id": "pic00002-0000-0000-0000-000000000002",
         }
@@ -4921,7 +5271,7 @@ def test_freeform_page_fixture_section_renders_a_pictogram(index_page, rf):
     assert image["alt"] == "", "The fixture pictogram is decorative, so its alt is empty"
 
 
-def test_two_column_card_accepts_button_row():
+def test_two_column_card_accepts_buttons_with_layout():
     block = TwoColumnCardBlock()
     child_block_names = list(block.declared_blocks["content"].child_blocks.keys())
     assert "button_row" in child_block_names
@@ -4935,7 +5285,7 @@ _DOWNLOAD_BUTTON_CONTEXT = {
     "cta_text": "Get Firefox",
     "block_position": "test-position",
     "icon_name": "",
-    "icon_position": "right",
+    "icon_position": "after",
     "exclude_unsupported_content": True,
     "enable_marketing_attribution": False,
     "show_default_browser_checkbox": False,
@@ -4975,7 +5325,7 @@ def test_download_button_forced_versions_produce_direct_url(rf, specific_version
     assert link["data-version-forced"] == "true"
 
 
-def test_button_row_block_allow_uitour_exposes_uitour_type():
+def test_buttons_with_layout_block_allow_uitour_exposes_uitour_type():
     block_with = ButtonRowBlock(allow_uitour=True)
     block_without = ButtonRowBlock(allow_uitour=False)
     button_types_with = list(block_with.declared_blocks["buttons"].child_blocks.keys())
@@ -4988,6 +5338,12 @@ def test_uitour_import_browser_data_class_yields_firefox_pane():
     # ui-tour-buttons.js strips this prefix and passes the rest to openPreferences().
     css_class = UI_TOUR_CLASSES[UITOUR_BUTTON_ABOUT_PREFERENCES_SYNC_IMPORT_BROWSER_DATA]
     assert css_class.removeprefix("ui-tour-open-about-preferences-") == "sync-importBrowserData"
+
+
+def test_uitour_privacy_vpn_class_yields_firefox_pane():
+    # ui-tour-buttons.js strips this prefix and passes the rest to openPreferences().
+    css_class = UI_TOUR_CLASSES[UITOUR_BUTTON_ABOUT_PREFERENCES_PRIVACY_VPN]
+    assert css_class.removeprefix("ui-tour-open-about-preferences-") == "privacy-vpn"
 
 
 @pytest.mark.parametrize(
@@ -5034,70 +5390,70 @@ def test_uitour_button_treatment_tag_name_is_not_translatable():
     assert UITourButtonBlock().child_blocks["treatment_tag_name"].get_translatable_segments("wnp-show-callout") == []
 
 
-def _make_button_row_raw(count=1, spacing="", alignment="", help_text="", auto_width_buttons=False):
+def build_buttons_with_layout_raw_value(count=1, spacing="", alignment="", supporting_text="", auto_width_buttons=False):
     variants = get_button_variants()
     buttons = [dict(variants["primary"], id=f"test-btnrow-{i}") for i in range(count)]
     return {
         "spacing": spacing,
         "alignment": alignment,
         "buttons": buttons,
-        "help_text": help_text,
+        "supporting_text": supporting_text,
         "auto_width_buttons": auto_width_buttons,
     }
 
 
-def _render_button_row(raw_value, rf):
+def render_buttons_with_layout(raw_value, rf):
     request = rf.get("/en-US/")
     block = ButtonRowBlock()
     bound = block.to_python(raw_value)
     return block.render(bound, context=_render_context(request))
 
 
-def test_button_row_renders_center_class_by_default(rf):
-    html = _render_button_row(_make_button_row_raw(alignment=""), rf)
+def test_buttons_with_layout_renders_center_class_by_default(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment=""), rf)
     assert "is-center" in html
 
 
-def test_button_row_renders_start_alignment(rf):
-    html = _render_button_row(_make_button_row_raw(alignment="start"), rf)
+def test_buttons_with_layout_renders_start_alignment(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment="start"), rf)
     assert "is-start" in html
 
 
-def test_button_row_renders_end_alignment(rf):
-    html = _render_button_row(_make_button_row_raw(alignment="end"), rf)
+def test_buttons_with_layout_renders_end_alignment(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(alignment="end"), rf)
     assert "is-end" in html
 
 
 @pytest.mark.parametrize("spacing", ["small", "large"])
-def test_button_row_renders_spacing_class(spacing, rf):
-    html = _render_button_row(_make_button_row_raw(spacing=spacing), rf)
+def test_buttons_with_layout_renders_spacing_class(spacing, rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(spacing=spacing), rf)
     assert f"fl-buttons-spacing-{spacing}" in html
 
 
-def test_button_row_no_spacing_class_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(spacing=""), rf)
+def test_buttons_with_layout_no_spacing_class_when_empty(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(spacing=""), rf)
     assert "fl-buttons-spacing" not in html
 
 
-def test_button_row_renders_help_text(rf):
-    raw = _make_button_row_raw(help_text='<p data-block-key="test">Help text here.</p>')
-    html = _render_button_row(raw, rf)
-    assert "fl-button-row-help-text" in html
-    assert "Help text here." in html
+def test_buttons_with_layout_renders_supporting_text(rf):
+    raw = build_buttons_with_layout_raw_value(supporting_text='<p data-block-key="test">Supporting text here.</p>')
+    html = render_buttons_with_layout(raw, rf)
+    assert "fl-button-row-supporting-text" in html
+    assert "Supporting text here." in html
 
 
-def test_button_row_omits_help_text_div_when_empty(rf):
-    html = _render_button_row(_make_button_row_raw(help_text=""), rf)
-    assert "fl-button-row-help-text" not in html
+def test_buttons_with_layout_omits_supporting_text_div_when_empty(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(supporting_text=""), rf)
+    assert "fl-button-row-supporting-text" not in html
 
 
-def test_button_row_renders_auto_width_buttons_class(rf):
-    html = _render_button_row(_make_button_row_raw(auto_width_buttons=True), rf)
+def test_buttons_with_layout_renders_auto_width_buttons_class(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(auto_width_buttons=True), rf)
     assert "auto-width-buttons" in html
 
 
-def test_button_row_omits_auto_width_buttons_class_by_default(rf):
-    html = _render_button_row(_make_button_row_raw(auto_width_buttons=False), rf)
+def test_buttons_with_layout_omits_auto_width_buttons_class_by_default(rf):
+    html = render_buttons_with_layout(build_buttons_with_layout_raw_value(auto_width_buttons=False), rf)
     assert "auto-width-buttons" not in html
 
 
@@ -5270,6 +5626,8 @@ def test_roadmap_list_section_block(index_page, rf):
                 assert learn_more_button["href"] == add_utm_parameters(context, learn_more_url)
                 expected_learn_more_text = f"{item_value['title']} - Learn more"
                 assert learn_more_button["data-cta-text"] == expected_learn_more_text
+                learn_more_icon = learn_more_button.find("span", class_="fl-icon-forward")
+                assert learn_more_icon and "fl-icon-after" in learn_more_icon["class"]
                 learn_more_analytics_id = item_value.get("learn_more_analytics_id", "")
                 if learn_more_analytics_id:
                     assert learn_more_button["data-cta-uid"] == learn_more_analytics_id
@@ -5288,11 +5646,11 @@ def test_roadmap_list_section_block(index_page, rf):
                 if secondary_analytics_id:
                     assert secondary_button["data-cta-uid"] == secondary_analytics_id
                 secondary_icon = item_value.get("secondary_button_icon", "")
-                secondary_icon_position = item_value.get("secondary_button_icon_position", "right")
+                secondary_icon_position = item_value.get("secondary_button_icon_position", "after")
                 if secondary_icon:
-                    assert item_el.find("span", class_=f"fl-icon-{secondary_icon}")
-                    icon_wrapper = item_el.find("span", class_=f"fl-icon-{secondary_icon_position}")
-                    assert icon_wrapper, f"Expected icon position {secondary_icon_position} for item {item_number}"
+                    secondary_icon_el = secondary_button.find("span", class_=f"fl-icon-{secondary_icon}")
+                    assert secondary_icon_el, f"Expected icon {secondary_icon} on the secondary button of item {item_number}"
+                    assert f"fl-icon-{secondary_icon_position}" in secondary_icon_el["class"]
 
 
 # ---------------------------------------------------------------------------
@@ -5569,7 +5927,7 @@ def _tab_value(referral_controls=True, **overrides):
         "tab_name": "First tab",
         "heading": "<p>Tab heading</p>",
         "description": "<p>Tab description</p>",
-        "note": "<p>Tab note</p>",
+        "supporting_text": "<p>Tab supporting text</p>",
         "referral_controls": [],
     }
     if referral_controls is True:
@@ -5881,7 +6239,8 @@ def test_tab_block_referral_controls_qr_code_encodes_invite_url():
     # The QR is decorative: the copy button already exposes the link, and the
     # trigger button carries qr_label as its accessible name.
     assert qr["aria-hidden"] == "true"
-    assert qr.find("svg") is not None
+    expected_svg = BeautifulSoup(qrcode_rounded_svg(INVITE_URL, 8), "html.parser").find("svg")
+    assert str(qr.find("svg")) == str(expected_svg)
 
 
 def test_tab_block_referral_controls_qr_heading_precedes_the_code():
@@ -5952,7 +6311,7 @@ def test_tab_block_renders_when_referral_controls_key_absent_from_stored_json():
         "tab_name": "Legacy tab",
         "heading": "<p>Legacy heading</p>",
         "description": "<p>Legacy description</p>",
-        "note": "<p>Legacy note</p>",
+        "supporting_text": "<p>Legacy supporting text</p>",
     }
     value = block.to_python(legacy_raw)
 
@@ -5974,7 +6333,7 @@ def test_tab_block_omits_referral_controls_when_invite_url_missing():
     assert soup.find("button", attrs={"data-js": "fl-copy-to-clipboard"}) is None
 
 
-def test_tab_block_renders_referral_controls_between_description_and_note():
+def test_tab_block_renders_referral_controls_between_description_and_supporting_text():
     soup = BeautifulSoup(_render_tab(), "html.parser")
     panel = soup.find("div", class_="fl-tab")
 
@@ -5985,10 +6344,10 @@ def test_tab_block_renders_referral_controls_between_description_and_note():
             order.append("description")
         elif "fl-referral-controls" in classes:
             order.append("controls")
-        elif "fl-tab-note" in classes:
-            order.append("note")
+        elif "fl-tab-supporting-text" in classes:
+            order.append("supporting_text")
 
-    assert order == ["description", "controls", "note"]
+    assert order == ["description", "controls", "supporting_text"]
 
 
 # Impact dashboard / badges (inside TabBlock)
@@ -6192,7 +6551,7 @@ def test_tab_block_renders_badge_without_image():
     assert _badge_elements(soup)[0].find("div", class_="fl-badge-media") is None
 
 
-def test_tab_block_renders_impact_dash_between_referral_controls_and_note():
+def test_tab_block_renders_impact_dash_between_referral_controls_and_supporting_text():
     html = _render_tab(install_count=5, impact_dash=_impact_dash([_badge(1)]))
     panel = BeautifulSoup(html, "html.parser").find("div", class_="fl-tab")
 
@@ -6205,10 +6564,10 @@ def test_tab_block_renders_impact_dash_between_referral_controls_and_note():
             order.append("controls")
         elif "fl-impact-dash" in classes:
             order.append("impact_dash")
-        elif "fl-tab-note" in classes:
-            order.append("note")
+        elif "fl-tab-supporting-text" in classes:
+            order.append("supporting_text")
 
-    assert order == ["description", "controls", "impact_dash", "note"]
+    assert order == ["description", "controls", "impact_dash", "supporting_text"]
 
 
 @pytest.mark.django_db
@@ -6703,8 +7062,9 @@ def assert_intro_heading(main, condition_class, heading_text, heading_tag):
 def assert_section_and_banner_heading_levels(main):
     """The section, the media + content block nested inside it, and the banner sit
     below the intros in the hierarchy, however many intros lead the page."""
-    section_element = main.find("section", class_="fl-section")
-    section_heading = section_element.find(class_="fl-heading")
+    # A rich text block renders its own heading-less fl-section, so find the section by its heading.
+    section_heading = main.select_one("section.fl-section .fl-heading")
+    section_element = section_heading.find_parent("section", class_="fl-section")
     assert section_heading.name == "h2"
     assert section_heading.get_text(strip=True) == "Ways to browse"
 
@@ -6768,30 +7128,55 @@ def test_kit_intro_heading_levels_consider_conditional_display(page_model, index
         assert_intro_heading(main, condition_class, heading_text, "h1")
 
 
-@pytest.mark.parametrize("notification_headline", ["", "<p>Your Firefox is up to date.</p>"], ids=["message_only", "with_headline"])
+@pytest.mark.parametrize(
+    "leading_block",
+    [
+        pytest.param(
+            {"type": "notification", "value": {"headline": "", "message": "<p>Firefox has been updated.</p>"}},
+            id="notification_message_only",
+        ),
+        pytest.param(
+            {
+                "type": "notification",
+                "value": {"headline": "<p>Your Firefox is up to date.</p>", "message": "<p>Firefox has been updated.</p>"},
+            },
+            id="notification_with_headline",
+        ),
+        pytest.param({"type": "rich_text", "value": "<p>Firefox has been updated.</p>"}, id="rich_text"),
+    ],
+)
 @pytest.mark.parametrize("page_model", FREEFORM_PAGE_TYPES)
-def test_heading_levels_skip_a_leading_block_without_a_heading(page_model, notification_headline, index_page, rf):
-    notification = {
-        "type": "notification",
-        "value": {"headline": notification_headline, "message": "<p>Firefox has been updated.</p>"},
-    }
+def test_heading_levels_skip_a_leading_block_without_a_heading(page_model, leading_block, index_page, rf):
     page = publish_freeform_content_page(
         page_model,
-        slug="notification-and-platform-intros",
+        slug="leading-block-and-platform-intros",
         parent=index_page,
-        content=[notification] + conditional_intro_blocks() + section_and_banner_blocks(),
+        content=[leading_block] + conditional_intro_blocks() + section_and_banner_blocks(),
     )
 
     main = render_main_element(page, rf)
 
-    notification_element = main.find("div", class_="fl-notification")
-    assert "Firefox has been updated." in notification_element.get_text(strip=True)
-    assert notification_element.find(["h1", "h2", "h3", "h4", "h5", "h6"]) is None
+    assert "Firefox has been updated." in main.get_text()
+    first_heading = main.select_one("h1")
+    assert first_heading.get_text(strip=True) == "Firefox for Windows"
 
     for condition_class, heading_text, _ in PLATFORM_INTROS:
         assert_intro_heading(main, condition_class, heading_text, "h1")
 
     assert_section_and_banner_heading_levels(main)
+
+
+@pytest.mark.parametrize(
+    "block_type, raw_value",
+    [
+        pytest.param("section", {"heading": {"heading_text": ""}}, id="empty_heading_text"),
+        pytest.param("enterprise_download", {"heading": "<p>Deploy Firefox</p>"}, id="rich_text_heading"),
+    ],
+)
+def test_has_heading_ignores_empty_and_rich_text_headings(block_type, raw_value):
+    child_block = FreeFormPage2026.content.field.stream_block.child_blocks[block_type]
+
+    assert child_block.to_python(raw_value).has_heading is False
 
 
 # Contact Form Block
@@ -7115,6 +7500,8 @@ def test_form_content_block_hides_when_its_contact_page_is_unpublished(contact_p
         ],
     )
     contact_page_for_block.unpublish()
+    # Saving loaded the block values with the contact page still live, so read the page afresh as a request would.
+    page.refresh_from_db()
 
     main = render_main_element(page, rf)
 
@@ -7184,12 +7571,13 @@ def test_sharing_links_block(index_page, rf):
         ("https://m.youtube.com/watch?v=aqz-KE-bpKQ", "aqz-KE-bpKQ"),
         ("https://www.youtube.com/@firefox", None),
         ("https://www.youtube.com/watch", None),
+        ("https://www.youtube.com/watch?v=../../evil", None),
         ("https://example.com/watch?v=aqz-KE-bpKQ", None),
         ("", None),
     ],
 )
-def test_youtube_video_id(url, expected):
-    assert youtube_video_id(url) == expected
+def test_get_youtube_video_id(url, expected):
+    assert get_youtube_video_id(url) == expected
 
 
 def test_validate_youtube_url_rejects_non_video_urls():
@@ -7254,3 +7642,281 @@ def test_quote_block_renders_title_without_name():
 
     assert caption.find(class_="fl-quote-name") is None
     assert caption.get_text() == "Firefox community"
+
+
+TSHIRT_CLASSES = {"fl-heading-xl", "fl-heading-lg", "fl-heading-md", "fl-heading-sm", "fl-heading-xs"}
+
+
+def render_block_heading(block, raw, block_level=2, context=None):
+    html = block.render(block.to_python(raw), context={**(context or {}), "block_level": block_level, "block_position": "test"})
+    return BeautifulSoup(html, "html.parser").find(class_="fl-heading")
+
+
+@pytest.fixture
+def heading_test_image():
+    # One image is enough here; the shared placeholder_images fixture draws and saves four.
+    return get_or_create_placeholder_image(
+        title="Heading test image", description="", filename="placeholder_image.png", size=(80, 45), color=(117, 79, 224), grid=(1, 1)
+    )
+
+
+def build_page_heading_block(block_name, image):
+    if block_name == "section":
+        return SectionBlock(), {"heading": {"heading_text": "<p>Ways to browse</p>"}}
+    if block_name == "showcase":
+        return ShowcaseBlock(), {"headline": "<p>Built for you</p>"}
+    return MobileStoreQRCodeBlock(), {
+        "heading": {"heading_text": "<p>Get the app</p>"},
+        "qr_code_data": "https://example.com/",
+        "mobile_image": image.id,
+        "mobile_image_alt": "Firefox in the app store",
+    }
+
+
+@pytest.mark.parametrize("block_level, is_display", [(1, True), (2, False)])
+@pytest.mark.parametrize("block_name", ["section", "showcase", "mobile-store-qr-code"])
+def test_heading_is_display_only_as_the_page_heading(heading_test_image, rf, block_name, block_level, is_display):
+    block, raw = build_page_heading_block(block_name, heading_test_image)
+
+    heading = render_block_heading(block=block, raw=raw, block_level=block_level, context=_render_context(rf.get("/")))
+
+    assert heading.name == f"h{block_level}"
+    assert ("fl-heading-display" in heading["class"]) is is_display
+    assert not TSHIRT_CLASSES.intersection(heading["class"])
+    assert "fl-scale-regular" not in heading["class"]
+
+
+def test_banner_heading_uses_the_page_heading_size_as_the_page_heading():
+    heading = render_block_heading(block=BannerBlock(), raw={"heading": {"heading_text": "<p>Get Firefox now</p>"}}, block_level=1)
+
+    assert heading.name == "h1"
+    assert "fl-heading-display" not in heading["class"]
+    assert not TSHIRT_CLASSES.intersection(heading["class"])
+
+
+def build_sized_heading_block(block_name, card_variant, image):
+    if block_name == "card":
+        heading = {"type": "heading", "value": {"heading_text": "<p>Private by default</p>"}}
+        return CardBlock(), {"settings": {"variant": card_variant}, "content": [heading]}
+    if block_name == "step-card":
+        return StepCardBlock(), {"image": {"image": image.id, "settings": {}}, "headline": "<p>Download Firefox</p>"}
+    return TimelineBlock(), {
+        "list_items": [{"superheading_text": "<p>2004</p>", "heading_text": "<p>Firefox 1.0</p>", "subheading_text": "<p>Released</p>"}]
+    }
+
+
+@pytest.mark.parametrize("block_level", [2, 3])
+@pytest.mark.parametrize(
+    "block_name, card_variant, expected_class",
+    [
+        pytest.param("card", "filled", "fl-heading-md", id="card-filled"),
+        pytest.param("card", "outline", "fl-heading-sm", id="card-outline"),
+        pytest.param("card", "", "fl-heading-sm", id="card-default"),
+        pytest.param("step-card", None, "fl-heading-xs", id="step-card"),
+        pytest.param("timeline", None, "fl-heading-sm", id="timeline"),
+    ],
+)
+def test_component_heading_keeps_its_size_at_every_level(heading_test_image, block_name, card_variant, expected_class, block_level):
+    block, raw = build_sized_heading_block(block_name, card_variant, heading_test_image)
+
+    heading = render_block_heading(block=block, raw=raw, block_level=block_level)
+
+    assert heading.name == f"h{block_level}"
+    assert TSHIRT_CLASSES.intersection(heading["class"]) == {expected_class}
+    assert "fl-scale-regular" in heading["class"]
+
+
+@pytest.mark.parametrize(
+    "block, settings, block_level, is_display",
+    [
+        pytest.param(IntroBlock(), {"layout": "vertical"}, 1, True, id="intro-vertical"),
+        pytest.param(IntroBlock(), {"layout": "right"}, 1, True, id="intro-right-layout-without-media"),
+        # Display is for the hero, so intros below the page's h1 use the page heading size.
+        pytest.param(IntroBlock(), {"layout": "vertical"}, 2, False, id="intro-below-h1"),
+        pytest.param(KitIntroBlock(), {}, 1, True, id="kit-intro"),
+        pytest.param(KitIntroBlock(), {}, 2, False, id="kit-intro-below-h1"),
+    ],
+)
+def test_intro_heading_is_display_only_as_the_page_heading(block, settings, block_level, is_display):
+    heading = render_block_heading(block=block, raw={"settings": settings, "heading": {"heading_text": "<p>Firefox</p>"}}, block_level=block_level)
+
+    assert heading.name == f"h{block_level}"
+    assert ("fl-heading-display" in heading["class"]) is is_display
+    assert not TSHIRT_CLASSES.intersection(heading["class"])
+
+
+def test_intro_with_media_beside_its_heading_is_display(heading_test_image):
+    # Display steps down to the h1 size in CSS while the media is beside the heading.
+    media = [{"type": "image", "value": {"image": heading_test_image.id, "image_alt": "Firefox on a laptop", "settings": {}}}]
+
+    heading = render_block_heading(
+        block=IntroBlock(),
+        raw={"settings": {"layout": "right"}, "media": media, "heading": {"heading_text": "<p>Firefox</p>"}},
+        block_level=1,
+    )
+
+    assert heading.name == "h1"
+    assert "fl-heading-display" in heading["class"]
+
+
+def render_code_block(raw):
+    block = CodeBlock()
+    context = {"fluent_l10n": fluent_l10n(["en"], settings.FLUENT_DEFAULT_FILES)}
+    return BeautifulSoup(block.render(block.to_python(raw), context=context), "html.parser")
+
+
+def test_code_block_highlights_with_classes_not_inline_styles():
+    """The CSP blocks inline styles, so the colours must come from classes."""
+    soup = render_code_block({"language": "javascript", "code": "const answer = 42; // comment"})
+
+    code = soup.find("code")
+    assert code.find("span", class_="tok-kd").get_text() == "const"
+    assert code.find("span", class_="tok-c1").get_text() == "// comment"
+    assert not soup.find(style=True)
+    assert soup.find(class_="fl-code-block-label").get_text() == "JavaScript"
+    pre = soup.find("pre")
+    assert pre["role"] == "region"
+    assert pre["aria-label"] == "JavaScript"
+    assert pre["tabindex"] == "0"
+
+
+def test_code_block_escapes_code():
+    soup = render_code_block({"language": "html", "code": '<script>alert("hi")</script>'})
+
+    assert not soup.find("script")
+    assert soup.find("code").get_text() == '<script>alert("hi")</script>\n'
+    assert soup.find("button")["data-copy-value"] == '<script>alert("hi")</script>'
+
+
+def test_code_block_without_language_is_plain_text():
+    """Blocks saved before the language field existed have no language key."""
+    soup = render_code_block({"code": "a < b && c"})
+
+    assert soup.find("code").get_text() == "a < b && c"
+    assert not soup.find("code").find("span")
+    assert not soup.find(class_="fl-code-block-label")
+    assert soup.find("pre")["aria-label"] == "Code"
+    assert soup.find("figure")["class"] == ["fl-code-block"]
+
+
+def test_code_block_with_a_language_pygments_does_not_know_renders_plain_text():
+    soup = render_code_block({"language": "not-a-language", "code": "a < b"})
+
+    assert soup.find("code").get_text() == "a < b"
+    assert not soup.find("code").find("span")
+    assert not soup.find(class_="fl-code-block-label")
+
+
+@pytest.mark.parametrize("language, label", [("prompt", "Prompt"), ("output", "Output")])
+def test_code_block_prose_languages_are_labelled_and_not_highlighted(language, label):
+    soup = render_code_block({"language": language, "code": "You are a helpful summarizer.\n   Step 1: read."})
+
+    assert f"fl-code-block-{language}" in soup.find("figure")["class"]
+    assert soup.find(class_="fl-code-block-label").get_text() == label
+    assert not soup.find("code").find("span")
+    assert soup.find("code").get_text() == "You are a helpful summarizer.\n   Step 1: read."
+
+
+def test_code_block_renders_optional_caption():
+    assert not render_code_block({"code": "x"}).find("figcaption")
+
+    soup = render_code_block({"code": "x", "caption": "From MLUtils.cpp"})
+    assert soup.find("figcaption", class_="fl-code-block-caption").get_text() == "From MLUtils.cpp"
+
+
+def test_code_block_sends_only_the_caption_of_code_for_translation():
+    block = CodeBlock()
+    value = block.to_python({"language": "python", "code": "print('hi')", "caption": "A caption"})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+
+    assert [(segment.path, segment.string.data) for segment in segments] == [("caption", "A caption")]
+
+
+@pytest.mark.parametrize("language", ["prompt", "output"])
+def test_code_block_sends_prompt_and_output_text_for_translation(language):
+    block = CodeBlock()
+    value = block.to_python({"language": language, "code": "You are a summarizer.\n   Step 1: read.", "caption": "A caption"})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+
+    assert [(segment.path, segment.render_text()) for segment in segments] == [
+        ("caption", "A caption"),
+        ("code", "You are a summarizer.\n   Step 1: read."),
+    ]
+
+
+def test_code_block_restores_translated_prompt_keeping_line_breaks():
+    block = CodeBlock()
+    value = block.to_python({"language": "prompt", "code": "You are a summarizer.\n   Step 1: read.", "caption": "A caption"})
+    translated = [
+        StringSegmentValue("caption", "Eine Bildunterschrift"),
+        StringSegmentValue("code", "Du fasst zusammen.\n   Schritt 1: lesen."),
+    ]
+
+    restored = block.restore_translated_segments(value, translated)
+
+    assert restored["caption"] == "Eine Bildunterschrift"
+    assert restored["code"] == "Du fasst zusammen.\n   Schritt 1: lesen."
+    assert restored["language"] == "prompt"
+
+
+def test_code_block_translation_round_trip_keeps_literal_tags_and_entities():
+    block = CodeBlock()
+    prompt = "Summarize <context>the page</context> & keep &amp; as written."
+    caption = "Uses <b> & &lt;"
+    value = block.to_python({"language": "prompt", "code": prompt, "caption": caption})
+
+    segments = StreamFieldSegmentExtractor(None).handle_block(block, value)
+    restored = block.restore_translated_segments(block.to_python({"language": "prompt", "code": "", "caption": ""}), segments)
+
+    assert restored["code"] == prompt
+    assert restored["caption"] == caption
+
+
+def test_code_block_saved_without_a_caption_can_be_translated():
+    """Blocks saved before the caption field existed have no caption key."""
+    block = CodeBlock()
+    value = block.to_python({"code": "print('hi')"})
+
+    assert StreamFieldSegmentExtractor(None).handle_block(block, value)[0].string.data == ""
+
+
+@pytest.mark.parametrize("icon_position", ["before", "after"])
+def test_button_renders_its_icon_before_or_after_the_label(rf, icon_position):
+    block, raw = _button_block_and_value("button", custom_label="Download")
+    raw["settings"].update(icon="forward", icon_position=icon_position)
+
+    soup = BeautifulSoup(block.render(block.to_python(raw), context=_render_context(rf.get("/"))), "html.parser")
+
+    icon = soup.find("span", class_="fl-icon-forward")
+    assert f"fl-icon-{icon_position}" in icon["class"]
+    html = soup.a.decode_contents()
+    assert (html.index("fl-icon-forward") < html.index("Download")) == (icon_position == "before")
+
+
+@pytest.mark.parametrize(
+    "max_num, label, expected",
+    [(1, None, "Button"), (2, None, "Buttons"), (5, None, "Buttons"), (2, "Buttons below", "Buttons below")],
+)
+def test_mixed_buttons_label_follows_the_number_allowed(max_num, label, expected):
+    block = MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=max_num, label=label)
+    assert block.label == expected
+
+
+@pytest.mark.parametrize(
+    "block, label",
+    [
+        (SectionBlock(), "Button"),
+        (ShowcaseBlock(), "Buttons"),
+        (CardGalleryBlock(), "Button"),
+        (CardGalleryBlock().child_blocks["main_card"], "Button"),
+        (StepCardListBlock().child_blocks["cards"].child_block, "Button"),
+    ],
+)
+def test_buttons_fields_are_labelled_by_the_number_allowed(block, label):
+    assert block.child_blocks["buttons"].label == label
+
+
+def test_button_row_is_shown_as_buttons_with_layout():
+    assert ButtonRowBlock().meta.label == "Buttons with Layout"

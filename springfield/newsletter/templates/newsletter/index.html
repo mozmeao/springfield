@@ -6,6 +6,8 @@
 
 {% extends "cms/base-flare.html" %}
 
+{% block type_scale %}fl-scale-compact{% endblock %}
+
 {% if LAND == 'de' %}
   {% set page_title_copy = 'Entfalte das volle Potential von Firefox' %}
   {% set page_desc_copy = 'Melde dich an, um monatliche Updates von Firefox und Infos zu aktuellen Internet-Trends zu erhalten.' %}
@@ -42,7 +44,7 @@
   <include:newsletter-form>
     <include:heading
       level="h2"
-      heading_size="fl-heading-size-3"
+      heading_size="fl-heading-md fl-scale-regular"
       heading_text="{{ page_title_copy }}"
       subheading_text="{{ page_desc_copy }}"
     />

@@ -26,7 +26,7 @@
 
 {% set params = '?utm_source=www.firefox.com&utm_medium=referral&utm_campaign=footer' %}
 
-<footer class="fl-footer fl-wnp-footer fl-force-dark-theme">
+<footer class="fl-footer fl-wnp-footer fl-force-dark-theme fl-scale-regular">
     <div class="fl-footer-inner fl-wnp-footer-inner">
         <div class="fl-wnp-footer-top">
             <div class="fl-wnp-footer-logo">
@@ -63,17 +63,19 @@
                         </li>
                         <li>
                             <a
-                                class="fl-wnp-footer-link"
+                                class="fl-wnp-footer-link fl-wnp-footer-link-has-icon"
                                 href="https://www.mozilla.org/privacy/websites/"
-                                >{{ ftl('footer-privacy-notice') }}</a
-                            >
+                                >{{ ftl('footer-privacy-notice') }}
+                                {{ external_link_icon() }}
+                            </a>
                         </li>
                         <li>
                             <a
-                                class="fl-wnp-footer-link"
+                                class="fl-wnp-footer-link fl-wnp-footer-link-has-icon"
                                 href="https://www.mozilla.org/about/legal/terms/firefox/"
-                                >{{ ftl('footer-terms-of-use') }}</a
-                            >
+                                >{{ ftl('footer-terms-of-use') }}
+                                {{ external_link_icon() }}
+                            </a>
                         </li>
                         <li>
                             <a
@@ -91,6 +93,7 @@
             <nav aria-label="{{ ftl('footer-follow-firefox') }}">
                 <include:heading
                     level="h2"
+                    heading_size="fl-heading-md"
                     heading_text="{{ ftl('footer-follow-firefox') }}"
                 />
                 <ul role="list" class="fl-wnp-footer-social-links">
@@ -127,6 +130,16 @@
                     <li>
                         <a
                             class="fl-wnp-footer-link fl-wnp-footer-link-has-icon"
+                            href="https://x.com/firefox"
+                            data-link-position="footer"
+                            data-link-text="X"
+                            >{{ ftl('footer-x') }}
+                            {{ external_link_icon() }}
+                        </a>
+                    </li>
+                    <li>
+                        <a
+                            class="fl-wnp-footer-link fl-wnp-footer-link-has-icon"
                             href="https://www.tiktok.com/@firefox"
                             data-link-position="footer"
                             data-link-text="TikTok"
@@ -137,7 +150,7 @@
                     <li>
                         <a
                             class="fl-wnp-footer-link"
-                            href="https://blog.mozilla.org/en/category/firefox/?utm_source=www.firefox.com&utm_medium=referral&utm_campaign=footer"
+                            href="/{{ LANG }}/blog/"
                             data-link-position="footer"
                             data-link-text="Blog"
                             >{{ ftl('footer-blog') }}</a
@@ -145,11 +158,10 @@
                     </li>
                 </ul>
             </nav>
-            <hr class="fl-wnp-footer-divider">
         </div>
         <div class="fl-wnp-footer-bottom">
             <div class="fl-wnp-footer-mozilla">
-                <h2 class="fl-wnp-footer-title fl-heading-md">
+                <h2 class="fl-wnp-footer-title">
                     <a href="https://www.mozilla.org/{{ params }}" data-link-position="footer" data-link-text="Powered by Mozilla">{{ ftl('footer-powdered-by') }}</a>
                 </h2>
                 <p class="fl-wnp-footer-subtitle">
@@ -161,7 +173,7 @@
                 link="https://foundation.mozilla.org/?form=whats-new-product"
                 size_class="fl-button-medium"
                 icon_name="bookmark"
-                icon_position="left"
+                icon_position="before"
                 label="{{ ftl('footer-donate-v2', fallback='footer-donate') }}"
                 >
               </include:button>

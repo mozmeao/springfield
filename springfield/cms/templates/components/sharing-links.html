@@ -4,9 +4,9 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{# props instance_id, url, show_url=true, copy_label="", copy_success_label="", email_label="", email_subject="", email_body="", qr_label="", qr_heading="", qr_heading_level="h2", qr_text="", close_label="Close", analytics_text="", analytics_position="", analytics_id="" #}
+{# props instance_id, url, show_url=true, copy_label="", copy_success_label="", email_label="", email_subject="", email_body="", qr_label="", qr_heading="", qr_heading_level="h2", qr_text="", close_label="Close", analytics_text="", analytics_position="", analytics_id="", html_id_suffix="" #}
 
-{% set qr_dialog_id = instance_id ~ '-qr-dialog' %}
+{% set qr_dialog_id = instance_id ~ html_id_suffix ~ '-qr-dialog' %}
 
 {# Analytics attributes are only rendered when the CMS block passes a position; analytics_text is the nearest heading. #}
 {% macro cta_text(label) %}{{ (analytics_text ~ ' - ' if analytics_text else '') ~ label if analytics_position else '' }}{% endmacro %}
@@ -37,7 +37,7 @@
       theme_class="button-primary"
       extra_classes="fl-sharing-links-email"
       icon_name="email"
-      icon_position="right"
+      icon_position="after"
       icon_only=true
       analytics_text="{{ cta_text(email_label) }}"
       analytics_position="{{ analytics_position ~ '.email' if analytics_position else '' }}"
@@ -49,7 +49,7 @@
       theme_class="button-primary"
       extra_classes="fl-dialog-trigger fl-sharing-links-qr"
       icon_name="qr-code"
-      icon_position="right"
+      icon_position="after"
       icon_only=true
       data_target_id="{{ qr_dialog_id }}"
       analytics_text="{{ cta_text(qr_label) }}"
@@ -74,7 +74,7 @@
       </div>
       <div class="fl-qr-code-floating-content">
         <div class="fl-qr-code-image" aria-hidden="true">
-          {{ qrcode_rounded(url) }}
+          {{ qrcode_rounded_svg(url, 12) }}
         </div>
         {% if qr_text %}
           <div class="fl-sharing-links-qr-text">{{ qr_text }}</div>

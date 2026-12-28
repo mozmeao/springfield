@@ -12,10 +12,12 @@ from django.conf import settings as django_settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.test import Client, RequestFactory
+from django.urls import reverse
 
 import pytest
 import responses
 from bs4 import BeautifulSoup
+from sentry_sdk.utils import event_from_exception
 from wagtail.documents.models import Document
 from wagtail.models import Locale, Site
 
@@ -27,6 +29,7 @@ from springfield.cms.fixtures.contact_page_fixtures import (
 )
 from springfield.cms.models import SimpleRichTextPage
 from springfield.cms.models.pages import BASKET_CONTACT_BASIC_PATH, BASKET_CONTACT_ENTERPRISE_PATH, BASKET_INTAKE_PATH, ContactPage
+from springfield.settings import before_send
 
 pytestmark = [
     pytest.mark.django_db,
@@ -377,6 +380,32 @@ def test_contact_page_clean_rejects_a_form_id_on_other_endpoints(
     with pytest.raises(ValidationError) as exc_info:
         page.clean()
     assert exc_info.value.message_dict == {"basket_form_id": [f"Only {BASKET_INTAKE_PATH} uses a form id."]}
+
+
+def test_contact_page_basket_field_map_lists_every_submitted_field_by_label() -> None:
+    form_fields = get_form_field_variants_with_fieldsets()
+    page = ContactPage(title="Field map", slug="field-map", form_fields=form_fields)
+
+    field_map = json.loads(page.get_basket_field_map_json())
+
+    plain_text_fields = [field["value"] for field in form_fields if field["type"] not in ("fieldset", "checkbox_field")]
+    assert list(field_map) == [field["value"]["internal_identifier"] for field in form_fields if field["type"] != "fieldset"]
+    assert all(field_map[field["internal_identifier"]] == field["label"] for field in plain_text_fields)
+    assert field_map["opt_in"] == "By checking this box, you agree to the terms and conditions."
+
+
+def test_contact_page_basket_field_map_keeps_non_ascii_labels_readable() -> None:
+    label = 'Größe "Firma"'
+    page = ContactPage(
+        title="Feldzuordnung",
+        slug="feldzuordnung",
+        form_fields=[{"type": "text_field", "value": {"internal_identifier": "company", "label": label, "required": False}}],
+    )
+
+    field_map_json = page.get_basket_field_map_json()
+
+    assert "Größe" in field_map_json
+    assert json.loads(field_map_json) == {"company": label}
 
 
 def test_contact_page_slug_validated_when_publishing(
@@ -2410,9 +2439,11 @@ def test_contact_page_shows_error_message_on_basket_api_5xx(
 
 
 @responses.activate
+@patch("springfield.cms.models.pages.new_scope")
 @patch("springfield.cms.models.pages.capture_message")
 def test_contact_page_shows_error_message_and_reports_to_sentry_on_basket_api_4xx(
     mock_capture_message,
+    mock_new_scope,
     minimal_site: Site,
     rf: RequestFactory,
 ) -> None:
@@ -2457,6 +2488,49 @@ def test_contact_page_shows_error_message_and_reports_to_sentry_on_basket_api_4x
     mock_capture_message.assert_called_once()
     call_args = mock_capture_message.call_args
     assert "400" in call_args[0][0]
+    # The event says which form failed, never what was typed into it.
+    scope = mock_new_scope.return_value.__enter__.return_value
+    extras = {call.args[0]: call.args[1] for call in scope.set_extra.call_args_list}
+    assert extras == {
+        "page_id": page.pk,
+        "basket_form_id": "",
+        "basket_path": BASKET_CONTACT_ENTERPRISE_PATH,
+        "status_code": 400,
+    }
+
+
+@patch("django.forms.EmailField.clean", side_effect=TypeError("a bug in field cleaning"))
+def test_contact_page_validation_error_reaches_sentry_without_submitted_values(
+    mock_email_field_clean,
+    minimal_site: Site,
+    rf: RequestFactory,
+) -> None:
+    """An unexpected error while cleaning the form sends no frame vars, since Django's own frames hold the submitted value."""
+    index_page = minimal_site.root_page
+    page = ContactPage(
+        title="Validation Error Test",
+        slug="validation-error-test",
+        form_fields=get_form_field_variants(),
+        basket_api_path=BASKET_CONTACT_ENTERPRISE_PATH,
+        thank_you_message="<p>Thanks!</p>",
+    )
+    index_page.add_child(instance=page)
+    page.save_revision().publish()
+
+    submitted_email = "jane@acme.com"
+    request = rf.post(page.relative_url(minimal_site), {"first_name": "Jane", "business_email": submitted_email})
+    with pytest.raises(TypeError):
+        page.serve(request)
+    exc_info = (TypeError, mock_email_field_clean.side_effect, mock_email_field_clean.side_effect.__traceback__)
+    event, hint = event_from_exception(exc_info)
+    frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+    # Django's own form-cleaning frame holds the submitted value as `value`.
+    [clean_bound_field_frame] = [frame for frame in frames if frame["function"] == "_clean_bound_field"]
+    assert clean_bound_field_frame["vars"]["value"] == f"'{submitted_email}'"
+
+    output = before_send(event=event, hint=hint)
+
+    assert not any("vars" in frame for frame in output["exception"]["values"][0]["stacktrace"]["frames"])
 
 
 @responses.activate
@@ -3363,3 +3437,49 @@ def test_contact_page_field_groups_and_field_blocks_agree(
     assert len(page.form_fields) > len(page.form_field_blocks)
     assert [fieldset is None for fieldset, _ in page.form_field_groups] == [True, False, False]
     assert [len(fields) for _, fields in page.form_field_groups] == [2, 1, 0]
+
+
+# Admin
+
+
+def create_contact_page(parent, **fields) -> ContactPage:
+    page = ContactPage(
+        title="Enterprise Contact",
+        slug="enterprise-contact",
+        form_fields=get_form_field_variants(),
+        thank_you_message="<p>Thank you!</p>",
+        **fields,
+    )
+    parent.add_child(instance=page)
+    return page
+
+
+def test_contact_page_edit_screen_offers_basket_setup(admin_client, minimal_site: Site) -> None:
+    page = create_contact_page(minimal_site.root_page, basket_api_path=BASKET_INTAKE_PATH, basket_form_id="enterprise-contact")
+
+    response = admin_client.get(reverse("wagtailadmin_pages:edit", args=[page.id]))
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("button", attrs={"data-a11y-dialog-show": "basket-setup-dialog"})
+    dialog = soup.find(id="basket-setup-dialog")
+    copied_values = [
+        element["value"] if element.name == "input" else element.string for element in dialog.select("[data-w-clipboard-target='value']")
+    ]
+    assert copied_values == [page.basket_form_id, page.basket_form_id, page.title, page.get_basket_field_map_json()]
+    assert len(dialog.select("[data-action='w-clipboard#copy']")) == 4
+
+
+def test_contact_page_edit_screen_hides_basket_setup_without_a_form_id(admin_client, minimal_site: Site) -> None:
+    page = create_contact_page(minimal_site.root_page, basket_api_path=BASKET_CONTACT_ENTERPRISE_PATH)
+
+    response = admin_client.get(reverse("wagtailadmin_pages:edit", args=[page.id]))
+
+    assert response.status_code == 200
+    assert BeautifulSoup(response.content, "html.parser").select(".basket-setup-panel") == []
+
+
+def test_contact_page_create_screen_hides_basket_setup(admin_client, minimal_site: Site) -> None:
+    response = admin_client.get(reverse("wagtailadmin_pages:add", args=["cms", "contactpage", minimal_site.root_page.id]))
+
+    assert response.status_code == 200
+    assert BeautifulSoup(response.content, "html.parser").select(".basket-setup-panel") == []

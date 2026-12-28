@@ -6,6 +6,8 @@
 
 import setupAnimations from './components/flare-animations.es6';
 import setupFlareDropdown from './components/flare-dropdown.es6';
+import setupFocalPoints from './components/flare-focal-point.es6';
+import setupCardGridMediaAlignment from './components/flare-card-grid-media.es6';
 import setupCarousels from './components/flare-carousel.es6';
 import setupCopyToClipboardButtons from './components/flare-copy-to-clipboard.es6';
 import setupDialogs, { initDialogs } from './components/flare-dialogs.es6';
@@ -53,6 +55,8 @@ function setupComponents() {
     setupVideoModals();
     setupCarousels();
     setupScrollingCardGrid();
+    setupCardGridMediaAlignment();
+    setupFocalPoints();
     setupCopyToClipboardButtons();
     setupConditionalDisplay();
     setupSlidingCarousels();

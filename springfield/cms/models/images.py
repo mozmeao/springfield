@@ -4,6 +4,7 @@
 
 import re
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -73,6 +74,12 @@ class SpringfieldImage(AbstractImage):
             return ""
         return super().default_alt_text
 
+    def get_focal_point_position(self) -> str:
+        """The focal point's centre as a CSS object-position, so a cropped image keeps it in view."""
+        if not self.has_focal_point():
+            return "center"
+        return f"{round(self.focal_point_x / self.width * 100, 2)}% {round(self.focal_point_y / self.height * 100, 2)}%"
+
     def clean(self):
         super().clean()
         errors = {}
@@ -123,7 +130,7 @@ class SpringfieldImage(AbstractImage):
         # to generate renditions, else it will immediately generate them
         defer_task(
             _make_renditions,
-            queue_name="image_renditions",
+            queue_name=settings.RQ_IMAGE_RENDITIONS_QUEUE,
             func_kwargs={
                 "image_id": self.id,
                 "filter_specs": AUTOMATIC_RENDITION_FILTER_SPECS,

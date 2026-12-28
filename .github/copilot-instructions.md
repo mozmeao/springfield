@@ -48,6 +48,7 @@ Be particularly aware of CMS-backed content that is not richtext. Ensure it's es
 * Do tests clearly express intent?
 * Are edge cases tested where appropriate?
 * Flag missing tests, but don’t require tests for trivial changes
+* Don't ask for tests of migrations: we don't commit them. Tests of a migration's own helper functions go in that migration's doctests, so they're deleted along with the migration, and database checks are run locally before merging. The older migration tests in springfield/cms/tests/ predate this rule and aren't a pattern to follow.
 
 ## 6. Performance (When Relevant)
 

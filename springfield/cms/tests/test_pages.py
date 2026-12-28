@@ -18,9 +18,11 @@ from bs4 import BeautifulSoup
 from wagtail import hooks
 from wagtail.models import Site
 
+from springfield.cms.block_helpers import page_start_errors
 from springfield.cms.blocks import UI_TOUR_CLASSES, UITOUR_BUTTON_SMART_WINDOW
 from springfield.cms.fixtures.base_fixtures import get_article_index_test_page
 from springfield.cms.fixtures.block_factories import notification_block, show_to_value
+from springfield.cms.fixtures.browser_comparison_table_fixtures import get_browser_comparison_table_variants
 from springfield.cms.fixtures.button_fixtures import get_buttons_test_page
 from springfield.cms.fixtures.homepage_fixtures import get_home_test_page
 from springfield.cms.fixtures.smart_window_page_fixtures import (
@@ -30,8 +32,20 @@ from springfield.cms.fixtures.smart_window_page_fixtures import (
     get_smart_window_test_page,
     get_smart_window_testimonial_cards,
 )
+from springfield.cms.fixtures.snippet_fixtures import get_banner_snippet
 from springfield.cms.fixtures.thanks_page_fixtures import get_download_support
-from springfield.cms.models import ArticleDetailPage, ArticleIndexPage, FreeFormPage2026, SmartWindowExplainerPage, SmartWindowPage, ThanksPage
+from springfield.cms.middleware import CurrentRequestMiddleware
+from springfield.cms.models import (
+    ArticleDetailPage,
+    ArticleIndexPage,
+    FreeFormPage2026,
+    ReferralHubPage,
+    SmartWindowExplainerPage,
+    SmartWindowPage,
+    ThanksPage,
+)
+from springfield.cms.models.base import MarketingAttributionMode
+from springfield.cms.tests.factories import WhatsNewIndexPageFactory, WhatsNewPage2026Factory
 from springfield.cms.wagtail_hooks import warn_about_leading_conditional_blocks
 
 
@@ -181,6 +195,51 @@ def test_page_theme_does_not_add_theme_css_bundle(free_form_page: FreeFormPage20
     assert not any("/media/css/flare-theme-" in link.get("href", "") for link in links)
 
 
+# Showcase tabs
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_name", ["upper_content", "content"])
+def test_showcase_tab_renders_browser_comparison_table(free_form_page: FreeFormPage2026, rf, placeholder_images, field_name):
+    page = free_form_page
+    table = get_browser_comparison_table_variants()[0]
+    tabs = {"section_id": "compare", "tabs": [{"tab_name": "Firefox vs Brave", "browser_comparison_table": [table]}]}
+    showcase = {
+        "settings": {"layout": "default"},
+        "headline": '<p data-block-key="sctab1">Firefox vs your current browser</p>',
+        "media": [{"type": "tabs", "value": tabs, "id": "sctab000-0000-0000-0000-000000000001"}],
+    }
+    setattr(page, field_name, [{"type": "showcase", "value": showcase, "id": "sctab000-0000-0000-0000-000000000002"}])
+    page.save()
+
+    response = page.serve(rf.get(page.get_full_url()))
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    tabs_box = soup.select_one(".fl-showcase .fl-media-tabs .fl-tabs")
+    assert "fl-force-dark-theme" in tabs_box["class"]
+
+    tab_panel = tabs_box.select_one(".fl-tab")
+    assert tab_panel
+    assert tab_panel.find("div", class_="fl-browser-comparison-table-wrapper")
+
+
+@pytest.mark.parametrize(
+    "page_class, field_name, offers_referral_blocks",
+    [
+        (FreeFormPage2026, "upper_content", False),
+        (FreeFormPage2026, "content", False),
+        (ReferralHubPage, "upper_content", True),
+    ],
+)
+def test_showcase_tab_referral_blocks(page_class, field_name, offers_referral_blocks):
+    stream_block = page_class._meta.get_field(field_name).stream_block
+    tab_block = stream_block.child_blocks["showcase"].child_blocks["media"].child_blocks["tabs"].child_blocks["tabs"].child_block
+
+    assert ("referral_controls" in tab_block.child_blocks) is offers_referral_blocks
+    assert ("impact_dash" in tab_block.child_blocks) is offers_referral_blocks
+    assert "browser_comparison_table" in tab_block.child_blocks
+
+
 # Stub Attribution Campaign
 
 
@@ -233,6 +292,32 @@ def test_stub_attribution_not_rendered_when_incomplete(free_form_page: FreeFormP
     assert html_el.get("data-stub-attribution-campaign") is None
     assert html_el.get("data-stub-attribution-campaign-override") is None
     assert html_el.get("data-stub-attribution-campaign-force") is None
+
+
+@pytest.mark.django_db
+def test_stub_attribution_rate_omitted_on_whats_new_page(minimal_site, rf, settings):
+    """An in-product page renders no sampling rate, which the attribution JS reads as 0."""
+    settings.STUB_ATTRIBUTION_RATE = 1
+    index = WhatsNewIndexPageFactory(parent=minimal_site.root_page)
+    page = WhatsNewPage2026Factory(parent=index)
+
+    response = page.serve(rf.get(page.get_full_url()))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("html").get("data-stub-attribution-rate") is None
+    assert any("mobile-attribution" in script["src"] for script in soup.find_all("script", src=True))
+
+
+@pytest.mark.django_db
+def test_stub_attribution_rate_rendered_on_free_form_page(free_form_page: FreeFormPage2026, rf, settings):
+    settings.STUB_ATTRIBUTION_RATE = 1
+
+    response = free_form_page.serve(rf.get(free_form_page.get_full_url()))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    assert soup.find("html").get("data-stub-attribution-rate") == "1"
 
 
 @pytest.mark.django_db
@@ -509,6 +594,7 @@ def test_smart_window_page_content_blocks(smart_window_page: SmartWindowPage, rf
         heading_text = BeautifulSoup(slide["value"]["heading"]["heading_text"], "html.parser").get_text()
         heading_el = controls[i].find(class_="fl-sliding-carousel-heading-text")
         assert heading_el and heading_text in heading_el.get_text()
+        assert heading_el.name == "h2"
 
     # Line cards: 2 cards, no buttons
     article_list = content_region.find("div", class_="fl-stacked-article-list")
@@ -583,6 +669,7 @@ def test_smart_window_without_v_product_serves_normally(smart_window_page: Smart
         ("allowed_territories", "US", True),
         ("allowed_territories", "CA", True),
         ("allowed_territories", "FR", True),
+        ("allowed_territories", "GB", True),
         ("allowed_territories", "DE", False),
         ("allowed_territories", None, False),
         ("never", "US", False),
@@ -652,7 +739,7 @@ def test_thanks_page_renders_notification_field_above_content(minimal_site, rf):
                     "settings": {"show_to": show_to_value()},
                     "heading": {"heading_text": "<p>Set up Firefox</p>"},
                     "content": [],
-                    "cta": [],
+                    "buttons": [],
                 },
             },
             get_download_support(),
@@ -705,7 +792,7 @@ def test_thanks_page_allows_at_most_two_notifications():
 def test_smart_window_marketing_attribution_renders_promoted_markup(smart_window_page: SmartWindowPage, rf):
     page = smart_window_page
     page.show_smart_window_button = "all"
-    page.enable_marketing_attribution = True
+    page.marketing_attribution_mode = MarketingAttributionMode.ALWAYS
 
     response = page.serve(rf.get(page.get_full_url()))
     assert response.status_code == 200
@@ -739,7 +826,7 @@ def test_free_form_page_marketing_attribution_renders_checkbox_in_download_butto
     """FreeFormPage2026 reaches the download button through the block wrapper, which nests
     the checkbox inside the button rather than alongside it."""
     page = get_buttons_test_page()
-    page.enable_marketing_attribution = True
+    page.marketing_attribution_mode = MarketingAttributionMode.ALWAYS
 
     response = page.serve(rf.get(page.get_full_url()))
     assert response.status_code == 200
@@ -752,6 +839,36 @@ def test_free_form_page_marketing_attribution_renders_checkbox_in_download_butto
         assert label.find_parent("div", class_="fl-download-firefox-button")
         assert "hidden" in label.get("class", [])
         assert label.find("input", class_="marketing-opt-out-checkbox-input")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "mode, query, expect_promoted, expect_noindex",
+    [
+        (MarketingAttributionMode.DISABLED, "", False, False),
+        (MarketingAttributionMode.DISABLED, "?promoted=1", False, False),
+        (MarketingAttributionMode.ALWAYS, "", True, True),
+        (MarketingAttributionMode.ALWAYS, "?promoted=1", True, True),
+        (MarketingAttributionMode.URL_PARAM, "", False, False),
+        (MarketingAttributionMode.URL_PARAM, "?promoted=1", True, False),
+        (MarketingAttributionMode.URL_PARAM, "?promoted=true", False, False),
+    ],
+)
+def test_marketing_attribution_mode_controls_promoted_markup(rf, placeholder_images, mode, query, expect_promoted, expect_noindex):
+    """A page promoted only with ?promoted=1 renders the promoted markup for that URL alone and stays indexable."""
+    page = get_buttons_test_page()
+    page.marketing_attribution_mode = mode
+
+    # Served through the middleware so the page can read the request's query string.
+    response = CurrentRequestMiddleware(get_response=page.serve)(rf.get(page.get_full_url() + query))
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    assert soup.find("html").has_attr("data-promoted-page") is expect_promoted
+    assert bool(soup.find_all("label", class_="marketing-opt-out-checkbox-label")) is expect_promoted
+    assert bool([script for script in soup.find_all("script", src=True) if "marketing_opt_out" in script["src"]]) is expect_promoted
+    assert bool(soup.find("meta", {"name": "robots"})) is expect_noindex
 
 
 # Home Page marketing attribution
@@ -776,56 +893,71 @@ def test_home_page_defaults_render_the_homepage_unchanged(site_homepage, rf):
 
 
 @pytest.mark.django_db
-def test_site_homepage_rejects_marketing_attribution_on_save(site_homepage):
-    """Saving the site's homepage with marketing attribution on is refused; a copy of it
-    elsewhere in the tree, such as a landing page, accepts it."""
+def test_site_homepage_rejects_always_promoted_on_save(site_homepage):
+    """Saving the site's homepage as always promoted is refused, while promoted only with
+    ?promoted=1 is accepted; a copy of it elsewhere in the tree, such as a landing page,
+    accepts both."""
     landing_copy = site_homepage.copy(to=site_homepage.get_parent(), update_attrs={"slug": "landing-copy", "title": "Landing copy"})
 
-    site_homepage.enable_marketing_attribution = True
+    site_homepage.marketing_attribution_mode = MarketingAttributionMode.ALWAYS
     with pytest.raises(ValidationError) as excinfo:
         site_homepage.clean()
-    assert "enable_marketing_attribution" in excinfo.value.message_dict
+    assert "marketing_attribution_mode" in excinfo.value.message_dict
 
-    landing_copy.enable_marketing_attribution = True
+    site_homepage.marketing_attribution_mode = MarketingAttributionMode.URL_PARAM
+    site_homepage.clean()
+
+    landing_copy.marketing_attribution_mode = MarketingAttributionMode.ALWAYS
     landing_copy.clean()
     assert landing_copy.marketing_attribution_active is True
     assert landing_copy.noindex is True
 
 
 @pytest.mark.django_db
-def test_site_homepage_renders_unpromoted_even_with_the_flag_set(site_homepage, rf):
-    """The flag can reach the homepage without an editor's save (a script, a data migration,
-    a promoted copy swapped in as the site root); the page still renders indexable and
-    unpromoted."""
-    site_homepage.enable_marketing_attribution = True
-    assert site_homepage.marketing_attribution_active is False
-    assert site_homepage.noindex is False
+@pytest.mark.parametrize(
+    "mode, query, expect_promoted",
+    [
+        (MarketingAttributionMode.DISABLED, "", False),
+        (MarketingAttributionMode.DISABLED, "?promoted=1", False),
+        (MarketingAttributionMode.ALWAYS, "", False),
+        (MarketingAttributionMode.ALWAYS, "?promoted=1", False),
+        (MarketingAttributionMode.URL_PARAM, "", False),
+        (MarketingAttributionMode.URL_PARAM, "?promoted=1", True),
+    ],
+)
+def test_site_homepage_is_never_hidden_from_search_engines(site_homepage, rf, mode, query, expect_promoted):
+    """The site's homepage stays indexable in every mode. It renders promoted only for ?promoted=1
+    in that mode; always promoted, which can reach it without an editor's save (a script, a data
+    migration, a promoted copy swapped in as the site root), leaves it unpromoted."""
+    site_homepage.marketing_attribution_mode = mode
 
-    response = site_homepage.serve(rf.get(site_homepage.get_full_url()))
+    # Served through the middleware so the page can read the request's query string.
+    response = CurrentRequestMiddleware(get_response=site_homepage.serve)(rf.get(site_homepage.get_full_url() + query))
     assert response.status_code == 200
 
     soup = BeautifulSoup(response.content, "html.parser")
 
-    assert not soup.find("html").has_attr("data-promoted-page")
     assert not soup.find("meta", {"name": "robots"})
-    assert not soup.find_all("label", class_="marketing-opt-out-checkbox-label")
-    assert not soup.find_all("div", class_="has-marketing-opt-out")
-    assert not [script for script in soup.find_all("script", src=True) if "marketing_opt_out" in script["src"]]
+    assert site_homepage.noindex is False
+    assert soup.find("html").has_attr("data-promoted-page") is expect_promoted
+    assert bool(soup.find_all("label", class_="marketing-opt-out-checkbox-label")) is expect_promoted
+    assert bool(soup.find_all("div", class_="has-marketing-opt-out")) is expect_promoted
+    assert bool([script for script in soup.find_all("script", src=True) if "marketing_opt_out" in script["src"]]) is expect_promoted
 
 
 @pytest.mark.django_db
 def test_promoted_landing_page_swapped_in_as_site_homepage_renders_unpromoted(rf, placeholder_images):
     """The homepage guard covers every promoted page type, not just HomePage: a promoted
-    FreeFormPage2026 made the site root refuses the flag on save and renders indexable."""
+    FreeFormPage2026 made the site root refuses always promoted on save and renders indexable."""
     page = get_buttons_test_page()
-    page.enable_marketing_attribution = True
+    page.marketing_attribution_mode = MarketingAttributionMode.ALWAYS
     site = Site.objects.get(is_default_site=True)
     site.root_page = page
     site.save()
 
     with pytest.raises(ValidationError) as excinfo:
         page.clean()
-    assert "enable_marketing_attribution" in excinfo.value.message_dict
+    assert "marketing_attribution_mode" in excinfo.value.message_dict
     assert page.noindex is False
 
     response = page.serve(rf.get(page.get_full_url()))
@@ -842,7 +974,7 @@ def test_promoted_landing_page_swapped_in_as_site_homepage_renders_unpromoted(rf
 @pytest.mark.django_db
 def test_home_page_marketing_attribution_renders_checkbox_after_download_button_row(rf):
     page = get_home_test_page()
-    page.enable_marketing_attribution = True
+    page.marketing_attribution_mode = MarketingAttributionMode.ALWAYS
 
     response = page.serve(rf.get(page.get_full_url()))
     assert response.status_code == 200
@@ -927,17 +1059,28 @@ def test_editor_is_warned_when_a_page_leads_with_conditional_blocks(free_form_pa
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("notification_headline", ["", "<p>Your Firefox is up to date.</p>"], ids=["message_only", "with_headline"])
-def test_editor_is_warned_when_a_notification_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, notification_headline, rf):
-    notification = {
-        "type": "notification",
-        "value": {"headline": notification_headline, "message": "<p>Firefox has been updated.</p>"},
-    }
-
+@pytest.mark.parametrize(
+    "leading_block",
+    [
+        pytest.param(
+            {"type": "notification", "value": {"headline": "", "message": "<p>Firefox has been updated.</p>"}},
+            id="notification_message_only",
+        ),
+        pytest.param(
+            {
+                "type": "notification",
+                "value": {"headline": "<p>Your Firefox is up to date.</p>", "message": "<p>Firefox has been updated.</p>"},
+            },
+            id="notification_with_headline",
+        ),
+        pytest.param({"type": "rich_text", "value": "<p>Firefox has been updated.</p>"}, id="rich_text"),
+    ],
+)
+def test_editor_is_warned_when_a_block_without_a_heading_precedes_the_conditional_blocks(free_form_page: FreeFormPage2026, leading_block, rf):
     warnings = save_page_and_collect_warnings(
         free_form_page,
         [
-            notification,
+            leading_block,
             conditional_intro_block("Firefox for Windows", ["windows"]),
             conditional_intro_block("Firefox for macOS", ["osx"]),
         ],
@@ -1021,3 +1164,81 @@ def test_article_index_page_renders_the_featured_image_alt(client, article_in_il
 
     soup = BeautifulSoup(client.get(index_page.url).content, "html.parser")
     assert soup.find("img", alt="Firefox on a laptop")
+
+
+HEADING_BLOCK = {"type": "intro", "value": {"heading": {"heading_text": "<p>Page heading</p>"}}}
+NOTIFICATION_BLOCK = {"type": "notification", "value": {"message": "<p>Notice</p>"}}
+BLANK_HEADING_BLOCK = {"type": "intro", "value": {"heading": {"heading_text": ""}}}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "first_block",
+    [
+        {"type": "sliding_carousel", "value": {}},
+        {"type": "cards_list", "value": {}},
+        {"type": "topic_list", "value": {}},
+        {"type": "line_cards", "value": {}},
+        {"type": "resources", "value": {}},
+        {"type": "rich_text", "value": "<h2>Rich text heading</h2>"},
+        BLANK_HEADING_BLOCK,
+    ],
+    ids=lambda first_block: first_block["type"],
+)
+@pytest.mark.parametrize("starting_field", ["upper_content", "content"])
+def test_page_start_errors_refuse_a_block_above_the_main_heading(free_form_page, first_block, starting_field):
+    if starting_field == "upper_content":
+        free_form_page.upper_content = [first_block]
+        free_form_page.content = [HEADING_BLOCK]
+    else:
+        free_form_page.content = [first_block, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors) == [starting_field]
+    assert list(errors[starting_field]) == [0]
+
+
+@pytest.mark.django_db
+def test_page_start_errors_refuse_a_banner_snippet_above_the_main_heading(free_form_page):
+    free_form_page.content = [{"type": "banner_snippet", "value": get_banner_snippet().pk}, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors["content"]) == [0]
+
+
+@pytest.mark.django_db
+def test_page_start_errors_refuse_a_block_after_a_notification(free_form_page):
+    free_form_page.content = [NOTIFICATION_BLOCK, {"type": "cards_list", "value": {}}, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors["content"]) == [1]
+
+
+@pytest.mark.django_db
+def test_page_start_errors_carry_on_from_the_upper_content_to_the_content(free_form_page):
+    free_form_page.upper_content = [NOTIFICATION_BLOCK]
+    free_form_page.content = [{"type": "cards_list", "value": {}}, HEADING_BLOCK]
+
+    errors = page_start_errors(free_form_page.upper_content, free_form_page.content)
+
+    assert list(errors) == ["content"]
+    assert list(errors["content"]) == [0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "leading_blocks",
+    [
+        [HEADING_BLOCK],
+        [NOTIFICATION_BLOCK, HEADING_BLOCK],
+        [{"type": "rich_text", "value": "<p>Paragraphs only</p>"}, HEADING_BLOCK],
+    ],
+    ids=["heading", "notification", "rich_text_without_headings"],
+)
+def test_page_start_errors_accept_blocks_without_headings_above_the_main_heading(free_form_page, leading_blocks):
+    free_form_page.content = [*leading_blocks, {"type": "cards_list", "value": {}}]
+
+    assert page_start_errors(free_form_page.upper_content, free_form_page.content) == {}

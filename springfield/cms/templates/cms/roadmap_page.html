@@ -38,7 +38,7 @@
           {% set block_position = "block-" ~ block_index ~ "-" ~ block_type %}
           {% set ns.roadmap_sections = ns.roadmap_sections + 1 if block_type == "roadmap_list_section" else ns.roadmap_sections %}
 
-          {% if (block.value.heading and block.value.heading.heading_text) or block.value.headline %}
+          {% if block.value.has_heading %}
             {% set block_level = 1 if ns.headings == 0 else 2 %}
             {% set ns.headings = ns.headings + 1 %}
           {% endif %}

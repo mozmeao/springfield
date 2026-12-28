@@ -6,6 +6,8 @@
 
 {% extends "cms/base-flare.html" %}
 
+{% block type_scale %}fl-scale-compact{% endblock %}
+
 {% set page_title_copy = ftl('newsletter-enterprise-title-v2') %}
 {% set page_desc_copy = ftl('newsletter-enterprise-description-v3') %}
 
@@ -28,7 +30,7 @@
   <include:newsletter-form>
     <include:heading
       level="h2"
-      heading_size="fl-heading-size-3"
+      heading_size="fl-heading-md fl-scale-regular"
       heading_text="{{ page_title_copy }}"
     />
     <p class="fl-subheading">{{ ftl('newsletter-enterprise-description-v3') }}</p>

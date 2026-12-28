@@ -86,7 +86,7 @@ fieldset.fl-field-wrap {
 }
 
 .fl-field-error {
-    --theme-form-field-background: var(--token-color-white);
+    --theme-form-field-background: var(--theme-form-field-background-error);
     --theme-form-field-border-color: var(--theme-form-field-border-color-error);
     --theme-checkbox-border-color: var(--theme-form-field-border-color-error);
 }
@@ -108,9 +108,12 @@ fieldset.fl-field-wrap {
 
 .fl-fieldset > .fl-legend,
 .fl-fieldset-orphan > .fl-legend {
-    font-family: var(--fl-theme-font-family-headline);
-    font-size: var(--fl-theme-font-size-heading-xs);
-    font-weight: var(--token-font-weight-semibold);
+    font-family: var(--fl-theme-heading-font-family);
+    font-size: var(--fl-theme-heading-font-size-sm);
+    font-stretch: var(--fl-theme-heading-font-stretch-sm);
+    font-weight: var(--fl-theme-heading-font-weight-sm);
+    letter-spacing: var(--fl-theme-heading-tracking-sm);
+    line-height: var(--fl-theme-heading-line-height-sm);
 }
 
 .fl-fieldset > .fl-legend {
@@ -164,8 +167,11 @@ fieldset.fl-field-wrap {
     margin-block-end: 0;
 }
 
+.fl-intro:has(+ .fl-section .fl-contact-form-wrapper) {
+    padding-block-end: var(--token-spacing-2xl);
+}
+
 .fl-intro + .fl-section:has(.fl-contact-form-wrapper) {
-    margin-block-start: calc(var(--token-layout-sm) * -1);
     padding-block-start: 0;
 }
 

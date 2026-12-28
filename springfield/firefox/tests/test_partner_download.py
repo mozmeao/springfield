@@ -2,6 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from urllib.parse import parse_qs, urlparse
+
 from django.core.cache import caches
 
 import pytest
@@ -162,6 +164,16 @@ def test_untranslated_partner_strings_show_in_english(client, acme, production_l
     assert response.context["fluent_l10n"].format_value("partner-download-continue") == "Continue to firefox.com"
 
 
+def test_untranslated_store_message_shows_in_english(client, production_locales):
+    make_partner(fallback_mode="immediate", **WINDOWS_DE)
+
+    response = client.get("/fr/get/?p=acme")
+
+    assert response.status_code == 200
+    store = BeautifulSoup(response.content, "html.parser").select_one('section[data-state="store"]')
+    assert store.h1.get_text(strip=True) == "Taking you to the app store…"
+
+
 def test_locale_without_any_translations_shows_english(client, acme, production_locales):
     # `production_locales` only translates French, so German has no Fluent files at all.
     response = client.get("/de/get/?p=acme")
@@ -235,6 +247,67 @@ def test_messages_name_the_partner(client):
         assert "from Acme" in soup.select_one(f'section[data-state="{state}"] h1').get_text(strip=True)
 
 
+def test_immediate_partner_gives_linux_the_regular_heading(client):
+    make_partner(fallback_mode="immediate", **WINDOWS_DE)
+
+    response = client.get("/en-US/get/?p=acme")
+
+    soup = BeautifulSoup(response.content, "html.parser")
+    linux_heading = response.context["fluent_l10n"].format_value("firefox-desktop-download-select-linux")
+    for state in ["linux_language", "linux_device"]:
+        assert soup.select_one(f'section[data-state="{state}"] h1').decode_contents() == linux_heading
+
+
+def test_store_state_offers_both_store_buttons(client):
+    make_partner(fallback_mode="immediate", **WINDOWS_DE)
+
+    store = render_page(client, "/en-US/get/?p=acme").select_one('section[data-state="store"]')
+
+    assert store.h1.get_text(strip=True) == "Taking you to the app store…"
+    assert store.select_one('.download-list [data-download-version="android"]')["href"].startswith(
+        "https://play.google.com/store/apps/details?id=org.mozilla.firefox"
+    )
+    assert store.select_one('.download-list [data-download-version="ios"]')["href"].startswith("https://apps.apple.com/app/apple-store/id989804926?")
+
+
+@pytest.mark.parametrize(
+    "query, campaign",
+    [
+        ("", "acme"),
+        ("&utm_campaign=acme+launch", "acme launch"),
+    ],
+)
+def test_store_buttons_default_to_the_partner_campaign(client, query, campaign):
+    make_partner(**WINDOWS_DE)
+
+    soup = render_page(client, f"/en-US/get/?p=acme{query}")
+
+    for state in ["language", "device", "store"]:
+        section = soup.select_one(f'section[data-state="{state}"]')
+        play_url = urlparse(section.select_one('[data-download-version="android"]')["href"])
+        referrer = parse_qs(parse_qs(play_url.query)["referrer"][0])
+        assert referrer["utm_campaign"] == [campaign]
+        app_store_url = urlparse(section.select_one('[data-download-version="ios"]')["href"])
+        assert parse_qs(app_store_url.query) == {"mz_pr": ["firefox_mobile"], "pt": ["373246"], "ct": [campaign], "mt": ["8"]}
+
+
+def test_app_store_button_has_no_country_on_any_language(client):
+    make_partner(**WINDOWS_DE)
+
+    soup = render_page(client, "/de/get/?p=acme")
+
+    app_store_url = soup.select_one('section[data-state="store"] [data-download-version="ios"]')["href"]
+    assert app_store_url.startswith("https://apps.apple.com/app/apple-store/id989804926?")
+
+
+def test_page_makes_the_partner_the_default_download_campaign(client):
+    make_partner(**WINDOWS_DE)
+
+    soup = render_page(client, "/de/get/?p=acme")
+
+    assert soup.find("html")["data-stub-attribution-campaign"] == "acme"
+
+
 def test_partner_name_is_escaped(client):
     make_partner(name="<b>Acme</b> & Co", windows64_url=partner_link("win64"), windows_languages="de")
 
@@ -286,6 +359,7 @@ def test_markup_for_the_page_script(client):
         "firefox",
         "language",
         "device",
+        "store",
         "linux_language",
         "linux_device",
         "unsupported_os",
@@ -318,3 +392,12 @@ def test_page_names_the_partner_for_download_events(client):
     soup = render_page(client, "/de/get/?p=acme")
 
     assert soup.find("html")["data-download-partner"] == "acme"
+
+
+@pytest.mark.parametrize("fallback_mode", ["message", "immediate"])
+def test_page_gives_the_script_and_download_events_the_partners_fallback_mode(client, fallback_mode):
+    make_partner(fallback_mode=fallback_mode, **WINDOWS_DE)
+
+    soup = render_page(client, "/de/get/?p=acme")
+
+    assert soup.find("html")["data-download-partner-mode"] == fallback_mode

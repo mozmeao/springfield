@@ -40,7 +40,7 @@ def _illustration_card(card_id, eyebrow, headline, content, media, buttons):
         card_content.append(
             {
                 "type": "buttons",
-                "value": {"orientation": "horizontal", "spacing": "", "buttons": buttons, "help_text": ""},
+                "value": {"orientation": "horizontal", "spacing": "", "buttons": buttons, "supporting_text": ""},
                 "id": f"{card_id[:8]}-0000-0000-0000-000000000004",
             }
         )
@@ -114,7 +114,7 @@ def get_cards_list_section():
                     "id": "94800c97-3058-4d91-97fc-e46b068c291c",
                 }
             ],
-            "cta": [buttons["ghost"]],
+            "buttons": [buttons["ghost"]],
         },
         "id": "f69a5551-fe4c-4c06-be14-ae4f90e65d01",
     }
@@ -141,7 +141,7 @@ def get_download_index_page() -> DownloadIndexPage:
             "title": "Download Index",
         },
     )
-
+    page.title = "Download Index"
     page.save_revision().publish()
     return page
 
@@ -165,11 +165,32 @@ def get_download_page(platform) -> DownloadPage:
     page.subheading = (
         '<p data-block-key="0b474f02">Every other major browser is owned by a company that makes money from your data. Firefox sets you free.</p>'
     )
-    page.intro_footer_text = '<p data-block-key="intro-footer-text">Some note about the OS version.</p>'
+    page.intro_footer_text = '<p data-block-key="intro-footer-text">A note under the hero — use it for OS requirements or version details.</p>'
     page.featured_image = image
     page.featured_image_alt = "A numbered grid, standing in for a real image"
     page.content = with_fresh_ids([get_cards_list_section()])
     page.pre_footer = [get_pre_footer()]
+    page.save_revision().publish()
+    return page
+
+
+def get_huohu_download_page(android_page: DownloadPage) -> DownloadPage:
+    page = get_or_create_page(
+        DownloadPage,
+        slug="huohu",
+        parent=android_page,
+        defaults={
+            "title": "Download 火狐 Firefox for Android",
+        },
+    )
+
+    page.platform = "android"
+    page.show_all_android_download_options = True
+    page.title = "Download 火狐 Firefox for Android"
+    page.search_description = "Get the official 火狐 Firefox for Android from Google Play, Xiaomi GetApps, Huawei AppGallery or as an APK."
+    page.heading = '<p data-block-key="heading">Get the official 火狐 Firefox for Android</p>'
+    page.subheading = '<p data-block-key="subheading">Download Firefox from a store you trust to get the latest version.</p>'
+    page.content = with_fresh_ids([get_cards_list_section()])
     page.save_revision().publish()
     return page
 
@@ -179,4 +200,5 @@ def get_download_pages() -> dict:
     for platform, _ in DownloadPage.PLATFORM_CHOICES:
         page = get_download_page(platform)
         pages[platform] = page
+    pages["huohu"] = get_huohu_download_page(pages["android"])
     return pages

@@ -1,11 +1,11 @@
 .fl-topic-list {
     border-block-start: 2px solid var(--fl-menu-separator-color);
-    padding-block: calc(var(--token-layout-md) / 2);
+    padding-block: var(--fl-section-v-padding);
     padding-inline: 0;
 }
 
 .fl-topic {
-    margin-block-end: var(--token-layout-md);
+    margin-block-end: var(--fl-section-v-padding);
 }
 
 .fl-topic:last-of-type {
@@ -25,7 +25,7 @@
 
 .fl-topic-list-sidebar ul,
 .fl-topic-list-mobile-menu ul {
-    font-family: var(--token-font-family-mozilla-headline);
+    font-family: var(--fl-theme-heading-font-family);
     font-weight: var(--token-font-weight-semibold);
     list-style: none;
     margin: 0;

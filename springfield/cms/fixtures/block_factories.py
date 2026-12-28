@@ -50,7 +50,7 @@ def button(block_id, label, analytics_id, url="", page=None, theme="", size=""):
                 "theme": theme,
                 "size": size,
                 "icon": "",
-                "icon_position": "right",
+                "icon_position": "after",
                 "analytics_id": analytics_id,
             },
             "pretranslated_label": None,
@@ -70,7 +70,7 @@ def download_button(block_id, label, analytics_id, theme=""):
             "settings": {
                 "theme": theme,
                 "icon": "downloads",
-                "icon_position": "right",
+                "icon_position": "after",
                 "analytics_id": analytics_id,
                 "show_default_browser_checkbox": False,
             },
@@ -83,7 +83,7 @@ def buttons_block(block_id, buttons):
     return {"type": "buttons", "value": buttons, "id": block_id}
 
 
-def button_row(block_id, buttons, orientation="horizontal", spacing="", alignment="", help_text=""):
+def button_row(block_id, buttons, orientation="horizontal", spacing="", alignment="", supporting_text=""):
     return {
         "type": "button_row",
         "value": {
@@ -91,7 +91,7 @@ def button_row(block_id, buttons, orientation="horizontal", spacing="", alignmen
             "spacing": spacing,
             "alignment": alignment,
             "buttons": buttons,
-            "help_text": help_text,
+            "supporting_text": supporting_text,
         },
         "id": block_id,
     }
@@ -178,7 +178,7 @@ def section(section_id, heading_text, content_blocks=None, subheading_text=""):
             "settings": {"show_to": SHOW_TO_ALL, "anchor_id": ""},
             "heading": heading_value(section_id, heading_text, subheading_text=subheading_text),
             "content": content_blocks or [],
-            "cta": [],
+            "buttons": [],
         },
         "id": section_id,
     }
@@ -353,6 +353,16 @@ def icon_card(block_id, icon, content, headline=""):
     )
 
 
+def build_full_width_media_card(block_id, media):
+    """A Card showing ``media`` (one image, video or animation block) as its full width media."""
+    return card(
+        block_id,
+        card_settings(),
+        [card_content(block_id, "Card with full width media")],
+        media=[{"type": "media", "value": [media], "id": f"{block_id}-media"}],
+    )
+
+
 def pictogram_card(block_id, headline, content, pictogram):
     """An outline, left-aligned Card with the ``pictogram`` image value in the top media area."""
     return card(
@@ -395,11 +405,16 @@ def testimonial_card(block_id, content, attribution, attribution_role, attributi
     }
 
 
-def cards_list(block_id, cards, container_width="", cards_per_row="", two_wide_xs=False):
+def cards_list(block_id, cards, container_width="", cards_per_row="", two_wide_xs=False, image_alignment="tallest"):
     return {
         "type": "cards_list",
         "value": {
-            "settings": {"container_width": container_width, "cards_per_row": cards_per_row, "two_wide_xs": two_wide_xs},
+            "settings": {
+                "container_width": container_width,
+                "cards_per_row": cards_per_row,
+                "two_wide_xs": two_wide_xs,
+                "image_alignment": image_alignment,
+            },
             "cards": cards,
         },
         "id": block_id,
@@ -585,7 +600,7 @@ def smart_window_instructions(block_id, typewriter_text, instructions_text):
 # Navigation
 
 
-def nav_link(block_id, label, custom_url="", icon="", icon_position="left", has_button_style=False, new_window=False, analytics_id=None):
+def nav_link(block_id, label, custom_url="", icon="", icon_position="before", has_button_style=False, new_window=False, analytics_id=None):
     return {
         "type": "link",
         "value": {

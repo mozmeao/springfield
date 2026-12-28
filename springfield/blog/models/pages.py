@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import json
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import NamedTuple
 
@@ -11,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import models
 from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
-from django.http import Http404
+from django.http import Http404, HttpRequest, HttpResponse
 
 from modelcluster.fields import ParentalKey
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, InlinePanel, MultiFieldPanel, ObjectList, TabbedInterface
@@ -37,16 +38,33 @@ from springfield.cms.blocks import (
     VideoBlock,
 )
 from springfield.cms.fields import StreamField
-from springfield.cms.models.base import AbstractSpringfieldCMSPage, ImageAltTextMixin
+from springfield.cms.models.base import AbstractSpringfieldCMSPage, ImageAltTextMixin, TypeScale
 from springfield.cms.models.locale import SpringfieldLocale
 from springfield.cms.models.pages import UTMParamsMixin
 from springfield.cms.rich_text import RichTextBlock, RichTextField
+from springfield.cms.utils import mark_locale_fallback_exempt
 
 ARTICLES_PER_PAGE = 10
 FEED_ITEMS = 20
 
 # Paths that BlogIndexPage routes claim before its child pages.
 RESERVED_ARTICLE_SLUGS = ("all", "topics", "feed")
+
+
+def get_localized_snippets_by_slug(snippet_model, slugs):
+    """Live snippets with these slugs in the active locale, keyed by slug. A slug with no
+    translation there falls back to the active locale's FALLBACK_LOCALES entry, as
+    get_localized() does, so an alias locale (e.g. en-GB) shows its fallback locale's tags
+    and topics. As in get_localized(), a draft translation in the active locale hides the
+    slug rather than falling back."""
+    active_code = SpringfieldLocale.get_active().language_code
+    locale_codes = [active_code, getattr(settings, "FALLBACK_LOCALES", {}).get(active_code)]
+    snippets = snippet_model.objects.filter(slug__in=slugs, locale__language_code__in=[code for code in locale_codes if code])
+    snippets_by_slug = {}
+    for snippet in snippets.select_related("locale"):
+        if snippet.slug not in snippets_by_slug or snippet.locale.language_code == active_code:
+            snippets_by_slug[snippet.slug] = snippet
+    return {slug: snippet for slug, snippet in snippets_by_slug.items() if snippet.live}
 
 
 def cache_localized_tags(articles, hidden_translation_keys=()):
@@ -57,9 +75,7 @@ def cache_localized_tags(articles, hidden_translation_keys=()):
     show on the cards either."""
     slugs = {tag.slug for article in articles for tag in article.tags.all()}
     localized_tags_by_slug = {
-        tag.slug: tag
-        for tag in BlogTag.objects.filter(slug__in=slugs, locale=SpringfieldLocale.get_active()).live()
-        if tag.translation_key not in hidden_translation_keys
+        slug: tag for slug, tag in get_localized_snippets_by_slug(BlogTag, slugs).items() if tag.translation_key not in hidden_translation_keys
     }
     for article in articles:
         article._tags_cache = [localized_tags_by_slug[tag.slug] for tag in article.tags.all() if tag.slug in localized_tags_by_slug]
@@ -69,7 +85,7 @@ def cache_localized_topics(articles):
     """Populate _topic_cache on each article from a single BlogTopic lookup, so rendering
     a list costs one query rather than resolving each article's topic separately."""
     slugs = [article.topic.slug for article in articles if article.topic]
-    localized_topics_by_slug = {topic.slug: topic for topic in BlogTopic.objects.filter(locale=SpringfieldLocale.get_active(), slug__in=slugs).live()}
+    localized_topics_by_slug = get_localized_snippets_by_slug(BlogTopic, slugs)
     for article in articles:
         if article.topic and article.topic.slug in localized_topics_by_slug:
             article._topic_cache = localized_topics_by_slug[article.topic.slug]
@@ -141,6 +157,8 @@ def lists_every_article(page):
 
 class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page that lists blog posts."""
+
+    default_type_scale = TypeScale.COMPACT
 
     subpage_types = ["blog.BlogArticlePage", "blog.BlogTopicPage"]
     ftl_files = ["blog/blog"]
@@ -293,13 +311,41 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
         return articles if lists_every_article(self) else articles.live().public()
 
     def get_all_topics(self):
-        """Topics that have at least one listed article here, most-populated first."""
+        """Topics whose topics/<slug>/ listing has at least one article, most-populated first.
+        A topic listing keeps its own topic even when it's excluded, so only tag exclusions apply."""
+        articles = self.exclude_from_feed(self.listed_articles(), exempt_topic_keys=self.get_feed_exclusions().topic_keys)
         return (
-            BlogTopic.objects.filter(locale=self.locale, blog_articles__in=self.listed_articles().values("pk"))
+            BlogTopic.objects.filter(locale=self.locale, blog_articles__in=articles.values("pk"))
             .annotate(article_count=Count("blog_articles"))
             .live()
             .order_by("-article_count")
         )
+
+    def has_listed_articles(self) -> bool:
+        """Whether all/ lists any article: feed exclusions apply."""
+        return self.exclude_from_feed(self.listed_articles()).exists()
+
+    def lists_topic(self, topic: BlogTopic) -> bool:
+        """Whether topics/<slug>/ lists any article for `topic`, which may come from another
+        locale: it is matched to this locale's copy of it."""
+        return self.get_all_topics().filter(translation_key=topic.translation_key).exists()
+
+    def get_listing_locales(self, has_content: Callable[["BlogIndexPage"], bool]) -> list[str]:
+        """The locales a listing route has content in: this index's locale and those of its
+        live, public translations for which `has_content(blog_index)` holds.
+
+        This page's own locale always comes first, so the request is served here instead of
+        redirected. When this page itself has nothing to list, it advertises no other locale,
+        because their listings leave it out too."""
+        locales = [self.locale.language_code]
+        translations = self.get_translations().live().public().select_related("locale", for_specific_subqueries=True).specific()
+        if translations and has_content(self):
+            for blog_index in translations:
+                # Already known to be live and public, so skip lists_every_article()'s query.
+                blog_index._lists_every_article_cache = False
+                if has_content(blog_index):
+                    locales.append(blog_index.locale.language_code)
+        return locales
 
     def get_feed_exclusions(self) -> FeedExclusions:
         """Topics and tags this page keeps out of automatic feeds, as translation keys.
@@ -457,7 +503,14 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
         # No shared get_context method is used, so that each route only fetches what it needs.
         if view is None:
             view = self.index_route
-        return super().serve(request, view=view, args=args, kwargs=kwargs)
+        try:
+            return super().serve(request, view=view, args=args, kwargs=kwargs)
+        except Http404:
+            # A route such as topics/<slug>/ matches any slug and only 404s here. Without
+            # the exemption, CMSLocaleFallbackMiddleware would route the same path again and
+            # redirect to it, between locales, forever.
+            mark_locale_fallback_exempt(request)
+            raise
 
     def serve_preview(self, request, *args, **kwargs):
         request.is_preview = True
@@ -469,6 +522,18 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
         context = self.get_context(request)
         if extra_context:
             context.update(extra_context)
+        return l10n_utils.render(request, template, context, ftl_files=self.ftl_files)
+
+    def _render_listing_route(
+        self, request: HttpRequest, template: str, extra_context: dict, has_content: Callable[["BlogIndexPage"], bool]
+    ) -> HttpResponse:
+        """Render a listing route: topics/, all/ or topics/<slug>/.
+
+        Its hreflang tags and language picker offer the languages from
+        get_listing_locales(has_content) instead of every translation of this page."""
+        request.is_preview = False
+        request = self._patch_request_for_springfield(request, content_locales=self.get_listing_locales(has_content))
+        context = self.get_context(request) | extra_context
         return l10n_utils.render(request, template, context, ftl_files=self.ftl_files)
 
     def lists_all_articles(self):
@@ -498,7 +563,9 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
     @path("topics/")
     def topics_route(self, request):
         extra_context = {"all_topics": self.get_all_topics()}
-        return self._render_route(request, "blog/blog_topics_page.html", extra_context=extra_context)
+        return self._render_listing_route(
+            request, "blog/blog_topics_page.html", extra_context=extra_context, has_content=lambda blog_index: blog_index.get_all_topics().exists()
+        )
 
     @path("topics/<slug:topic_slug>/")
     def topic_route(self, request, topic_slug):
@@ -514,11 +581,18 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
         if topic_page:
             return topic_page.serve(request)
 
-        return self._render_route(request, "blog/blog_topic_page.html", self.get_topic_context(request, topic))
+        return self._render_listing_route(
+            request,
+            "blog/blog_topic_page.html",
+            extra_context=self.get_topic_context(request, topic),
+            has_content=lambda blog_index: blog_index.lists_topic(topic),
+        )
 
     @path("all/")
     def all_route(self, request):
-        return self._render_route(request, "blog/blog_all_page.html", self.get_all_context(request))
+        return self._render_listing_route(
+            request, "blog/blog_all_page.html", extra_context=self.get_all_context(request), has_content=BlogIndexPage.has_listed_articles
+        )
 
     @path("feed/")
     def feed_route(self, request):
@@ -533,14 +607,19 @@ class BlogIndexPage(RoutablePageMixin, UTMParamsMixin, AbstractSpringfieldCMSPag
 
     def get_sitemap_urls(self, request=None):
         """Add the URLs this page serves through its routes, which have no Page of their own
-        for the sitemap to find.
+        for the sitemap to find. Each is added only when it has content, as its hreflang
+        tags decide: all/ when has_listed_articles(), topics/ and topics/<slug>/ from
+        get_all_topics().
         """
         urls = super().get_sitemap_urls(request=request)
         page_entry = urls[0]
         if not page_entry["location"]:
             return urls
 
-        route_paths = ["topics/", "all/", *(f"topics/{topic.slug}/" for topic in self.get_all_topics())]
+        topics = list(self.get_all_topics())
+        route_paths = ["all/"] if self.has_listed_articles() else []
+        if topics:
+            route_paths += ["topics/", *(f"topics/{topic.slug}/" for topic in topics)]
         urls.extend(page_entry | {"location": f"{page_entry['location']}{route_path}"} for route_path in route_paths)
         return urls
 
@@ -550,6 +629,8 @@ class BlogTopicPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
 
     Served by BlogIndexPage.topic_route at topics/<slug>/ in place of the plain topic
     heading. The automatic article list still renders below it."""
+
+    default_type_scale = TypeScale.COMPACT
 
     parent_page_types = ["blog.BlogIndexPage"]
     subpage_types = []
@@ -635,6 +716,14 @@ class BlogTopicPage(UTMParamsMixin, AbstractSpringfieldCMSPage):
         site_id, root_url, parent_path = parent_parts
         return self._switch_to_cms_domain_if_private((site_id, root_url, f"{parent_path}topics/{self.topic.slug}/"), request)
 
+    def get_content_locales(self) -> list[str]:
+        """The topic's locales rather than this page's translations, so a curated topic page
+        and the plain topic listing advertise the same languages."""
+        parent = self.get_parent()
+        if parent is None or self.topic_id is None:
+            return super().get_content_locales()
+        return parent.specific.get_listing_locales(lambda blog_index: blog_index.lists_topic(self.topic))
+
     def route(self, request, path_components):
         """Refuse to serve at this page's own tree path, so topics/<slug>/ is the only URL
         for this content. BlogIndexPage.topic_route reaches it through serve(), and the
@@ -663,6 +752,8 @@ MAX_RELATED_ARTICLES = 4
 
 class BlogArticlePage(ImageAltTextMixin, UTMParamsMixin, AbstractSpringfieldCMSPage):
     """A page that displays a single blog article."""
+
+    default_type_scale = TypeScale.COMPACT
 
     parent_page_types = ["blog.BlogIndexPage"]
     ftl_files = ["blog/blog"]

@@ -60,7 +60,6 @@
       <include:heading
         level="h2"
         heading_text="{{ ftl('blog-related-articles') }}"
-        heading_size="fl-heading-md"
         alignment_class="text-center"
       />
       <div class="fl-blog-article-list">
@@ -71,6 +70,7 @@
               {% set topic = article.get_topic() %}
               <include:heading
                 level="h3"
+                heading_size="fl-heading-sm"
                 heading_text="{{ article.title }}"
                 superheading_text="{{ topic.name if topic else '' }}"
                 link="{{ article.url }}"

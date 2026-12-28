@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from springfield.cms.models.pages import QRCodeFloatingSnippetMixin
 
+from django import forms
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
@@ -28,6 +29,7 @@ from lib.l10n_utils import fluent_l10n, get_locale
 from springfield.cms.blocks import (
     EXPANDED_TEXT_FEATURES,
     HEADING_TEXT_FEATURES,
+    SYNCED_BLOCK_TYPES,
     ButtonBlock,
     ConditionalDisplayBlock,
     MixedButtonsBlock,
@@ -35,10 +37,12 @@ from springfield.cms.blocks import (
     SpringfieldLinkBlock,
     TopLevelLinkBlock,
     get_button_types,
+    get_freeform_page_blocks,
 )
-from springfield.cms.fields import StreamField
+from springfield.cms.fields import QRCodeURLField, StreamField
 from springfield.cms.models.base import QROpenBehavior
 from springfield.cms.models.locale import SpringfieldLocale
+from springfield.cms.qr_code_urls import QR_CODE_URL_HELP_TEXT
 from springfield.cms.rich_text import RichTextField
 from springfield.cms.templatetags.cms_tags import remove_tags
 
@@ -158,6 +162,9 @@ class PreFooterCTAFormSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnipp
 class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, models.Model):
     """A snippet to render a banner with a QR code."""
 
+    # A banner's heading is always an h2, so a page starting with one would have no h1 first.
+    can_start_page = False
+
     kit_theme = models.BooleanField(default=False, help_text="Use the Kit theme for this banner.")
     heading = RichTextField(
         features=HEADING_TEXT_FEATURES,
@@ -173,7 +180,7 @@ class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         use_json_field=True,
         max_num=2,
     )
-    qr_code = models.CharField(blank=True)
+    qr_code = QRCodeURLField(blank=True)
 
     panels = [
         FieldPanel("kit_theme"),
@@ -205,6 +212,67 @@ class BannerSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         return "cms/snippets/banner-snippet-preview.html"
 
 
+class SyncedBlockSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, models.Model):
+    """A single block that editors maintain in one place and show on many pages."""
+
+    name = models.CharField(max_length=255)
+    block_type = models.CharField(max_length=255, blank=True, editable=False)
+    content = StreamField(
+        [(block_name, block) for block_name, block in get_freeform_page_blocks(allow_uitour=True) if block_name in SYNCED_BLOCK_TYPES],
+        use_json_field=True,
+        min_num=1,
+        max_num=1,
+    )
+
+    panels = [
+        FieldPanel("name"),
+        FieldPanel("content"),
+    ]
+
+    class Meta(BaseDraftTranslatableSnippetMixin.Meta):
+        verbose_name = "Synced block"
+        verbose_name_plural = "Synced blocks"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        # For published snippets, saving a draft passes `update_fields` without `block_type`,
+        # so the snippet keeps the live block's type.
+        self.block_type = self.content.raw_data[0]["type"] if self.content else ""
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        # The model StreamField does not enforce min_num/max_num outside the admin form.
+        if len(self.content) != 1:
+            raise ValidationError({"content": "A synced block holds exactly one block."})
+
+    @property
+    def block_type_label(self) -> str:
+        return self.content[0].block.label if self.content else ""
+
+    def get_localized(self):
+        """The live translation for the active locale, else for its fallback locale, else the live
+        default-locale version; None when none of them is live."""
+        active_language_code = self.active_locale.language_code
+        candidates = [
+            active_language_code,
+            getattr(settings, "FALLBACK_LOCALES", {}).get(active_language_code),
+            SpringfieldLocale.get_default().language_code,
+        ]
+        live_translations = {
+            snippet.locale.language_code: snippet
+            for snippet in SyncedBlockSnippet.objects.live()
+            .filter(translation_key=self.translation_key, locale__language_code__in=candidates)
+            .select_related("locale")
+        }
+        return next((live_translations[code] for code in candidates if code in live_translations), None)
+
+    def get_preview_template(self, request, mode_name):
+        return "cms/snippets/synced-block-preview.html"
+
+
 class Tag(BaseDraftTranslatableSnippetMixin, models.Model):
     """A tag for categorizing articles."""
 
@@ -232,7 +300,7 @@ class QRCodeSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixin, m
         features=HEADING_TEXT_FEATURES,
         blank=True,
     )
-    qr_code = models.CharField(blank=True)
+    qr_code = QRCodeURLField(blank=True)
     closable = models.BooleanField(default=False, help_text="Whether the QR code can be closed by the user.")
 
     content = RichTextField(
@@ -356,7 +424,7 @@ class QRCodeFloatingSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippet
         features=EXPANDED_TEXT_FEATURES,
         blank=True,
     )
-    url = models.CharField(blank=True, help_text="A QR code will be generated from this URL. Not used if an image is uploaded.")
+    url = QRCodeURLField(blank=True, help_text=f"{QR_CODE_URL_HELP_TEXT} Not used if an image is uploaded.")
     image = models.ForeignKey(
         "cms.SpringfieldImage",
         null=True,
@@ -568,12 +636,23 @@ class NavigationSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixi
         use_json_field=True,
         help_text="Where the logo links to. Falls back to the site home page if empty.",
     )
+    buttons = StreamField(
+        [("button", MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=1))],
+        blank=True,
+        # Nullable so code from the previous release, which doesn't know this column, can still insert rows.
+        null=True,
+        max_num=1,
+        use_json_field=True,
+        help_text="Override the header download button. Falls back to the default Firefox download button if empty.",
+    )
+    # Superseded by `buttons` and kept, not shown to editors or translated, until the release that
+    # drops it, so code from the previous release can still read it during the deploy.
     cta_button = StreamField(
         [("button", MixedButtonsBlock(button_types=get_button_types(), min_num=0, max_num=1))],
         blank=True,
         max_num=1,
         use_json_field=True,
-        help_text="Override the header download button. Falls back to the default Firefox download button if empty.",
+        editable=False,
     )
 
     panels = [
@@ -589,7 +668,7 @@ class NavigationSnippet(FluentPreviewableMixin, BaseDraftTranslatableSnippetMixi
             heading="Logo",
         ),
         FieldPanel("items"),
-        FieldPanel("cta_button", heading="CTA Button"),
+        FieldPanel("buttons", heading="Button"),
     ]
 
     class Meta(BaseDraftTranslatableSnippetMixin.Meta):
@@ -649,6 +728,11 @@ class PartnerRepackLinkLabel(models.TextChoices):
     LEARN_MORE = "learn_more", "Learn more"
 
 
+class PartnerRepackFallbackMode(models.TextChoices):
+    MESSAGE = "message", "Show a message, then let them download Firefox"
+    IMMEDIATE = "immediate", "Download Firefox straight away"
+
+
 class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
     """A partner's Firefox builds, offered to visitors who follow the partner's download link."""
 
@@ -662,6 +746,18 @@ class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
         max_length=60,
         unique=True,
         help_text="Used in the link firefox.com/get/?p=<link name>. Changing it breaks links already shared.",
+    )
+    fallback_mode = models.CharField(
+        "When there's no build for the visitor",
+        max_length=20,
+        choices=PartnerRepackFallbackMode,
+        default=PartnerRepackFallbackMode.MESSAGE,
+        help_text=(
+            "For visitors whose system or language isn't listed below. "
+            "Choose 'straight away' when this build is only for attribution. "
+            "Phones go straight to the app store. Visitors already using Firefox always see a message. "
+            "Visitors see a change within about 20 minutes."
+        ),
     )
     windows64_url = models.URLField(
         "Windows 64-bit link",
@@ -732,6 +828,7 @@ class PartnerRepack(DraftStateMixin, RevisionMixin, models.Model):
     panels = [
         FieldPanel("name"),
         FieldPanel("slug"),
+        FieldPanel("fallback_mode", widget=forms.RadioSelect),
         MultiFieldPanel([FieldPanel("windows64_url"), FieldPanel("windows32_url"), FieldPanel("windows_languages")], heading="Windows"),
         MultiFieldPanel([FieldPanel("mac_url"), FieldPanel("mac_languages")], heading="Mac"),
         MultiFieldPanel([FieldPanel("linux_url"), FieldPanel("linux_languages")], heading="Linux"),

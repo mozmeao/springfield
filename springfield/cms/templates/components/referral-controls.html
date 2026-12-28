@@ -36,7 +36,7 @@
           class="fl-button button-primary fl-referral-controls-share-email"
           href="mailto:?subject={{ email_subject|mailtoencode }}&body={{ email_body_text|mailtoencode }}"
         >
-          <span class="fl-icon fl-icon-right fl-icon-email" aria-hidden="true"></span>
+          <span class="fl-icon fl-icon-after fl-icon-email" aria-hidden="true"></span>
           <span class="fl-referral-controls-email-text visually-hidden">{{ email_label }}</span>
         </a>
 
@@ -45,7 +45,7 @@
           class="fl-button button-primary fl-referral-controls-qr-button fl-dialog-trigger"
           data-target-id="{{ qr_dialog_id }}"
         >
-          <span class="fl-icon fl-icon-right fl-icon-qr-code" aria-hidden="true"></span>
+          <span class="fl-icon fl-icon-after fl-icon-qr-code" aria-hidden="true"></span>
           <span class="fl-referral-controls-qr-text visually-hidden">{{ qr_label }}</span>
         </button>
       </div>
@@ -57,7 +57,7 @@
         <content:heading>
           <include:heading
             level="h3"
-            heading_size="fl-heading-xs"
+            heading_size="fl-heading-lg fl-scale-regular"
             heading_text="{{ qr_heading }}"
           />
         </content:heading>
@@ -67,7 +67,7 @@
           copy button already exposes the link, so it is hidden from a11y tools
           and described by the visible label below. #}
         <div class="fl-referral-controls-qr-code" aria-hidden="true">
-          {{ qrcode(invite_url, 8) }}
+          {{ qrcode_rounded_svg(invite_url, 8) }}
         </div>
         <p class="fl-referral-controls-qr-label">{{ qr_label }}</p>
       </content:body>

@@ -61,7 +61,7 @@
         margin-inline: auto;
     }
 
-    .fl-referral-hub-page .fl-tab-note-wrapper {
+    .fl-referral-hub-page .fl-tab-supporting-text-wrapper {
         border-block-start: 1px solid var(--token-color-medium-purple);
         color: var(--token-color-soft-purple-5);
         display: block;
@@ -69,17 +69,17 @@
         padding: var(--token-spacing-xl) var(--token-layout-xs);
     }
 
-    .fl-referral-hub-page .fl-tab-note p {
+    .fl-referral-hub-page .fl-tab-supporting-text p {
         font-size: var(--token-font-size-xs);
         margin: 0 auto;
         max-inline-size: 342px;
     }
 
-    .fl-referral-hub-page .fl-tab-note a {
+    .fl-referral-hub-page .fl-tab-supporting-text a {
         white-space: nowrap;
     }
 
-    .fl-referral-hub-page .fl-tab-note a:hover {
+    .fl-referral-hub-page .fl-tab-supporting-text a:hover {
         color: var(--fl-theme-color-link);
     }
 
@@ -88,7 +88,7 @@
         position: relative;
     }
 
-    .fl-referral-hub-page .fl-split-page-upper .fl-showcase-cta {
+    .fl-referral-hub-page .fl-split-page-upper .fl-showcase-buttons {
         display: block;
         inset-block-end: 0;
         inset-inline-start: 0;
@@ -97,7 +97,10 @@
         text-transform: uppercase;
     }
 
-    .fl-referral-hub-page .fl-split-page-upper .fl-showcase-cta a.fl-button {
+    .fl-referral-hub-page
+        .fl-split-page-upper
+        .fl-showcase-buttons
+        a.fl-button {
         background: rgba(58, 15, 110, 0.5);
         border-color: transparent;
         border-radius: var(--token-border-radius-lg)
@@ -107,7 +110,7 @@
         padding: var(--token-spacing-md) var(--token-spacing-2xl);
     }
 
-    .fl-referral-hub-page .fl-showcase-cta .fl-icon {
+    .fl-referral-hub-page .fl-showcase-buttons .fl-icon {
         block-size: 12px;
         inline-size: 12px;
     }

@@ -71,6 +71,30 @@ PartnerDownload.findLink = (container, platform, x64) => {
 };
 
 /**
+ * Find regular Firefox for an immediate partner's visitor who has no build: the desktop
+ * download on Windows and macOS, or the store button on phones.
+ * @param {HTMLElement} container
+ * @param {String} platform
+ * @returns {HTMLAnchorElement|null}
+ */
+PartnerDownload.findFallbackLink = (container, platform) => {
+    const link = (section, version) =>
+        container.querySelector(
+            `[data-state="${section}"] .download-list [data-download-version="${version}"]`
+        );
+    if (platform === 'windows') {
+        return link('device', 'win');
+    }
+    if (platform === 'osx') {
+        return link('device', 'osx');
+    }
+    if (platform === 'android' || platform === 'ios') {
+        return link('store', platform);
+    }
+    return null;
+};
+
+/**
  * Whether this is an ARM machine, which can't run a partner's 64-bit Linux build.
  * @returns {Boolean}
  */
@@ -87,11 +111,11 @@ PartnerDownload.isArm = () =>
  */
 PartnerDownload.getState = (site, builds, link) => {
     const platform = site.platform;
-    if (platform === 'android' || platform === 'ios') {
-        return 'device';
-    }
     if (site.isFirefox()) {
         return 'firefox';
+    }
+    if (platform === 'android' || platform === 'ios') {
+        return 'device';
     }
     if (platform === 'linux') {
         if (builds.linux === 'available') {
@@ -189,7 +213,10 @@ PartnerDownload.sendUnavailableEvent = (container, reason) => {
         partner: container.getAttribute('data-partner'),
         platform: platform === 'osx' ? 'macos' : platform,
         download_language: container.getAttribute('data-lang'),
-        reason: reason
+        reason: reason,
+        partner_mode: document.documentElement.getAttribute(
+            'data-download-partner-mode'
+        )
     };
     try {
         window.dataLayer.push(
@@ -215,8 +242,16 @@ PartnerDownload.navigate = (url) => {
 };
 
 /**
+ * Leave for `url` without a history entry, so Back skips this page instead of redirecting again.
+ * @param {String} url
+ */
+PartnerDownload.redirect = (url) => {
+    window.location.replace(url);
+};
+
+/**
  * Start and track the download, and point "try again" at the same build.
- * @param {HTMLAnchorElement} link - the partner build for this machine
+ * @param {HTMLAnchorElement} link - the partner build, or regular Firefox, for this machine
  */
 PartnerDownload.startDownload = (link) => {
     const url = PartnerDownload.getAttributedURL(link.href);
@@ -238,6 +273,34 @@ PartnerDownload.startDownload = (link) => {
 };
 
 /**
+ * Send a phone to the store after `delay`, unless the visitor clicks anything or leaves first.
+ * @param {HTMLAnchorElement} link - the store button
+ * @param {Promise} delay
+ * @returns {Promise}
+ */
+PartnerDownload.redirectToStore = (link, delay) => {
+    let cancelled = false;
+    const cancel = () => {
+        cancelled = true;
+    };
+    document.addEventListener('click', cancel, true);
+    window.addEventListener('pagehide', cancel);
+    return delay.then(() => {
+        document.removeEventListener('click', cancel, true);
+        window.removeEventListener('pagehide', cancel);
+        if (cancelled) {
+            return;
+        }
+        try {
+            window.Mozilla.TrackProductDownload.sendEventFromURL(link.href);
+        } catch (error) {
+            // Analytics never blocks the redirect.
+        }
+        PartnerDownload.redirect(link.href);
+    });
+};
+
+/**
  * Unhide the section for `state` and hide the rest.
  * @param {HTMLElement} container
  * @param {String} state
@@ -250,6 +313,7 @@ PartnerDownload.showState = (container, state) => {
 
 /**
  * Show the visitor's state, and download the partner build when there's one for their machine.
+ * Immediate partners send visitors with no build straight to regular Firefox instead.
  * @returns {Promise<String>} the state shown
  */
 PartnerDownload.begin = () => {
@@ -263,18 +327,40 @@ PartnerDownload.begin = () => {
     return Promise.resolve()
         .then(() => PartnerDownload.isX64())
         .then((x64) => {
-            const link = PartnerDownload.findLink(
-                container,
-                window.site.platform,
-                x64
-            );
-            const state = PartnerDownload.getState(
+            const platform = window.site.platform;
+            let link = PartnerDownload.findLink(container, platform, x64);
+            let state = PartnerDownload.getState(
                 window.site,
                 container.dataset,
                 link
             );
-            PartnerDownload.showState(container, state);
+            const reason = UNAVAILABLE_REASONS[state];
+            const mode = document.documentElement.getAttribute(
+                'data-download-partner-mode'
+            );
+            const fallbackLink =
+                mode === 'immediate' &&
+                (state === 'language' || state === 'device') &&
+                PartnerDownload.findFallbackLink(container, platform);
+            if (fallbackLink) {
+                link = fallbackLink;
+                state =
+                    platform === 'android' || platform === 'ios'
+                        ? 'store'
+                        : 'download';
+            }
 
+            PartnerDownload.showState(container, state);
+            if (reason) {
+                PartnerDownload.sendUnavailableEvent(container, reason);
+            }
+
+            if (state === 'store') {
+                return PartnerDownload.redirectToStore(
+                    link,
+                    downloadDelay
+                ).then(() => state);
+            }
             if (state === 'download') {
                 return Promise.all([
                     downloadDelay,
@@ -283,12 +369,6 @@ PartnerDownload.begin = () => {
                     PartnerDownload.startDownload(link);
                     return state;
                 });
-            }
-            if (UNAVAILABLE_REASONS[state]) {
-                PartnerDownload.sendUnavailableEvent(
-                    container,
-                    UNAVAILABLE_REASONS[state]
-                );
             }
             return state;
         })

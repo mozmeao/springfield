@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Subquery
 from django.http import Http404
+from django.utils.html import format_html
 
 from wagtail.models import Locale, Page, Site
 
@@ -54,12 +55,14 @@ def get_page_for_request(*, request):
     return page
 
 
-def find_fallback_page_for_locale(locale_code, url_path):
+def route_fallback_page_for_locale(request, locale_code, url_path):
     """
-    For an alias locale (e.g. 'es-AR'), find the corresponding live page
-    in the fallback locale's page tree (e.g. 'es-MX').
-    url_path is the bare path without locale prefix (normalized internally).
-    Returns a Page instance or None.
+    For an alias locale (e.g. 'es-AR'), route url_path through the fallback locale's
+    page tree (e.g. 'es-MX') the way Wagtail routes any request, so a RoutablePage's
+    routes (e.g. the blog's feed/ and topics/) are found as well as plain pages.
+    url_path is the bare path without locale prefix.
+    Returns Wagtail's RouteResult (page, args, kwargs) or None. Its page is the specific
+    instance (e.g. a BlogIndexPage, not a bare Page), so its serve() can be called directly.
     """
     fallback_locale_code = getattr(settings, "FALLBACK_LOCALES", {}).get(locale_code)
     if not fallback_locale_code:
@@ -80,28 +83,24 @@ def find_fallback_page_for_locale(locale_code, url_path):
         logger.exception("No root page translation found for fallback locale %r", fallback_locale_code)
         return None
 
-    # Normalize here; caller passes raw sub_path to avoid double normalization.
-    _url_path = url_path.strip("/")
-    if not _url_path:
-        # Homepage request: return the locale root page itself (if live).
-        return locale_root if locale_root.live else None
-    full_url_path = f"{locale_root.url_path}{_url_path}/"
+    path_components = [component for component in url_path.split("/") if component]
+    try:
+        # Page.route() calls .specific on each child it descends into, but returns `self`
+        # for an empty path, so the root must be specific too for a homepage request.
+        return locale_root.specific.route(request, path_components)
+    except Http404:
+        return None
 
-    return Page.objects.live().filter(url_path=full_url_path).first()
 
-
-def compute_cms_page_locales(page):
-    """
-    Return a tuple of locales: (all_locales, content_locales) for a CMS page.
-
-    all_locales: content_locales + alias locales from FALLBACK_LOCALES.
-    content_locales: locales with real translated content (no alias expansion).
-    """
+def get_cms_page_content_locales(page: Page) -> list[str]:
+    """Locales the page has real content in: its own, then each live, public translation.
+    Aliases of the page don't count, because they repeat its content."""
     content_locales = [page.locale.language_code]
     try:
         _actual_translations = (
             page.get_translations()
             .live()
+            .public()
             .exclude(
                 id__in=Subquery(
                     page.aliases.all().values_list("id", flat=True),
@@ -113,21 +112,36 @@ def compute_cms_page_locales(page):
         # when there's no draft and no potential for aliases, etc, the above lookup will fail
         pass
 
-    # Expand with alias locales from FALLBACK_LOCALES reverse map.
-    # e.g. if es-MX is in the list, also add es-AR and es-CL.
-    alias_additions = [alias for alias, target in getattr(settings, "FALLBACK_LOCALES", {}).items() if target in content_locales]
+    return content_locales
 
-    all_locales = list(dict.fromkeys(content_locales + alias_additions))
-    deduped_content = list(dict.fromkeys(content_locales))
 
-    return all_locales, deduped_content
+def get_locales_with_aliases(content_locales: list[str]) -> list[str]:
+    """`content_locales` followed by the alias locales in FALLBACK_LOCALES that fall back to
+    one of them, e.g. es-AR and es-CL when es-MX is present. An alias locale serves its
+    fallback locale's content, so a page can be viewed in it too."""
+    alias_locales = [alias for alias, fallback in getattr(settings, "FALLBACK_LOCALES", {}).items() if fallback in content_locales]
+    return list(dict.fromkeys(content_locales + alias_locales))
+
+
+def is_alias_locale(locale: Locale) -> bool:
+    return locale.language_code in settings.FALLBACK_LOCALES
+
+
+def get_locale_name_with_alias_badge(locale: Locale) -> str:
+    """The locale's display name, with an "alias → X" badge for alias locales. Scripts find aliases by the badge."""
+    if not is_alias_locale(locale):
+        return locale.get_display_name()
+    return format_html(
+        '{} <span class="w-status w-status--label locale-role-badge">alias → {}</span>',
+        locale.get_display_name(),
+        settings.FALLBACK_LOCALES[locale.language_code],
+    )
 
 
 def get_locales_for_cms_page(page):
     # Patch in a list of CMS-available locales for pages that are
     # translations, not just aliases
-    all_locales, _ = compute_cms_page_locales(page)
-    return all_locales
+    return get_locales_with_aliases(get_cms_page_content_locales(page))
 
 
 def get_cms_locales_for_path(request):

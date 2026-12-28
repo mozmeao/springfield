@@ -15,8 +15,8 @@
 
 {% if icon_name %}
   {% set inner_html %}
-    {% if icon_position == "left" %}
-      {% set extra_class = "fl-icon-left" %}
+    {% if icon_position == "before" %}
+      {% set extra_class = "fl-icon-before" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true
@@ -24,8 +24,8 @@
       />
     {% endif %}
     {{ label }}
-    {% if icon_position == "right" %}
-      {% set extra_class = "fl-icon-right" %}
+    {% if icon_position == "after" %}
+      {% set extra_class = "fl-icon-after" %}
       <include:icon
         icon_name="{{ icon_name }}"
         hidden=true
@@ -52,7 +52,7 @@
       "utm_campaign": utm_parameters.get('utm_campaign'),
     },
     optional_attributes=optional_attributes,
-    class_name="fl-button " ~ theme_class,
+    class_name=["fl-button", theme_class, size_class]|select|join(" "),
     inner_html=inner_html if icon_name else null,
   ) }}
 </div>

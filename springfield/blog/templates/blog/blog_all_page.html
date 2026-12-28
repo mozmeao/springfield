@@ -20,6 +20,10 @@
   <main class="fl-main">
     <section class="fl-section">
       <div class="fl-section-container">
+        <a href="{{ page.url }}" class="fl-blog-back-link">
+          <span class="fl-icon fl-icon-back" aria-hidden="true"></span>
+          {{ ftl('blog-home') }}
+        </a>
 
         <div class="fl-blog-index-header">
           {% if all_topics %}
@@ -29,8 +33,8 @@
 
           <include:heading
             level="h1"
+            heading_size="fl-heading-display"
             heading_text="{{ ftl('blog-all-articles-heading') }}"
-            heading_size="fl-heading-xl"
             alignment_class="text-center"
           />
         </div>

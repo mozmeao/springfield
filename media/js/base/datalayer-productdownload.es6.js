@@ -9,13 +9,19 @@ import Plausible from './plausible/plausible.es6';
 const TrackProductDownload = {};
 const prodURL = /^https:\/\/download.mozilla.org/;
 const stageURL =
-    /^https:\/\/(bouncer-bouncer.stage.mozaws.net|stage.bouncer.nonprod.webservices.mozgcp.net)/;
-const devURL = /^https:\/\/dev.bouncer.nonprod.webservices.mozgcp.net/;
+    /^https:\/\/(bouncer-bouncer.stage.mozaws.net|stage.download.allizom.org)/;
+const devURL = /^https:\/\/dev.download.allizom.org/;
 const iTunesURL = /^https:\/\/itunes.apple.com/;
 const appStoreURL = /^https:\/\/apps.apple.com/;
 const playStoreURL = /^https:\/\/play.google.com/;
+// Hosts of MI_STORE_FIREFOX_LINK and HUAWEI_APPGALLERY_FIREFOX_LINK in settings.
+const xiaomiStoreURL = /^https:\/\/(global\.)?app\.mi\.com\//;
+const huaweiAppGalleryURL = /^https:\/\/appgallery\.huawei\.com\//;
 const msStoreUrl = /^https:\/\/apps.microsoft.com/;
 const msStoreUrl2 = /^ms-windows-store:\/\/pdp\//;
+// Captures the version directory, e.g. 146.0 or 146.0b3.
+const fenixApkURL =
+    /^https:\/\/(?:ftp|archive)\.mozilla\.org\/pub\/fenix\/releases\/([^/]+)\/.+\.apk$/;
 
 if (typeof window.dataLayer === 'undefined') {
     window.dataLayer = [];
@@ -35,8 +41,11 @@ TrackProductDownload.isValidDownloadURL = (downloadURL) => {
             iTunesURL.test(downloadURL) ||
             appStoreURL.test(downloadURL) ||
             playStoreURL.test(downloadURL) ||
+            xiaomiStoreURL.test(downloadURL) ||
+            huaweiAppGalleryURL.test(downloadURL) ||
             msStoreUrl.test(downloadURL) ||
-            msStoreUrl2.test(downloadURL)
+            msStoreUrl2.test(downloadURL) ||
+            fenixApkURL.test(downloadURL)
         ) {
             return true;
         } else {
@@ -131,8 +140,13 @@ TrackProductDownload.getEventFromUrl = (downloadURL) => {
         let release = productSplit[1];
         // (except partner builds - where 'partner' is the first word)
         release = productSplit[0] === 'partner' ? 'release' : release;
-        // (except for latest, msi, or sub installer - we update those to say release)
-        if (release === 'latest' || release === 'stub' || release === 'msi') {
+        // (except for latest, msi, pkg, or sub installer - we update those to say release)
+        if (
+            release === 'latest' ||
+            release === 'stub' ||
+            release === 'msi' ||
+            release === 'pkg'
+        ) {
             release = 'release';
         }
 
@@ -142,6 +156,14 @@ TrackProductDownload.getEventFromUrl = (downloadURL) => {
             'site',
             release,
             params.lang
+        );
+    } else if (fenixApkURL.test(downloadURL)) {
+        const version = downloadURL.match(fenixApkURL)[1];
+        eventObject = TrackProductDownload.getEventObject(
+            'firefox_mobile',
+            'android',
+            'site',
+            /b\d+$/.test(version) ? 'beta' : 'release'
         );
     } else if (playStoreURL.test(downloadURL)) {
         const idParam = params.id;
@@ -178,6 +200,16 @@ TrackProductDownload.getEventFromUrl = (downloadURL) => {
             'store',
             androidRelease
         );
+    } else if (
+        xiaomiStoreURL.test(downloadURL) ||
+        huaweiAppGalleryURL.test(downloadURL)
+    ) {
+        eventObject = TrackProductDownload.getEventObject(
+            'firefox_mobile',
+            'android',
+            'store',
+            'release'
+        );
     } else if (appStoreURL.test(downloadURL) || iTunesURL.test(downloadURL)) {
         const iosProduct = params.mz_pr ? params.mz_pr : 'unrecognized';
         eventObject = TrackProductDownload.getEventObject(
@@ -204,6 +236,7 @@ TrackProductDownload.getEventFromUrl = (downloadURL) => {
 
 /**
  * Partner fields when `<html>` has `data-download-partner`, otherwise empty.
+ * `partner_mode` says whether a missing partner build shows a message first or falls back straight away.
  * @param {String} downloadURL
  * @returns {Object}
  */
@@ -218,7 +251,10 @@ TrackProductDownload.getPartnerFields = (downloadURL) => {
     const isRepack = /[?&]product=partner-/.test(downloadURL);
     return {
         partner: partner,
-        partner_download: isRepack ? 'repack' : 'fallback'
+        partner_download: isRepack ? 'repack' : 'fallback',
+        partner_mode: document.documentElement.getAttribute(
+            'data-download-partner-mode'
+        )
     };
 };
 

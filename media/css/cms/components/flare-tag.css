@@ -23,14 +23,6 @@
     white-space: nowrap;
 }
 
-.fl-tag .fl-icon-left {
-    margin-inline-end: var(--token-spacing-xs);
-}
-
-.fl-tag .fl-icon-right {
-    margin-inline-start: var(--token-spacing-xs);
-}
-
 .fl-tag.is-small {
     padding: var(--token-spacing-xs) var(--token-spacing-sm);
 }
@@ -128,9 +120,15 @@ a.fl-tag:hover .fl-tag {
 .fl-certification-list .fl-tag {
     border-radius: 100px;
     color: var(--fl-theme-color-link);
-    font-size: var(--fl-theme-font-size-heading-xs);
+    font-size: var(--token-font-size-lg);
     font-weight: var(--token-font-weight-semibold);
     padding: 18px;
+}
+
+@media (--viewport-md-up) {
+    .fl-certification-list .fl-tag {
+        font-size: var(--token-font-size-2xl);
+    }
 }
 
 .fl-certification-list a.fl-tag:hover,

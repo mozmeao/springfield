@@ -81,7 +81,7 @@ def get_navigation_variants() -> list[dict]:
                             label="About Firefox features",
                             custom_url="/features/",
                             icon="forward",
-                            icon_position="right",
+                            icon_position="after",
                             block_id="2026nav0-0000-0000-0000-000000000204",
                         ),
                         nav_separator(block_id="2026nav0-0000-0000-0000-000000000205"),
@@ -121,9 +121,8 @@ def get_navigation_variants() -> list[dict]:
                         ),
                         nav_link(
                             label="Blog",
-                            custom_url="https://blog.mozilla.org/en/category/firefox/",
+                            custom_url="/blog/",
                             icon="reader-view-fill",
-                            new_window=True,
                             block_id="2026nav0-0000-0000-0000-000000000302",
                         ),
                         nav_link(
@@ -176,7 +175,7 @@ def get_navigation_snippet() -> NavigationSnippet:
             "logo_alt": "Firefox",
             "logo_dark": build_logo_image("Placeholder Navigation Logo (Dark)", (255, 138, 80)),
             "logo_link": [("link", link_value(link_to="relative_url", relative_url="/"))],
-            "cta_button": [("button", [get_button_variants()["primary"]])],
+            "buttons": [("button", [get_button_variants()["primary"]])],
         },
     )
     snippet.save_revision().publish()

@@ -9,26 +9,26 @@ context:
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: ''
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'fl-button-large'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: ''
             label: "Disabled Button"
             link: "#"
             external: false
             disabled: true
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
       - name: "Secondary"
         buttons:
           - theme_class: 'button-secondary fl-button-small'
@@ -36,26 +36,26 @@ context:
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-secondary'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-secondary fl-button-large'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-secondary'
             label: "Disabled Button"
             link: "#"
             external: false
             disabled: true
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
       - name: "Ghost"
         buttons:
           - theme_class: 'button-ghost fl-button-small'
@@ -63,26 +63,26 @@ context:
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-ghost'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-ghost fl-button-large'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-ghost'
             label: "Disabled Button"
             link: "#"
             external: false
             disabled: true
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
       - name: "Gold (dark mode only)"
         buttons:
           - theme_class: 'button-gold fl-button-small'
@@ -90,26 +90,26 @@ context:
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-gold'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-gold fl-button-large'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-gold'
             label: "Disabled Button"
             link: "#"
             external: false
             disabled: true
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
   main_grid_square:
     columns:
       - name: "Primary"
@@ -119,19 +119,19 @@ context:
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'fl-button-square'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'fl-button-large fl-button-square'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
       - name: "Secondary"
         buttons:
           - theme_class: 'button-secondary fl-button-small fl-button-square'
@@ -139,19 +139,19 @@ context:
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-secondary fl-button-square'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
           - theme_class: 'button-secondary fl-button-large fl-button-square'
             label: "Button"
             link: "#"
             external: false
             icon_name: 'forward'
-            icon_position: 'right'
+            icon_position: 'after'
   stacked:
     orientation: stacked
     buttons:

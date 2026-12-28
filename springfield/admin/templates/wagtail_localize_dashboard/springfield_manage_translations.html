@@ -1,0 +1,21 @@
+{% extends "wagtail_localize_dashboard/manage.html" %}
+
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
+
+{% load i18n %}
+
+{% block listing %}
+    {% if show_select_all_except_aliases %}
+        {# Not a data-bulk-action-select-all-checkbox: wagtailadmin-except-aliases-checkbox.js ticks the row checkboxes itself. #}
+        <p class="select-all-except-aliases">
+            <input type="checkbox" name="select_all_except_aliases" id="select-all-except-aliases">
+            <label for="select-all-except-aliases">{% trans "Select all except aliases" %}</label>
+        </p>
+    {% endif %}
+    {{ block.super }}
+{% endblock %}

@@ -143,6 +143,7 @@ python manage.py dumpdata \
     product_details.ProductDetailsFile \
     wagtailredirects.Redirect \
     wagtaildocs.Document \
+    wagtailmedia.Media \
     wagtailembeds.Embed \
     wagtailimages.Image \
     wagtailadmin.Admin \
@@ -189,6 +190,7 @@ python manage.py dumpdata \
     cms.ReferralHubPage \
     cms.ReferralGetFirefoxPage \
     cms.ShareFirefoxPage \
+    cms.FlareDocsIndexPage \
     cms.BannerSnippet \
     cms.PreFooterCTAFormSnippet \
     cms.PreFooterCTASnippet \
@@ -199,6 +201,7 @@ python manage.py dumpdata \
     cms.PencilBannerSnippet \
     cms.QRCodeSnippet \
     cms.ScrollToSeeMoreSnippet \
+    cms.SyncedBlockSnippet \
     cms.NavigationSnippet \
     cms.PartnerRepack \
     cms.PencilBannerPlacement \

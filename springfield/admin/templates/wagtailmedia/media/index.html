@@ -1,0 +1,18 @@
+{% extends "wagtailmedia/media/index.html" %}
+
+{% comment %} SKIP LICENSE INSERTION {% endcomment %}
+{% comment %}
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+{% endcomment %}
+
+{% comment %}
+Leaves out wagtailmedia's "Add audio" button. The media library only takes WebM videos.
+{% endcomment %}
+
+{% load i18n wagtailadmin_tags %}
+
+{% block add_actions %}
+  <a class="button button--icon bicolor" href="{% url 'wagtailmedia:add' 'video' %}">{% icon name="plus" wrapped=1 %}{% trans "Add video" %}</a>
+{% endblock %}

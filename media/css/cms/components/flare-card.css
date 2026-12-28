@@ -198,6 +198,28 @@ Basic Card
     margin-block-end: 0;
 }
 
+.fl-card
+    .fl-card-content
+    > p:has(
+        + :is(p:not(:empty), ul, ol),
+        + p:empty + :is(p:not(:empty), ul, ol)
+    ) {
+    margin-block-end: 0;
+}
+
+.fl-card .fl-card-content > p:empty {
+    display: none;
+}
+
+.fl-card .fl-card-content > :is(ul, ol) li {
+    line-height: 1.4;
+    margin-block-end: var(--token-spacing-xs);
+}
+
+.fl-card .fl-card-content > :is(ul, ol) li:last-child {
+    margin-block-end: 0;
+}
+
 .fl-card .fl-card-content .fl-heading-group {
     display: flex;
     flex-direction: column;
@@ -206,8 +228,6 @@ Basic Card
 }
 
 .fl-card:not(.fl-card-filled) .fl-heading {
-    font-size: var(--fl-theme-font-size-heading-xs);
-    font-variation-settings: unset;
     line-height: 1.1;
 }
 
@@ -217,6 +237,11 @@ Basic Card
     font-size: var(--fl-theme-label-xs);
     font-weight: var(--token-font-weight-medium);
     margin-block-end: 0;
+
+    @container style(--lang-supports-uppercase: true) {
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+    }
 }
 
 .fl-card:not(.fl-card-filled) {
@@ -300,7 +325,7 @@ Filled Card variant
 
 .fl-card.fl-card-filled .fl-heading {
     color: var(--token-color-black-4);
-    font-family: var(--fl-theme-font-family-headline);
+    font-family: var(--fl-theme-heading-font-family);
     font-weight: var(--token-font-weight-semibold);
     letter-spacing: -0.01em;
     line-height: 1.05;
@@ -512,6 +537,43 @@ Card media containers
     object-fit: cover;
 }
 
+/* "Smallest image" grids resize videos and animations instead of cropping
+   them, so their controls stay visible. flare-card-grid-media.es6.js moves an
+   editor-chosen ratio into --fl-video-aspect-ratio. */
+.fl-card-grid[data-media-alignment='smallest'] .fl-card-top-media .fl-video {
+    aspect-ratio: var(--fl-video-aspect-ratio, 17 / 20);
+}
+
+@media (--viewport-sm-up) {
+    .fl-card-grid[data-media-alignment='smallest']
+        .fl-card-top-media
+        .fl-video {
+        aspect-ratio: var(--fl-card-media-aspect-ratio);
+    }
+
+    .fl-card-grid[data-media-aspect-ratio] .fl-card-top-media {
+        align-content: end;
+        aspect-ratio: var(--fl-card-media-aspect-ratio);
+        display: grid;
+    }
+
+    .fl-card-grid[data-media-alignment='smallest'] .fl-card-top-media {
+        align-content: center;
+        border-radius: var(--token-border-radius-sm);
+        overflow: hidden;
+    }
+
+    .fl-card-grid[data-media-alignment='smallest']
+        .fl-card-top-media
+        .image-variants-display
+        img {
+        aspect-ratio: var(--fl-card-media-aspect-ratio);
+        block-size: auto;
+        object-fit: cover;
+        object-position: var(--focal-point, center);
+    }
+}
+
 /* Outline/filled cards: break out of padding, clip to top card corners only. */
 .fl-card.fl-card-outline
     .fl-card-top-media:not(:has(.fl-card-media-pictogram)) {
@@ -677,9 +739,6 @@ Step Cards List - With Kit variant
 }
 
 .fl-step-card .fl-heading {
-    font-size: var(--token-font-size-md);
-    font-variation-settings: unset;
-    font-weight: var(--token-font-weight-semibold);
     letter-spacing: 0;
     line-height: 1.1;
     margin: 0;

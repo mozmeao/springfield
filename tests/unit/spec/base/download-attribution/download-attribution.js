@@ -502,13 +502,13 @@ describe('download-attribution.js', function () {
         const winStageUrl =
             'https://bouncer-bouncer.stage.mozaws.net/?product=firefox-latest-ssl&os=win&lang=en-US';
         const winGCPStageUrl =
-            'https://stage.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US';
+            'https://stage.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US';
         const win64StageUrl =
             'https://bouncer-bouncer.stage.mozaws.net/?product=firefox-latest-ssl&os=win64&lang=en-US';
         const winDevUrl =
-            'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US';
+            'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US';
         const win64DevUrl =
-            'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win64&lang=en-US';
+            'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win64&lang=en-US';
         const macOSNightlyUrl =
             'https://download.mozilla.org/?product=firefox-nightly-latest&os=osx&lang=en-US';
         const macOSBetaUrl =
@@ -596,7 +596,7 @@ describe('download-attribution.js', function () {
                     .getElementById('link-gcp-stage-transitional')
                     .getAttribute('data-direct-link')
             ).toEqual(
-                'https://stage.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
+                'https://stage.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
             );
 
             // dev download links
@@ -605,15 +605,15 @@ describe('download-attribution.js', function () {
                     .getElementById('link-dev-transitional')
                     .getAttribute('data-direct-link')
             ).toEqual(
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
             );
             expect(document.getElementById('link-dev-direct-win').href).toEqual(
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
             );
             expect(
                 document.getElementById('link-dev-direct-win64').href
             ).toEqual(
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win64&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win64&lang=en-US&attribution_code=test-code&attribution_sig=test-sig'
             );
 
             // macOS links
@@ -705,6 +705,37 @@ describe('download-attribution.js', function () {
                     params
                 )
             ).toEqual(expectedUrl);
+        });
+
+        it('should not stack a second pair when applied again', function () {
+            const once = Mozilla.DownloadAttribution.appendToDownloadURL(
+                originalUrl,
+                params
+            );
+            expect(
+                Mozilla.DownloadAttribution.appendToDownloadURL(once, params)
+            ).toEqual(expectedUrl);
+        });
+
+        it('should replace an older pair with the current one', function () {
+            const stale = Mozilla.DownloadAttribution.appendToDownloadURL(
+                originalUrl,
+                { attribution_code: 'old', attribution_sig: 'old-sig' }
+            );
+            expect(
+                Mozilla.DownloadAttribution.appendToDownloadURL(stale, params)
+            ).toEqual(expectedUrl);
+        });
+
+        it('should keep parameters that come after an existing pair', function () {
+            expect(
+                Mozilla.DownloadAttribution.appendToDownloadURL(
+                    'https://download.mozilla.org/?attribution_code=old&attribution_sig=old-sig&product=firefox-stub',
+                    params
+                )
+            ).toEqual(
+                `https://download.mozilla.org/?product=firefox-stub&attribution_code=${params.attribution_code}&attribution_sig=${params.attribution_sig}`
+            );
         });
     });
 
@@ -958,9 +989,9 @@ describe('download-attribution.js', function () {
             const win64StageUrl =
                 'https://bouncer-bouncer.stage.mozaws.net/?product=firefox-latest-ssl&os=win64&lang=en-US&attribution_code=test-code&attribution_sig=test-sig';
             const winDevUrl =
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig';
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US&attribution_code=test-code&attribution_sig=test-sig';
             const win64DevUrl =
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win64&lang=en-US&attribution_code=test-code&attribution_sig=test-sig';
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win64&lang=en-US&attribution_code=test-code&attribution_sig=test-sig';
             const macOSNightlyUrl =
                 'https://download.mozilla.org/?product=firefox-nightly-latest&os=osx&lang=en-US&attribution_code=test-code&attribution_sig=test-sig';
             const macOSBetaUrl =
@@ -1050,15 +1081,15 @@ describe('download-attribution.js', function () {
                     .getElementById('link-dev-transitional')
                     .getAttribute('data-direct-link')
             ).toEqual(
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US'
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US'
             );
             expect(document.getElementById('link-dev-direct-win').href).toEqual(
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win&lang=en-US'
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win&lang=en-US'
             );
             expect(
                 document.getElementById('link-dev-direct-win64').href
             ).toEqual(
-                'https://dev.bouncer.nonprod.webservices.mozgcp.net/?product=firefox-latest-ssl&os=win64&lang=en-US'
+                'https://dev.download.allizom.org/?product=firefox-latest-ssl&os=win64&lang=en-US'
             );
 
             // macOS links cleaned

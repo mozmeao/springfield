@@ -40,7 +40,14 @@ if (typeof window.Mozilla === 'undefined') {
      */
     MobileAttribution.getCampaign = function (html, search) {
         var urlMatch = (search || '').match(/[?&]utm_campaign=([^&]+)/);
-        var urlCampaign = urlMatch ? decodeURIComponent(urlMatch[1]) : null;
+        var urlCampaign = null;
+        if (urlMatch) {
+            try {
+                urlCampaign = decodeURIComponent(urlMatch[1]);
+            } catch (e) {
+                // A malformed value such as "%" falls through to the page's campaign.
+            }
+        }
 
         return (
             html.getAttribute('data-stub-attribution-campaign-force') ||
@@ -121,6 +128,25 @@ if (typeof window.Mozilla === 'undefined') {
     };
 
     /**
+     * Point the Play Store badges at `campaign`, keeping each badge's package
+     * id, so a campaign forwarded in the URL (e.g. by the /browsers/mobile/app/
+     * redirect) reaches the Play Store referrer.
+     */
+    MobileAttribution.rewriteAndroidStoreBadges = function (root, campaign) {
+        var badges = root.querySelectorAll('.fl-store-button-android');
+        for (var i = 0; i < badges.length; i++) {
+            var idMatch = (badges[i].getAttribute('href') || '').match(
+                /[?&]id=([^&]+)/
+            );
+            var packageId = idMatch ? decodeURIComponent(idMatch[1]) : null;
+            badges[i].setAttribute(
+                'href',
+                MobileAttribution.getStoreUrl(campaign, true, null, packageId)
+            );
+        }
+    };
+
+    /**
      * Fire the download event on click and let the browser follow the href,
      * matching the shared .ga-product-download handler in
      * datalayer-productdownload-init.es6.js. These CTAs don't carry that
@@ -156,8 +182,25 @@ if (typeof window.Mozilla === 'undefined') {
             MobileAttribution.getCampaign(html, window.location.search) ||
             DEFAULT_CAMPAIGN;
 
-        var storeUrl = MobileAttribution.getStoreUrl(campaign, isAndroid);
+        var androidDownloadOptionsUrl = html.getAttribute(
+            'data-android-download-options-url'
+        );
+        var storeUrl =
+            isAndroid && androidDownloadOptionsUrl
+                ? androidDownloadOptionsUrl +
+                  '?utm_campaign=' +
+                  encodeURIComponent(campaign)
+                : MobileAttribution.getStoreUrl(campaign, isAndroid);
         MobileAttribution.rewriteLinks(document, storeUrl);
+
+        // Only a URL campaign replaces the campaign the server rendered.
+        if (
+            isAndroid &&
+            androidDownloadOptionsUrl &&
+            /[?&]utm_campaign=/.test(window.location.search)
+        ) {
+            MobileAttribution.rewriteAndroidStoreBadges(document, campaign);
+        }
     };
 
     Mozilla.MobileAttribution = MobileAttribution;

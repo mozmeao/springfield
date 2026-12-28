@@ -36,6 +36,10 @@ from lib.l10n_utils.templatetags.fluent import (
             "some string with disallowed attrs <a>test</a>",
         ),
         ("String with no markup in it", "String with no markup in it"),
+        (
+            'Firefox ESR\u200f <a href="https://www.mozilla.org/">می\u200cخواهید</a>',
+            'Firefox ESR\u200f <a href="https://www.mozilla.org/">می\u200cخواهید</a>',
+        ),
     ),
     ids=[
         "Tag test, no changes expected via sanitization",
@@ -43,6 +47,7 @@ from lib.l10n_utils.templatetags.fluent import (
         "Proof that script tags are dropped entirely",
         "Proof that disallowed attrs are stripped",
         "String with no markup in it",
+        "Right-to-left mark and zero-width non-joiner are kept",
     ],
 )
 @patch("lib.l10n_utils.templatetags.fluent.fluent.translate")

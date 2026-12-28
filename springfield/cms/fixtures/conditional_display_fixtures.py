@@ -18,18 +18,18 @@ def get_bind_to_uitour_section() -> dict:
             },
             "heading": {
                 "superheading_text": "",
-                "heading_text": '<p data-block-key="cduith1">Bound to UI Tour</p>',
+                "heading_text": '<p data-block-key="cduith1">Bound to UI Tour — shows only when its UI Tour button is available</p>',
                 "subheading_text": "",
             },
             "content": [],
-            "cta": [
+            "buttons": [
                 {
                     "type": "uitour_button",
                     "value": {
                         "settings": {
                             "theme": "",
                             "icon": "open-tabs",
-                            "icon_position": "right",
+                            "icon_position": "after",
                             "analytics_id": "cduit001-0000-0000-0000-000000000010",
                         },
                         "button_type": "open_new_tab",

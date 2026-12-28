@@ -34,12 +34,10 @@
     text-decoration: underline;
 }
 
-.fl-resources-column .fl-heading-xs {
+.fl-resources-column .fl-heading-sm {
     border-block-end: 1px solid var(--fl-subtle-border-color);
 }
 
-.fl-resources-column .fl-heading-2xs {
-    font-size: var(
-        --token-font-size-lg
-    ); /* system deviation to force 18px size at all sizes */
+.fl-resources-column .fl-heading-xs {
+    font-size: var(--token-heading-font-size-minus-7);
 }

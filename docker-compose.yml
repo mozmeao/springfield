@@ -1,3 +1,6 @@
+# `make pull` fetches the last pushed images, and `cache_from` lets BuildKit reuse their layers.
+# Inline cache holds only a target's final layers, so each service lists every stage image it
+# builds on.
 services:
   # Run webpack-dev-server and compile static assets.
   #
@@ -7,6 +10,11 @@ services:
     build:
       context: .
       target: assets
+      cache_from:
+        - mozmeao/springfield_build:latest
+        - mozmeao/springfield_assets:latest
+      cache_to:
+        - type=inline
     image: mozmeao/springfield_assets:${GIT_COMMIT:-latest}
     platform: linux/amd64
     command: npm run watch
@@ -25,6 +33,15 @@ services:
     build:
       context: .
       target: devapp
+      args:
+        GIT_SHA: ${GIT_COMMIT:-latest}
+        APT_REFRESH_WEEK: ${APT_REFRESH_WEEK:-local}
+      cache_from:
+        - mozmeao/springfield_build:latest
+        - mozmeao/springfield_assets:latest
+        - mozmeao/springfield_test:latest
+      cache_to:
+        - type=inline
     image: mozmeao/springfield_test:${GIT_COMMIT:-latest}
     platform: linux/amd64
     tty: true
@@ -103,6 +120,9 @@ services:
   test-image:
     image: mozmeao/springfield_test:${GIT_COMMIT:-latest}
     env_file: docker/envfiles/test.env
+    environment:
+      # Passed through from CI, which uses it to skip `slow` tests on PR pushes.
+      - PYTEST_ADDOPTS
 
   # the django app
   release:
@@ -111,6 +131,13 @@ services:
       target: release
       args:
         GIT_SHA: ${GIT_COMMIT:-latest}
+        APT_REFRESH_WEEK: ${APT_REFRESH_WEEK:-local}
+      cache_from:
+        - mozmeao/springfield_build:latest
+        - mozmeao/springfield_assets:latest
+        - mozmeao/springfield:latest
+      cache_to:
+        - type=inline
     image: mozmeao/springfield:${GIT_COMMIT:-latest}
     platform: linux/amd64
 
@@ -136,7 +163,7 @@ services:
       - ./l10n/:/app/l10n:delegated
 
   playwright-visual-regression:
-    image: mcr.microsoft.com/playwright:v1.63.0-noble
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
     platform: linux/amd64
     network_mode: host
     working_dir: /app/tests/playwright
@@ -148,7 +175,7 @@ services:
     command: sh -c "npm install && npx playwright test --config playwright.visual-regression.config.js"
 
   playwright-visual-regression-ui:
-    image: mcr.microsoft.com/playwright:v1.63.0-noble
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
     platform: linux/amd64
     network_mode: host
     working_dir: /app/tests/playwright
@@ -160,7 +187,7 @@ services:
     command: sh -c "npm install && npx playwright test --config playwright.visual-regression.config.js --ui --ui-host=0.0.0.0 --ui-port=8085"
 
   playwright-update-snapshots:
-    image: mcr.microsoft.com/playwright:v1.63.0-noble
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
     platform: linux/amd64
     network_mode: host
     working_dir: /app/tests/playwright
@@ -175,14 +202,11 @@ services:
     build:
       context: .
       target: python-builder
+      cache_from:
+        - mozmeao/springfield_build:latest
+      cache_to:
+        - type=inline
     image: mozmeao/springfield_build:${GIT_COMMIT:-latest}
-    platform: linux/amd64
-
-  app-base:
-    build:
-      context: .
-      target: app-base
-    image: mozmeao/springfield_code:${GIT_COMMIT:-latest}
     platform: linux/amd64
 
   # Python dependency management

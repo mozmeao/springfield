@@ -4,11 +4,12 @@
  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #}
 
-{% set heading_level = "h" ~ block_level if block_level else "h2" %}
+{# The block has no heading of its own, so slide titles sit a level below the block. #}
+{% set heading_level = "h" ~ (block_level + 1) if block_level else "h2" %}
 
 <include:conditional-display
   condition_settings="{{ value.settings.show_to }}">
-  <section class="fl-section">
+  <section class="fl-section" {% if value.settings.anchor_id %}id="{{ value.settings.anchor_id }}"{% endif %}>
     <div class="fl-section-container">
       <div class="fl-sliding-carousel" data-js="fl-sliding-carousel">
 
@@ -31,7 +32,7 @@
                     {{ heading.superheading_text|richtext|remove_p_tag }}
                   </span>
                 {% endif %}
-                <{{ heading_level }} class="fl-sliding-carousel-heading-text fl-heading fl-heading-size-4">
+                <{{ heading_level }} class="fl-sliding-carousel-heading-text fl-heading fl-heading-sm fl-scale-regular">
                   {{ heading.heading_text|richtext|remove_p_tag }}
                 </{{ heading_level }}>
                 {% if heading.subheading_text %}

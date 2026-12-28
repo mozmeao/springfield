@@ -36,7 +36,7 @@ def get_pictogram_card_variants() -> list[dict]:
                     "type": "heading",
                     "value": {
                         "superheading_text": "",
-                        "heading_text": '<p data-block-key="2026sc1h">Pictogram Card 2026</p>',
+                        "heading_text": '<p data-block-key="2026sc1h">Pictogram Card</p>',
                         "subheading_text": "",
                     },
                     "id": "2026sc01-0001-0000-0000-000000000001",
@@ -48,13 +48,13 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "content",
-                    "value": '<p data-block-key="2026sc1c">Without superheading, primary button.'
+                    "value": '<p data-block-key="2026sc1c">Filled variant, centered, with a pictogram and a primary button.'
                     " Switch to Dark Mode to see the alternative image.</p>",
                     "id": "2026sc01-0001-0000-0000-000000000003",
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["primary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["primary"]], "supporting_text": ""},
                     "id": "2026sc01-0001-0000-0000-000000000004",
                 },
             ],
@@ -84,7 +84,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "supporting_text": ""},
                     "id": "2026sc01-0002-0000-0000-000000000004",
                 },
             ],
@@ -114,7 +114,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "supporting_text": ""},
                     "id": "2026sc01-0003-0000-0000-000000000004",
                 },
             ],
@@ -144,7 +144,7 @@ def get_pictogram_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "supporting_text": ""},
                     "id": "2026sc01-0004-0000-0000-000000000004",
                 },
             ],
@@ -253,19 +253,20 @@ def get_illustration_card_variants() -> list[dict]:
                     "type": "heading",
                     "value": {
                         "superheading_text": "",
-                        "heading_text": '<p data-block-key="2026ic1h">Illustration Card 2026</p>',
+                        "heading_text": '<p data-block-key="2026ic1h">Illustration Card</p>',
                         "subheading_text": "",
                     },
                     "id": "2026ic01-0001-0000-0000-000000000003",
                 },
                 {
                     "type": "content",
-                    "value": '<p data-block-key="2026ic1c">Without eyebrow, link button. Switch to Dark Mode to see the alternative image.</p>',
+                    "value": '<p data-block-key="2026ic1c">Default variant with the image on top, a headline, and a link button.'
+                    " Switch to Dark Mode to see the alternative image.</p>",
                     "id": "2026ic01-0001-0000-0000-000000000004",
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "supporting_text": ""},
                     "id": "2026ic01-0001-0000-0000-000000000005",
                 },
             ],
@@ -297,7 +298,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "supporting_text": ""},
                     "id": "2026ic01-0002-0000-0000-000000000005",
                 },
             ],
@@ -329,7 +330,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "supporting_text": ""},
                     "id": "2026ic01-0003-0000-0000-000000000004",
                 },
             ],
@@ -361,7 +362,7 @@ def get_illustration_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "supporting_text": ""},
                     "id": "2026ic01-0004-0000-0000-000000000004",
                 },
             ],
@@ -394,6 +395,14 @@ def get_illustration_cards_sections() -> list[dict]:
                 cards_list(cards=cards, block_id="2026ics1-0000-0000-0000-000000000002"),
             ],
             section_id="2026is01-0000-0000-0000-000000000002",
+        ),
+        section(
+            heading_text="Illustration Cards - Smallest Image Alignment",
+            subheading_text="Taller media are cropped to match the smallest one.",
+            content_blocks=[
+                cards_list(cards=cards, image_alignment="smallest", block_id="2026ics1-0000-0000-0000-000000000005"),
+            ],
+            section_id="2026is01-0000-0000-0000-000000000005",
         ),
         section(
             heading_text="Illustration Cards - Narrow Container, 2 Columns",
@@ -457,8 +466,9 @@ def get_step_card_variants() -> list[dict]:
                 "settings": {"expand_link": False},
                 "image": image_variants,
                 "eyebrow": "",
-                "headline": '<p data-block-key="2026st1h">Step Card 2026</p>',
-                "content": '<p data-block-key="2026st1c">Without eyebrow, primary button. Switch to Dark Mode to see the alternative image.</p>',
+                "headline": '<p data-block-key="2026st1h">Step Card</p>',
+                "content": '<p data-block-key="2026st1c">Steps are auto-numbered. Shows an image, a headline, and a link button.'
+                " Switch to Dark Mode to see the alternative image.</p>",
                 "buttons": [buttons["link"]],
             },
             "id": "2026st01-0000-0000-0000-000000000001",
@@ -470,7 +480,7 @@ def get_step_card_variants() -> list[dict]:
                 "image": image_variants,
                 "eyebrow": '<p data-block-key="2026st2e">Download</p>',
                 "headline": '<p data-block-key="2026st2h">Step Card with Eyebrow</p>',
-                "content": '<p data-block-key="2026st2c">With eyebrow and secondary button.</p>',
+                "content": '<p data-block-key="2026st2c">With an eyebrow above the headline and a link button.</p>',
                 "buttons": [buttons["link"]],
             },
             "id": "2026st01-0000-0000-0000-000000000002",
@@ -576,19 +586,19 @@ def get_outlined_card_variants() -> list[dict]:
                     "type": "heading",
                     "value": {
                         "superheading_text": "",
-                        "heading_text": '<p data-block-key="2026oc1h">Outlined Card 2026</p>',
+                        "heading_text": '<p data-block-key="2026oc1h">Outlined Card</p>',
                         "subheading_text": "",
                     },
                     "id": "2026oc01-0001-0000-0000-000000000001",
                 },
                 {
                     "type": "content",
-                    "value": '<p data-block-key="2026oc1c">Without pictogram, primary button.</p>',
+                    "value": '<p data-block-key="2026oc1c">Outline variant with a headline and a primary button, no pictogram.</p>',
                     "id": "2026oc01-0001-0000-0000-000000000002",
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["primary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["primary"]], "supporting_text": ""},
                     "id": "2026oc01-0001-0000-0000-000000000003",
                 },
             ],
@@ -619,7 +629,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["secondary"]], "supporting_text": ""},
                     "id": "2026oc01-0002-0000-0000-000000000004",
                 },
             ],
@@ -644,7 +654,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["ghost"]], "supporting_text": ""},
                     "id": "2026oc01-0003-0000-0000-000000000003",
                 },
             ],
@@ -674,7 +684,7 @@ def get_outlined_card_variants() -> list[dict]:
                 },
                 {
                     "type": "buttons",
-                    "value": {"spacing": "", "buttons": [buttons["link"]], "help_text": ""},
+                    "value": {"spacing": "", "buttons": [buttons["link"]], "supporting_text": ""},
                     "id": "2026oc01-0004-0000-0000-000000000004",
                 },
             ],

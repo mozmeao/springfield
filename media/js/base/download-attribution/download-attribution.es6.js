@@ -250,12 +250,10 @@ const DownloadAttribution = window.Mozilla.DownloadAttribution || {
                     link.href.indexOf(
                         'https://bouncer-bouncer.stage.mozaws.net/'
                     ) !== -1 ||
-                    link.href.indexOf(
-                        'https://stage.bouncer.nonprod.webservices.mozgcp.net'
-                    ) !== -1 ||
-                    link.href.indexOf(
-                        'https://dev.bouncer.nonprod.webservices.mozgcp.net'
-                    ) !== -1)
+                    link.href.indexOf('https://stage.download.allizom.org') !==
+                        -1 ||
+                    link.href.indexOf('https://dev.download.allizom.org') !==
+                        -1)
             ) {
                 version = link.getAttribute('data-download-version');
 
@@ -361,6 +359,20 @@ const DownloadAttribution = window.Mozilla.DownloadAttribution || {
     appendToDownloadURL: (url, data) => {
         if (!data.attribution_code || !data.attribution_sig) {
             return url;
+        }
+
+        // Replace any pair already on the link, so applying attribution again
+        // (as pages do after re-rendering links) never stacks a second one.
+        const [origin, query] = url.split('?');
+        if (query !== undefined) {
+            const kept = query
+                .split('&')
+                .filter(
+                    (param) =>
+                        param.indexOf('attribution_code=') !== 0 &&
+                        param.indexOf('attribution_sig=') !== 0
+                );
+            url = kept.length ? `${origin}?${kept.join('&')}` : origin;
         }
 
         // append download attribution query params.

@@ -6,6 +6,34 @@ import pytest
 
 from springfield.base.sanitization import sanitize_html, strip_all_tags
 
+KEPT_FORMAT_CHARACTERS = [
+    pytest.param("\u200b", id="U+200B-zero-width-space"),
+    pytest.param("\u200c", id="U+200C-zero-width-non-joiner"),
+    pytest.param("\u200d", id="U+200D-zero-width-joiner"),
+    pytest.param("\u200e", id="U+200E-left-to-right-mark"),
+    pytest.param("\u200f", id="U+200F-right-to-left-mark"),
+    pytest.param("\u061c", id="U+061C-arabic-letter-mark"),
+    pytest.param("\u202a", id="U+202A-left-to-right-embedding"),
+    pytest.param("\u202b", id="U+202B-right-to-left-embedding"),
+    pytest.param("\u202c", id="U+202C-pop-directional-formatting"),
+    pytest.param("\u2066", id="U+2066-left-to-right-isolate"),
+    pytest.param("\u2067", id="U+2067-right-to-left-isolate"),
+    pytest.param("\u2068", id="U+2068-first-strong-isolate"),
+    pytest.param("\u2069", id="U+2069-pop-directional-isolate"),
+]
+
+STRIPPED_INVISIBLE_CHARACTERS = [
+    pytest.param("\u202d", id="U+202D-left-to-right-override"),
+    pytest.param("\u202e", id="U+202E-right-to-left-override"),
+    pytest.param("\u2060", id="U+2060-word-joiner"),
+    pytest.param("\ufe00", id="U+FE00-variation-selector-1"),
+    pytest.param("\ufeff", id="U+FEFF-zero-width-no-break-space"),
+    pytest.param("\ue000", id="U+E000-private-use"),
+    pytest.param("\U000e0100", id="U+E0100-variation-selector-17"),
+    pytest.param("\U000f0000", id="U+F0000-supplementary-private-use-a"),
+    pytest.param("\U00100000", id="U+100000-supplementary-private-use-b"),
+]
+
 
 class TestStripAllTags:
     """Tests for the strip_all_tags function."""
@@ -44,6 +72,15 @@ class TestStripAllTags:
     )
     def test_strip_all_tags(self, html, expected):
         assert strip_all_tags(html) == expected
+
+    @pytest.mark.parametrize("character", KEPT_FORMAT_CHARACTERS)
+    def test_keeps_format_character(self, character):
+        text = f"before{character}after"
+        assert strip_all_tags(f"<p>{text}</p>") == text
+
+    @pytest.mark.parametrize("character", STRIPPED_INVISIBLE_CHARACTERS)
+    def test_strips_invisible_character(self, character):
+        assert strip_all_tags(f"<p>before{character}after</p>") == "beforeafter"
 
 
 class TestSanitizeHtml:
@@ -142,6 +179,31 @@ class TestSanitizeHtml:
         allowed_attributes = {}
         assert sanitize_html(html, allowed_tags, allowed_attributes) == expected
 
+    @pytest.mark.parametrize("character", KEPT_FORMAT_CHARACTERS)
+    def test_keeps_format_character(self, character):
+        html = f'<a title="before{character}after">before{character}after</a>'
+        assert sanitize_html(html, allowed_tags={"a"}, allowed_attributes={"a": ["title"]}) == html
+
+    @pytest.mark.parametrize("character", KEPT_FORMAT_CHARACTERS)
+    def test_strips_format_character_from_machine_readable_attribute(self, character):
+        html = f'<a href="{character}https://example.com/" class="{character}button">link</a>'
+        expected = '<a href="https://example.com/" class="button">link</a>'
+        assert sanitize_html(html, allowed_tags={"a"}, allowed_attributes={"a": ["href", "class"]}) == expected
+
+    @pytest.mark.parametrize("character", STRIPPED_INVISIBLE_CHARACTERS)
+    def test_strips_invisible_character(self, character):
+        html = f'<a title="before{character}after">before{character}after</a>'
+        expected = '<a title="beforeafter">beforeafter</a>'
+        assert sanitize_html(html, allowed_tags={"a"}, allowed_attributes={"a": ["title"]}) == expected
+
+    def test_strips_invisible_character_written_as_entity(self):
+        assert sanitize_html("before&#x202e;after", allowed_tags={"a"}, allowed_attributes={}) == "beforeafter"
+
+    def test_strips_invisible_character_from_escaped_tag(self):
+        html = '<div title="before\u202eafter">text</div>'
+        expected = '&lt;div title="beforeafter"&gt;text&lt;/div&gt;'
+        assert sanitize_html(html, allowed_tags={"a"}, allowed_attributes={}) == expected
+
 
 class TestUrlSchemeValidation:
     """Tests for URL scheme validation (XSS prevention)."""
@@ -160,14 +222,31 @@ class TestUrlSchemeValidation:
             ('<a href="data:text/html,<script>alert(1)</script>">xss</a>', "<a>xss</a>"),
             # vbscript: URLs should be stripped
             ('<a href="vbscript:msgbox(1)">click</a>', "<a>click</a>"),
+            # An invisible character can't hide a javascript: scheme from the check
+            ('<a href="java\u202escript:alert(1)">click</a>', "<a>click</a>"),
             # Valid URLs should pass through
             ('<a href="https://example.com">safe</a>', '<a href="https://example.com">safe</a>'),
             ('<a href="http://example.com">safe</a>', '<a href="http://example.com">safe</a>'),
             ('<a href="mailto:test@example.com">email</a>', '<a href="mailto:test@example.com">email</a>'),
             ('<a href="tel:+1234567890">call</a>', '<a href="tel:+1234567890">call</a>'),
+            # Relative and fragment URLs should pass through
+            ('<a href="/en-US/">rel</a>', '<a href="/en-US/">rel</a>'),
+            ('<a href="#x">frag</a>', '<a href="#x">frag</a>'),
+            # Every URL attribute in _URL_POLICY keeps a safe URL
+            (
+                '<img srcset="https://a.example/1.png 1x, https://a.example/2.png 2x">',
+                '<img srcset="https://a.example/1.png 1x, https://a.example/2.png 2x">',
+            ),
+            ('<video poster="https://a.example/p.png"></video>', '<video poster="https://a.example/p.png"></video>'),
+            (
+                '<video src="https://a.example/v.mp4"><source src="https://a.example/v.webm"></video>',
+                '<video src="https://a.example/v.mp4"><source src="https://a.example/v.webm"></video>',
+            ),
+            # ...and strips an unsafe one
+            ('<img srcset="javascript:alert(1) 1x">', "<img>"),
         ],
     )
     def test_url_scheme_validation(self, html, expected):
-        allowed_tags = {"a", "img"}
-        allowed_attributes = {"a": ["href"], "img": ["src"]}
+        allowed_tags = {"a", "img", "video", "source"}
+        allowed_attributes = {"a": ["href"], "img": ["src", "srcset"], "video": ["src", "poster"], "source": ["src"]}
         assert sanitize_html(html, allowed_tags, allowed_attributes) == expected

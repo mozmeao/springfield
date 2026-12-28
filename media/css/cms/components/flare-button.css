@@ -19,7 +19,6 @@ Button - Flare Design System Buttons
     --button-bg-color-disabled: var(--token-color-soft-purple-2);
     --button-border-color-disabled: var(--button-bg-color-disabled);
     --button-text-color-disabled: var(--token-color-link-purple);
-    --button-color-focus-outline: var(--token-color-light-purple);
     --button-font-size: var(--fl-theme-font-size-body-sm);
     --button-icon-size: var(--token-spacing-lg);
 }
@@ -128,7 +127,6 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
 
 .fl-button.button-link:focus-visible {
     color: var(--button-text-color-hover);
-    outline: none;
     text-decoration: none;
 }
 
@@ -375,7 +373,8 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
     > *:not(
         .fl-set-as-default-dialog,
         .fl-qr-code-modal-wrapper,
-        .fl-video-modal-wrapper
+        .fl-video-modal-wrapper,
+        .fl-android-download-options
     ) {
     display: inline-flex;
 }
@@ -437,10 +436,19 @@ I propose we move to "Filled (Primary)", "Outline (Secondary)", and
 }
 
 .fl-tiny-icon-button {
+    aspect-ratio: 1;
     background: transparent;
+    block-size: 1em;
     color: var(--fl-theme-color-link);
+    line-height: 1;
     margin: 0;
     padding: 0;
+    vertical-align: middle;
+}
+
+/* This is handled in the button to help avoid extra space in the focus ring. */
+.fl-tiny-icon-button > .fl-icon {
+    vertical-align: unset;
 }
 
 .fl-tiny-icon-button:hover,
@@ -488,26 +496,9 @@ Copy-to-Clipboard Button
 Button row
 ===================================================================== */
 
-.fl-button-row-help-text {
+.fl-button-row-supporting-text {
     margin-block: var(--token-spacing-md);
     margin-inline: auto;
     max-inline-size: var(--token-width-desktop-content);
     text-align: center;
-}
-
-.fl-button-row-help-text ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--token-spacing-lg);
-    inline-size: 100%;
-    justify-content: center;
-    list-style-position: inside;
-    margin-inline-start: 0;
-    padding-inline: var(--token-spacing-lg);
-}
-
-.fl-button-row-help-text li {
-    flex: 0 1 auto;
-    margin: 0;
-    max-inline-size: 200px;
 }

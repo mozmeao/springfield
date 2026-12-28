@@ -37,6 +37,8 @@ Code here is read far more often than it is written. Optimise every change for t
 
 **Names carry the meaning.** Every function, method, variable and template variable gets a full, descriptive name: no single letters (`n`, `i`), no abbreviations (`rt_soup` should be `rich_text_soup`). Reserve a leading underscore for genuinely private class or module members — module-level helpers in migrations, fixtures and tests get plain descriptive names. Avoid names that shadow stdlib modules (an `html` argument sitting next to `import html`). If a comment is needed to explain what something is, rename it instead.
 
+**Function and method names start with a verb, and the verb tells a query from a command.** A reader should know from the name alone whether calling it can change anything. A function that only reads its arguments and returns something derived from them is a query: `get_` (`get_youtube_video_id`), `is_`/`has_` for a boolean, `build_` for a new unsaved object. A function that changes state — writes to the database or storage, calls a network service, mutates its arguments or a shared object such as the request — names that action: `create_`, `get_or_create_`, `download_`, `save_`, `set_`, `start_`. Never give a state-changing function a query's name: `poster_image(value)` that downloads and stores a thumbnail should be `get_or_create_poster(value)`. Framework hooks (`clean`, `save`, `get_context`) keep the names the framework calls them by.
+
 **Docstrings say what and why, briefly.** A docstring covers what the function does, its purpose, and anything a caller must know (e.g. "runs in its own transaction so a failure rolls back cleanly"). Leave out implementation history, justification of the design, and descriptions of what other functions do with the result.
 
 **Comments are for genuinely non-obvious logic.** Delete comments that restate the code. Keep the ones that explain a decision a reader would otherwise second-guess.
@@ -44,6 +46,12 @@ Code here is read far more often than it is written. Optimise every change for t
 **Comments and docstrings must stand on their own.** Never reference anything outside the code: spec or plan documents, requirement labels (`R5`), ticket IDs, "the design says…". Those go stale the moment the document moves and mean nothing to someone reading only this file.
 
 **Don't fragment linear logic into many small helpers.** A reader should be able to follow the logic from the code entity that orchestrates it. Functions should have simple and explicit contracts, perform specialized actions and return meaningful objects. By following the main entry point, the reader should be able to glace the key actions involved in the logic by reading the fuctions that get called and the objects exchanged by them.
+
+**Avoid arguments that significantly change methods behavior.** When one caller needs a shared method to behave differently, consider adding a new method with a name that makes it explicit that it is a different use case. If a docstring has to explain what shape an argument takes or what it overrides, the argument is in the wrong place. When in doubt about fagmenting the logic into too many small methods or keeping everything together in a long one with multiple conditions, evaluate if the code can be read in logical units grouped by use cases and context.
+
+**Prefer returning a single value in methods.** A function should return a single value described by its name. Only return tuples when the values compose a logical unit that is only used as such. Prefer `NamedTuple`s when returning multiple values.
+
+**Add type annotations.** Functions and methods you add or change get parameter and return type annotations. Leave untouched signatures alone.
 
 **Never describe code that no longer exists.** After a refactor, re-read the docstrings and comments you touched and strip references to the previous shape of the code. Prefer deleting an obsolete comment, branch or test over leaving it beside its replacement.
 
@@ -78,6 +86,8 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **Tests describe the code as it is now.** Assert what the code does; never assert that removed behaviour is absent ("the count badge is no longer rendered", "field X is gone"). A negative assertion about history passes forever while documenting nothing, and the next reader has no context for what was removed. When a change makes a test describe behaviour that no longer exists, rewrite it to the new behaviour or delete it.
 
+**Don't test what a definition declares.** A test that reads a settings value from the implementation of a framework's entity only restates the definition. A Block/Field/View's `label`, `help_text`, `default`, `choices`, etc, are properties handled by the framework. The test passes whenever the definition and the test say the same thing.
+
 **Each test builds only the data it needs.** Write a small pytest fixture with the minimal objects under test. The shared page fixtures in `springfield/cms/fixtures/` are reserved for tests that render a full page and assert on the resulting HTML — a test of a model helper, a validation rule or a block value should not pull in topics, tags, images and every block type.
 
 **Keep assertions where they are rendered.** All content checks for one rendered element (href, classes, data attributes, children) belong inside the single test that renders it, not behind `_get_element(soup)` helpers. Separate test functions are for orthogonal concerns. Where the same component is asserted across many tests, use and extend the shared module-level `assert_*` helpers (see `springfield/cms/tests/test_blocks.py`) rather than adding private per-file ones.
@@ -86,7 +96,23 @@ Pass `--reuse-db` on every local `pytest` run — creating the test DB replays s
 
 **Assertions are explicit.** Expected values come from the fixture data, never hardcoded content text (headings, labels, URLs); only strings the code itself generates (CSS classes, analytics-ID suffixes) are written literally. Don't rebuild expected values with the same logic as the code under test. Call `assert_*` helpers with keyword arguments.
 
+**Values being asserted are explicit.** Keep `assert` statements relatively simple. If the expected or actual value involves a long or complex calculation, then extract it into a variable above the assertion. There must be enough context to easily understand what an expected value represents. Prefer multiple assertions over a single assertion on an iterable, except for iterables with simple elements, like literals or well named variables.
+
 **Extend before adding.** Prefer adding a case to an existing fixture and updating its tests over creating new fixtures and test functions for the same component.
+
+**Tests go where the code's tests already are.** Look for test files that already exist for that code. Don't start a per-feature test file. Before adding an end-to-end test, check whether an existing unit test already covers it.
+
+**Don't commit tests for migrations.** Test a migration's own helper functions with doctests in the migration file, so they're deleted along with the migration. CI doesn't run doctests, so run them with `pytest --doctest-modules <migration file>`. Check the migration against a database locally before merging, and keep those tests out of the commit. The older migration tests in `springfield/cms/tests/` predate this rule and aren't a pattern to follow.
+
+**A test that something is left out first shows it exists.** Assert the precondition (the page exists and is live, or is listed before the change) before asserting it's excluded, so the test can't pass on an empty fixture.
+
+**Follow instructions on "Writing Code" for test helpers.** In particular, the rules about functions: function and method names start with a verb; functions should have simple and explicit contracts, perform specialized actions and return meaningful objects; a function should return a single value described by its name.
+
+**It must be obvious what use case a test parameter represents.** Do not fragment fixtures into small helpers if it obscures the end test entity. Fixtures and helper functions which represent objects must name that type of object, rather than just the state it is in.
+
+**Use BeautifulSoup for HTML parsing rather than regex.** When parsing HTML in tests, use the `BeautifulSoup` package rather than regex or basic string parsing (e.g. `rsplit`). Additionally, prefer `BeautifulSoup`'s `select_one` and `select` functions over `find`.
+
+**Mark query-count tests that render placeholder images.** In tests, the shared placeholder images from `get_placeholder_images()` skip the rendition pre-generation `SpringfieldImage.save()` does, so rendering one inserts its renditions during the render. A `django_assert_num_queries` or `django_assert_max_num_queries` block that renders a placeholder would count those inserts, which production never makes. Mark such tests `@pytest.mark.pregenerated_renditions` to keep pre-generation on.
 
 ### Page fixtures
 
@@ -104,6 +130,16 @@ When working on a feature or fix, work on a dedicated branch whose name is prefi
 When the work comes from a Jira ticket instead, prefix the branch with the ticket ID, turning "WT-1891" and "Image tags" into "WT-1891-image-tags", and read the ticket at <https://mozilla-hub.atlassian.net/browse/TICKET_ID>.
 
 Always offer to run the tests after the work appears to be complete.
+
+## Writing Prose
+
+Applies to everything written for a person: replies, PR descriptions and comments, tickets, team-context pages, docstrings. A reader should understand each sentence on the first pass.
+
+**Don't stack possessives or relative clauses on one subject.** "Wagtail's page chooser's own form, which the listing reuses, rejects it" makes the reader unwind three layers before reaching the verb. Name the thing, then say what it does, one fact per sentence: "The listing reuses Wagtail's page chooser form. That form rejects it." Never use "own" to tell two things apart ("the intro's own element", "Wagtail's own Usage count"); name the specific thing instead ("the `.fl-intro` element", "the Usage count Wagtail shows on the image").
+
+**Say what changes, objectively.** Describe what the code now does differently ("blog pages without translations no longer get hreflang links"), not the qualities of the change ("cleaner hreflang handling").
+
+**The comment states facts about this code, not abstract intentions.** A comment that could come from a design document ("A choice the editor makes is theirs to keep") may not specify anything a reader can act on or infer about the rules on the code. Replace it with what the code does, or what breaks without it — "Once the editor has made a choice, unticking the subtree box must not revert it."
 
 ## Commit & Pull Request Guidelines
 
@@ -196,6 +232,8 @@ closes more than one, and give the context on a cross-reference: "Follow-up to
 - Point to the pattern-library or Flare-docs demo when a changed or new block has one — e.g.
   "Pattern library at `/pattern-library/` → the new 'Sample rate' variants render as
   described." This is a manual visual check, not a CI command, so it belongs here.
+- Run every command and load every URL you put under Testing before listing it, and name
+  where its result shows up. An unchecked step costs the reviewer more than a missing one.
 - Ask plainly for a close look when you want one: "Look at this one pretty closely please, it
   changes the thanks page."
 
@@ -249,4 +287,4 @@ checks an editor could follow without reading the diff.
 ## LLM assistance
 
 * When committing code, do not list the LLM as a co-author - it is a tool, not a developer. All code committed is the responsibility of the human developer using the LLM. This is in line with <https://firefox-source-docs.mozilla.org/contributing/ai-coding.html>
-* When an agent posts replies to PR review comments on GitHub, prefix each reply with `Claude: `.
+* When an agent posts replies to PR review comments on GitHub, prefix each reply with its name - eg `Claude: ` or `Copilot:`.

@@ -5,7 +5,7 @@
 #}
 
 {% set cta_text = (block_text ~ " - " if block_text else "") ~ (button_label or "") %}
-{% set dialog_id = "qr-code-modal-" ~ value.settings.analytics_id %}
+{% set dialog_id = "qr-code-modal-" ~ value.settings.analytics_id ~ html_id_suffix %}
 
 <include:button
   extra_classes="fl-dialog-trigger"
@@ -32,8 +32,8 @@
     </button>
   </div>
   <div class="fl-qr-code-floating-content">
-    <div class="fl-qr-code-image">
-      {{ qrcode_rounded(value.url) }}
+    <div class="fl-qr-code-image" aria-hidden="true">
+      {{ qrcode_rounded_svg(value.url, 12) }}
     </div>
     {% if value.content %}
       <p>{{ value.content }}</p>

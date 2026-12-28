@@ -32,7 +32,7 @@ Card Gallery - Flare Design System Card Gallery Component
 }
 
 .fl-card-gallery .fl-heading-group {
-    margin-block-end: var(--token-layout-sm);
+    margin-block-end: var(--fl-section-heading-margin-bottom);
 }
 
 .fl-card-gallery-superheading {
@@ -171,7 +171,7 @@ Card Gallery - Flare Design System Card Gallery Component
     object-position: top left;
 }
 
-.fl-card-gallery .fl-section-cta-wrap {
+.fl-card-gallery .fl-section-buttons-wrap {
     margin-block-start: var(--token-layout-sm);
 }
 
@@ -211,7 +211,6 @@ Card Gallery - Flare Design System Card Gallery Component
 
     .fl-card-gallery-heading {
         flex-direction: row;
-        font-size: var(--fl-theme-font-size-heading-sm);
     }
 }
 

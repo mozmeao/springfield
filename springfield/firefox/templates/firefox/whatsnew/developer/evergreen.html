@@ -82,3 +82,6 @@
 
 {# Exclude stub attribution for in-product pages: issus 9620 #}
 {% block stub_attribution %}{% endblock %}
+
+{# No rate means 0 in the attribution JS, so analytics attribution never starts from this in-product page #}
+{% block stub_attribution_rate %}{% endblock %}
