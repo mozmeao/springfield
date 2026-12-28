@@ -696,7 +696,6 @@ class UploadedVideoChooserBlock(VideoChooserBlock):
 
 
 VIDEO_POSTER_HELP = "Shown before the video plays."
-ALPHA_WEBM_HELP = "A file whose name ends in -alpha.webm renders with transparency."
 
 
 class YouTubeSourceBlock(blocks.StructBlock):
@@ -748,7 +747,7 @@ class YouTubeSourceBlock(blocks.StructBlock):
 class AssetLinkSourceBlock(blocks.StructBlock):
     video_url = blocks.URLBlock(
         label="Video URL",
-        help_text=f"A link to a WebM video on assets.mozilla.net. {ALPHA_WEBM_HELP}",
+        help_text="A link to a WebM video on assets.mozilla.net. A file whose name ends in -alpha.webm renders with transparency.",
         validators=[validate_animation_url],
     )
     poster = ImageChooserBlock(label="Poster image", help_text=VIDEO_POSTER_HELP)
@@ -762,7 +761,7 @@ class AssetLinkSourceBlock(blocks.StructBlock):
 class UploadedVideoSourceBlock(blocks.StructBlock):
     video_file = UploadedVideoChooserBlock(
         label="Video file",
-        help_text=f"Choose a WebM video from Media, or upload a new one. {ALPHA_WEBM_HELP}",
+        help_text="Choose a WebM video from Media, or upload a new one. A video with transparency is detected on upload and renders with it.",
     )
     poster = ImageChooserBlock(label="Poster image", help_text=VIDEO_POSTER_HELP)
 

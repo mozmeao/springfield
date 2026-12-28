@@ -928,6 +928,18 @@
     },
     {
       "files": [
+        "js/cms/wagtailadmin-video-optimizer.js"
+      ],
+      "name": "wagtailadmin-video-optimizer"
+    },
+    {
+      "files": [
+        "js/cms/wagtailadmin-video-optimizer-init.js"
+      ],
+      "name": "wagtailadmin-video-optimizer-init"
+    },
+    {
+      "files": [
         "js/cms/flare-docs.js"
       ],
       "name": "flare-docs"

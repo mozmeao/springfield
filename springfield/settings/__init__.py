@@ -103,6 +103,8 @@ _csp_script_src = {
     csp.constants.SELF,
     CSP_ASSETS_HOST,
     # TODO change settings so we don't need unsafes even in dev
+    # Note: if changing settings so we don't need unsafes even in dev, also
+    # remove `blob:` from the CMS admin `worker-src` below at the same time.
     csp.constants.UNSAFE_INLINE,
     csp.constants.UNSAFE_EVAL,
     "googletagmanager.com",
@@ -267,10 +269,21 @@ CMS_ADMIN_IMAGES_CSP_RO = CONTENT_SECURITY_POLICY_REPORT_ONLY and _override_csp(
     CONTENT_SECURITY_POLICY_REPORT_ONLY, append=_only_existing_directives(CONTENT_SECURITY_POLICY_REPORT_ONLY, {"img-src": {"blob:"}})
 )
 # The CMS admin needs unsafe-inline styles for now.
-CMS_ADMIN_CSP = _override_csp(CONTENT_SECURITY_POLICY, append={"style-src": {csp.constants.UNSAFE_INLINE}})
+_cms_admin_directives = {
+    "style-src": {csp.constants.UNSAFE_INLINE},
+    # The media upload forms load a video encoder. It runs its alpha splitter
+    # in a Worker created from a `blob:` URL. Without `worker-src`, workers fall
+    # back to `script-src`, which carries no `blob:`.
+    # `blob:` does not pose any security risk as long as `script-src` above
+    # keeps `unsafe-inline` and `unsafe-eval`, which already let a script on
+    # these pages run generated code. If `script-src` changes, this setting
+    # should change too.
+    "worker-src": {csp.constants.SELF, "blob:"},
+}
+CMS_ADMIN_CSP = _override_csp(CONTENT_SECURITY_POLICY, append=_cms_admin_directives)
 CMS_ADMIN_CSP_RO = CONTENT_SECURITY_POLICY_REPORT_ONLY and _override_csp(
     CONTENT_SECURITY_POLICY_REPORT_ONLY,
-    append=_only_existing_directives(CONTENT_SECURITY_POLICY_REPORT_ONLY, {"style-src": {csp.constants.UNSAFE_INLINE}}),
+    append=_only_existing_directives(CONTENT_SECURITY_POLICY_REPORT_ONLY, _cms_admin_directives),
 )
 
 CSP_PATH_OVERRIDES = {

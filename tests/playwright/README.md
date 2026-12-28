@@ -6,7 +6,7 @@ End-to-end, accessibility, and visual regression tests for Springfield, built wi
 
 - Node.js
 - A running Springfield instance (defaults to `http://localhost:8000`)
-- Docker (for visual regression tests)
+- Docker (for visual regression and CMS admin tests)
 
 ## Setup
 
@@ -79,6 +79,40 @@ npm run local:update-snapshots
 ```
 
 The visual regression config (`playwright.visual-regression.config.js`) extends the base config but disables parallelism and restricts runs to Chromium.
+
+### CMS admin tests
+
+Signed-in tests of the Wagtail admin, in `cms/`, outside `specs/` so the default config never collects them. They cover the browser-side video conversion that runs on both media upload surfaces, so they run across Chromium, Firefox, and WebKit.
+
+These tests run inside Docker using the official Playwright image, which ships with all three browsers installed.
+
+```sh
+npm run cms-tests
+```
+
+Prerequisites, both one-off:
+
+- `USE_SSO_AUTH=False` in the root `.env`. With SSO on, `AUTHENTICATION_BACKENDS` is OIDC-only and the login form never reaches a password backend.
+- A superuser to sign in as:
+
+  ```sh
+  docker compose exec -T -e DJANGO_SUPERUSER_USERNAME=playwright \
+    -e DJANGO_SUPERUSER_EMAIL=playwright@example.com \
+    -e DJANGO_SUPERUSER_PASSWORD=playwright \
+    app ./manage.py createsuperuser --noinput
+  ```
+
+  Override the credentials the tests use with `CMS_ADMIN_USERNAME` and `CMS_ADMIN_PASSWORD`.
+
+The `setup` project signs in through the login form and saves the session to `.auth/cms-admin.json`, which is rewritten on every run and gitignored. The CMS config (`playwright.cms.config.js`) keeps that signed-in state out of the base config, where it would sign in every other suite as well.
+
+The video tests upload to the media library of whatever instance `PLAYWRIGHT_BASE_URL` points at, so point them at a local instance.
+
+To run without Docker, use the `local:` variant. It drives the browsers on your machine, so install them first with `npm run install-deps`:
+
+```sh
+npm run local:cms-tests
+```
 
 ### Live page comparison tests
 

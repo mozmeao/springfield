@@ -552,6 +552,31 @@ def test_report_only_header_contains_only_trial_directives(csp_middleware):
     assert response.headers[csp.constants.HEADER_REPORT_ONLY] == "style-src 'self'; report-uri /_csp"
 
 
+def get_csp_directive_sources(response, directive):
+    """Return the sources the response's enforced CSP header lists for `directive`, or None if it sets no such directive."""
+    for policy in response.headers[csp.constants.HEADER].split(";"):
+        name, _, sources = policy.strip().partition(" ")
+        if name == directive:
+            return set(sources.split())
+    return None
+
+
+def test_cms_admin_responses_allow_blob_workers(csp_middleware):
+    request = RequestFactory().get("/cms-admin/pages/3/edit/")
+
+    response = csp_middleware.process_response(request, HttpResponse())
+
+    assert get_csp_directive_sources(response, "worker-src") == {csp.constants.SELF, "blob:"}
+
+
+def test_pages_outside_the_cms_admin_have_no_worker_src(csp_middleware):
+    request = RequestFactory().get("/en-US/")
+
+    response = csp_middleware.process_response(request, HttpResponse())
+
+    assert get_csp_directive_sources(response, "worker-src") is None
+
+
 class TestCacheMiddleware(TestCase):
     def setUp(self):
         self.middleware = CacheMiddleware(get_response=HttpResponse)

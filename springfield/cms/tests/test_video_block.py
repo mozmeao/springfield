@@ -603,3 +603,21 @@ def test_video_block_translators_get_no_segment_for_the_uploaded_video(uploaded_
 
     segment_paths = {segment.path for segment in segments}
     assert segment_paths == {"alt", f"source.{SOURCE_BLOCK_ID}.poster"}
+
+
+# Editor help text
+
+
+def test_uploaded_video_help_text_does_not_promise_the_filename_decides_transparency():
+    help_text = UploadedVideoSourceBlock().child_blocks["video_file"].field.help_text
+
+    # wagtailadmin-video-optimizer.js names an upload from its video track, so the
+    # name an editor types here does not decide whether Safari gets a poster image.
+    assert "A video with transparency is detected on upload and renders with it." in help_text
+
+
+def test_asset_link_help_text_still_tells_the_editor_to_name_the_file():
+    help_text = AssetLinkSourceBlock().child_blocks["video_url"].field.help_text
+
+    # Nothing optimises a linked file, so its stored name is the editor's own.
+    assert "A file whose name ends in -alpha.webm renders with transparency." in help_text
