@@ -27,11 +27,18 @@ const CONVERSION_TIMEOUT_MS = 3 * 60 * 1000;
 // long means the server answered with something other than the stored file.
 const UPLOAD_TIMEOUT_MS = 30 * 1000;
 
-// The two refusals media/js/cms/wagtailadmin-video-optimizer.js tells apart:
-// an engine with no VP9 encoder, and a file the encoder choked on. Neither
-// message is translated.
+// media/js/cms/wagtailadmin-video-optimizer.js refuses with this when
+// mediabunny's canEncodeVideo('vp9') reports no encoder. The message is not
+// translated.
 const UNSUPPORTED_ENGINE_MESSAGE = /cannot convert video/;
-const FAILED_CONVERSION_MESSAGE = /could not be converted/;
+
+// The support the two converting tests require of the browser running them.
+// It is fixed rather than read from the browser, so a browser that has lost
+// its decoder or its encoder fails those tests.
+const EXPECTED_CONVERSION_SUPPORT = {
+    canDecodeFixture: true,
+    canEncodeWebM: true
+};
 
 const MEDIA_LIBRARY_URL = '/cms-admin/media/';
 const MEDIA_VIDEO_ADD_URL = '/cms-admin/media/video/add/';
@@ -41,9 +48,6 @@ const MEDIA_VIDEO_CHOOSER_UPLOAD_URL = '/cms-admin/media/video/chooser/upload/';
 /**
  * Reports whether this engine can decode the fixture and encode VP9, which is
  * what a conversion needs of it.
- *
- * An engine missing either is expected to refuse the upload rather than send
- * the file the editor picked.
  */
 async function getVideoConversionSupport(page) {
     return page.evaluate(
@@ -76,31 +80,6 @@ async function getVideoConversionSupport(page) {
         },
         [FIXTURE_CLIP_WIDTH, FIXTURE_CLIP_HEIGHT]
     );
-}
-
-/**
- * Reads the engine's conversion support and records it on the test, so a run
- * reports which branch each engine took.
- */
-async function recordVideoConversionSupport(page, testInfo) {
-    const conversionSupport = await getVideoConversionSupport(page);
-    testInfo.annotations.push({
-        type: 'video-conversion-support',
-        description: JSON.stringify(conversionSupport)
-    });
-    return conversionSupport;
-}
-
-function canConvertVideo(conversionSupport) {
-    return (
-        conversionSupport.canDecodeFixture && conversionSupport.canEncodeWebM
-    );
-}
-
-function getRefusalMessage(conversionSupport) {
-    return conversionSupport.canEncodeWebM
-        ? FAILED_CONVERSION_MESSAGE
-        : UNSUPPORTED_ENGINE_MESSAGE;
 }
 
 // The library is looked up by title, so no two uploads may share one, here or
@@ -172,17 +151,19 @@ async function expectConvertedSelection(fileInput) {
 }
 
 /**
- * Waits for the conversion to give the editor refusalMessage and drop the
- * selection, which is what keeps the unconverted file from being posted.
+ * Waits for the unsupported-engine refusal to reach the editor and the
+ * selection to be dropped, which is what keeps the unconverted file from being
+ * posted.
  *
- * The message is matched because it is what tells one refusal from another:
- * an engine that cannot encode is told to try Firefox or Chrome, where a file
- * the encoder choked on is told to convert it by hand.
+ * Matching UNSUPPORTED_ENGINE_MESSAGE keeps a refusal with another cause from
+ * passing.
  */
-async function expectRefusedSelection(fileInput, uploadForm, refusalMessage) {
+async function expectRefusedSelection(fileInput, uploadForm) {
     await expect(
         uploadForm.locator(`${CRITICAL_STATUS_PANEL_SELECTOR} p`)
-    ).toHaveText(refusalMessage, { timeout: CONVERSION_TIMEOUT_MS });
+    ).toHaveText(UNSUPPORTED_ENGINE_MESSAGE, {
+        timeout: CONVERSION_TIMEOUT_MS
+    });
     await expect.poll(() => getSelectedFileNames(fileInput)).toEqual([]);
 }
 
@@ -241,10 +222,9 @@ test.describe('CMS video upload conversion', () => {
         test.setTimeout(CONVERSION_TIMEOUT_MS);
 
         await page.goto(MEDIA_VIDEO_ADD_URL);
-        const conversionSupport = await recordVideoConversionSupport(
-            page,
-            testInfo
-        );
+        const conversionSupport = await getVideoConversionSupport(page);
+        expect(conversionSupport).toEqual(EXPECTED_CONVERSION_SUPPORT);
+
         const uploadForm = page.locator('form[enctype="multipart/form-data"]');
         const fileInput = uploadForm.locator(VIDEO_UPLOAD_INPUT_SELECTOR);
         const uploadTitle = getUploadTitle(testInfo);
@@ -252,21 +232,10 @@ test.describe('CMS video upload conversion', () => {
         await fileInput.setInputFiles(FIXTURE_CLIP_PATH);
         await uploadForm.locator('#id_title').fill(uploadTitle);
 
-        if (canConvertVideo(conversionSupport)) {
-            await expectConvertedSelection(fileInput);
-            await uploadForm.locator('button[type="submit"]').click();
-            await expectUploadStored(page, uploadForm);
-            await expectStoredWebM(page, uploadTitle);
-        } else {
-            await expectRefusedSelection(
-                fileInput,
-                uploadForm,
-                getRefusalMessage(conversionSupport)
-            );
-            await uploadForm.locator('button[type="submit"]').click();
-            await expect(page).toHaveURL(MEDIA_VIDEO_ADD_URL);
-            await expectNothingStored(page, uploadTitle);
-        }
+        await expectConvertedSelection(fileInput);
+        await uploadForm.locator('button[type="submit"]').click();
+        await expectUploadStored(page, uploadForm);
+        await expectStoredWebM(page, uploadTitle);
     });
 
     test('the chooser modal stores a WebM converted from the picked file', async ({
@@ -275,10 +244,9 @@ test.describe('CMS video upload conversion', () => {
         test.setTimeout(CONVERSION_TIMEOUT_MS);
 
         await page.goto(MEDIA_LIBRARY_URL);
-        const conversionSupport = await recordVideoConversionSupport(
-            page,
-            testInfo
-        );
+        const conversionSupport = await getVideoConversionSupport(page);
+        expect(conversionSupport).toEqual(EXPECTED_CONVERSION_SUPPORT);
+
         await addChooserUploadFormToPage(page);
 
         const uploadForm = page.locator('form.media-upload');
@@ -290,19 +258,9 @@ test.describe('CMS video upload conversion', () => {
             .locator('#id_media-chooser-upload-title')
             .fill(uploadTitle);
 
-        if (canConvertVideo(conversionSupport)) {
-            await expectConvertedSelection(fileInput);
-            await submitChooserUploadForm(page, uploadForm);
-            await expectStoredWebM(page, uploadTitle);
-        } else {
-            await expectRefusedSelection(
-                fileInput,
-                uploadForm,
-                getRefusalMessage(conversionSupport)
-            );
-            await submitChooserUploadForm(page, uploadForm);
-            await expectNothingStored(page, uploadTitle);
-        }
+        await expectConvertedSelection(fileInput);
+        await submitChooserUploadForm(page, uploadForm);
+        await expectStoredWebM(page, uploadTitle);
     });
 
     test('an engine without a video encoder keeps the picked file off the server', async ({
@@ -312,10 +270,7 @@ test.describe('CMS video upload conversion', () => {
 
         await removeVideoEncoderFromPage(page);
         await page.goto(MEDIA_VIDEO_ADD_URL);
-        const conversionSupport = await recordVideoConversionSupport(
-            page,
-            testInfo
-        );
+        const conversionSupport = await getVideoConversionSupport(page);
         expect(conversionSupport.canEncodeWebM).toBe(false);
 
         const uploadForm = page.locator('form[enctype="multipart/form-data"]');
@@ -325,11 +280,7 @@ test.describe('CMS video upload conversion', () => {
         await fileInput.setInputFiles(FIXTURE_CLIP_PATH);
         await uploadForm.locator('#id_title').fill(uploadTitle);
 
-        await expectRefusedSelection(
-            fileInput,
-            uploadForm,
-            UNSUPPORTED_ENGINE_MESSAGE
-        );
+        await expectRefusedSelection(fileInput, uploadForm);
         await uploadForm.locator('button[type="submit"]').click();
         await expect(page).toHaveURL(MEDIA_VIDEO_ADD_URL);
         await expectNothingStored(page, uploadTitle);
