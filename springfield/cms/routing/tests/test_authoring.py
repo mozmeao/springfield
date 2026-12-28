@@ -33,7 +33,7 @@ from springfield.cms.routing.mixins import (
     ROUTING_TAB_HELP,
     get_organic_routing_tab_help,
 )
-from springfield.cms.routing.models import RoutingCondition, RoutingConfig, RoutingRule
+from springfield.cms.routing.models import AllowingSelect, RoutingCondition, RoutingConfig, RoutingRule
 from springfield.cms.tests.factories import (
     DownloadIndexPageFactory,
     DownloadPageFactory,
@@ -563,12 +563,12 @@ def test_an_organic_tab_offers_only_server_signals_and_its_own_help(admin_client
     assert _help_panel_contents(response) == [get_organic_routing_tab_help(responses_are_cached=True)]
 
 
-def _signal_widget(panel):
+def get_signal_widget(panel):
     """The signal field's widget from anywhere in a routing tab's panel tree."""
     if getattr(panel, "field_name", None) == "signal":
         return panel.widget
     for child in getattr(panel, "children", None) or getattr(panel, "panels", None) or ():
-        widget = _signal_widget(child)
+        widget = get_signal_widget(child)
         if widget is not None:
             return widget
     return None
@@ -581,7 +581,7 @@ def test_a_signal_the_server_cannot_read_is_neither_offered_nor_accepted(admin_c
     """
     canonical, target = download
     with patch.object(DownloadPage, "get_routing_server_signals", classmethod(lambda cls: {"country", "locale"})):
-        assert _signal_widget(DownloadPage.get_routing_tab()).allowed == frozenset({"country"})
+        assert get_signal_widget(DownloadPage.get_routing_tab()).allowed == frozenset({"country"})
 
         condition = {"signal": "locale", "operator": "is", "expected_value": "de-DE"}
         response = admin_client.post(_edit_url(canonical), _download_post_data(canonical, _one_rule(target, conditions=[condition])))
@@ -589,3 +589,14 @@ def test_a_signal_the_server_cannot_read_is_neither_offered_nor_accepted(admin_c
     _, condition_errors = _rule_errors(response)
     assert condition_errors[0]["signal"] == [str(BROWSER_SIGNAL_ON_SERVER_ERROR) % {"name": "locale"}]
     assert not RoutingRule.objects.filter(page=canonical).exists()
+
+
+def test_a_surface_left_with_no_readable_signal_offers_an_empty_dropdown():
+    """Nothing readable is still a narrowing. Treating the empty set as "no narrowing asked
+    for" would offer every signal, including the browser-only ones saving rejects.
+    """
+    with patch.object(DownloadPage, "get_routing_server_signals", classmethod(lambda cls: {"locale"})):
+        widget = get_signal_widget(DownloadPage.get_routing_tab())
+
+    assert isinstance(widget, AllowingSelect)
+    assert widget.allowed == frozenset()

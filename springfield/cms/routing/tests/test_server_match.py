@@ -119,6 +119,14 @@ def test_a_cdn_cached_surface_may_only_match_the_country():
     assert CDN_CACHEABLE_SERVER_SIGNALS < set(SERVER_SIGNALS)
 
 
+def test_the_cdn_cacheable_set_cannot_be_widened_in_place():
+    """Every surface that doesn't override shares this object, so a surface extending it
+    with .add() would let CDN-cached pages match signals the cache key doesn't carry.
+    """
+    with pytest.raises(AttributeError):
+        CDN_CACHEABLE_SERVER_SIGNALS.add("platform")
+
+
 def test_a_surface_that_declares_no_signals_gets_the_cdn_cacheable_set():
     assert get_allowed_server_signals(object()) == CDN_CACHEABLE_SERVER_SIGNALS
 

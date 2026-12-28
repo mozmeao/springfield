@@ -36,7 +36,7 @@ SERVER_SIGNALS = {
 
 # What a surface whose responses are CDN-cached may match on. The cache key carries the
 # country and nothing else, so widening this would serve one visitor's decision to another.
-CDN_CACHEABLE_SERVER_SIGNALS = {"country"}
+CDN_CACHEABLE_SERVER_SIGNALS = frozenset({"country"})
 
 # Operators that order two values rather than compare them for equality. Every signal the
 # server reads is a string or a boolean, so a rule using one can never match here. Add
