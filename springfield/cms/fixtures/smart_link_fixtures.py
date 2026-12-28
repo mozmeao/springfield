@@ -9,6 +9,10 @@ from springfield.cms.routing.models import RoutingCondition, RoutingRule
 
 DESKTOP_PLATFORMS = "windows, osx, linux"
 
+# One rule: where to send a visitor, and the conditions they must meet to go there. Each
+# condition is (signal, operator, expected value).
+RuleSpec = tuple[SmartLinkPage, list[tuple[str, str, str]]]
+
 
 def get_smart_link_index_page() -> SmartLinkIndexPage:
     page = get_or_create_page(
@@ -21,7 +25,7 @@ def get_smart_link_index_page() -> SmartLinkIndexPage:
     return page
 
 
-def get_outcome_page(parent, slug, title, destination="", content=None) -> SmartLinkPage:
+def get_outcome_page(parent: SmartLinkPage, slug: str, title: str, destination: str = "", content: list | None = None) -> SmartLinkPage:
     page = get_or_create_page(SmartLinkPage, slug=slug, parent=parent, defaults={"title": title})
     page.destination = destination
     page.content = content or []
@@ -29,10 +33,10 @@ def get_outcome_page(parent, slug, title, destination="", content=None) -> Smart
     return page
 
 
-def set_rules(page, rules):
+def set_rules(page: SmartLinkPage, rules: list[RuleSpec]) -> None:
     """Replace ``page``'s rules with ``rules``, so re-running the fixture does not stack them up.
 
-    Each rule is ``(target, [(signal, operator, expected value), ...])``, in priority order.
+    ``rules`` is in priority order.
     """
     page.routing_rules.all().delete()
     for position, (target, conditions) in enumerate(rules):
@@ -47,7 +51,7 @@ def set_rules(page, rules):
             )
 
 
-def get_instructions_section(block_id, heading_text, subheading_text, instructions_html) -> dict:
+def get_instructions_section(block_id: str, heading_text: str, subheading_text: str, instructions_html: str) -> dict:
     """A section whose body is one paragraph.
 
     ``SectionBlock`` takes prose only through ``media_content``, which is used here with no

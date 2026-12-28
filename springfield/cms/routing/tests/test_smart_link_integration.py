@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.http import HttpResponse
+from django.test import Client
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -55,14 +57,14 @@ def smart_link(monkeypatch):
     return SimpleNamespace(index=index, link=link, desktop=desktop, bridge=bridge)
 
 
-def create_rule(page, target, conditions, sort_order=0):
+def create_rule(page: SmartLinkPage, target: SmartLinkPage, conditions: list[tuple[str, str, str]], sort_order: int = 0) -> RoutingRule:
     rule = RoutingRule.objects.create(page=page, target=target, sort_order=sort_order)
     for position, (signal, operator, expected_value) in enumerate(conditions):
         RoutingCondition.objects.create(rule=rule, signal=signal, operator=operator, expected_value=expected_value, sort_order=position)
     return rule
 
 
-def get_link(client, page, browser):
+def get_link(client: Client, page: SmartLinkPage, browser: str) -> HttpResponse:
     return client.get(page.get_url(), HTTP_USER_AGENT=USER_AGENTS[browser])
 
 
@@ -196,10 +198,16 @@ def test_an_unpublished_link_is_not_served(client, smart_link):
     assert client.get(url, HTTP_USER_AGENT=USER_AGENTS["firefox_windows"]).status_code == 404
 
 
-def test_the_index_itself_sends_a_visitor_to_the_home_page(client, smart_link):
+def test_the_index_itself_sends_a_visitor_to_the_home_page(client, smart_link, rf):
     response = client.get(smart_link.index.get_url())
     assert response.status_code == 302
     assert response["Location"] == reverse("firefox")
+
+    # An editor previewing the index from the CMS goes the same way, rather than meeting
+    # a page that has nothing to show.
+    preview = smart_link.index.serve_preview(rf.get("/"))
+    assert preview.status_code == 302
+    assert preview["Location"] == reverse("firefox")
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +222,7 @@ def test_a_destination_that_is_no_longer_offered_is_rejected_on_save(smart_link,
         smart_link.desktop.full_clean()
 
 
-def conditional_section(block_id, heading_text, show_to, buttons=None):
+def conditional_section(block_id: str, heading_text: str, show_to: dict, buttons: list | None = None) -> dict:
     return {
         "type": "section",
         "value": {

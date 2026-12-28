@@ -38,7 +38,7 @@ DESTINATIONS = {
         # it lives in.
         UITourDestination(
             slug="passwords-desktop",
-            label=_("Desktop: saved passwords"),
+            label=_("Desktop: saved passwords (opens Privacy & Security settings)"),
             action="openPreferences",
             argument="privacy",
         ),
@@ -49,7 +49,7 @@ DESTINATIONS = {
         ),
         UITourDestination(
             slug="import-desktop",
-            label=_("Desktop: import from another browser"),
+            label=_("Desktop: import from another browser (opens General settings)"),
             action="openPreferences",
             argument="general",
         ),
