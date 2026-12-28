@@ -6,7 +6,7 @@ End-to-end, accessibility, and visual regression tests for Springfield, built wi
 
 - Node.js
 - A running Springfield instance (defaults to `http://localhost:8000`)
-- Docker (for visual regression tests)
+- Docker (for visual regression and CMS admin tests)
 
 ## Setup
 
@@ -84,8 +84,10 @@ The visual regression config (`playwright.visual-regression.config.js`) extends 
 
 Signed-in tests of the Wagtail admin, in `cms/`, outside `specs/` so the default config never collects them. They cover the browser-side video conversion that runs on both media upload surfaces, so they run across Chromium, Firefox, and WebKit.
 
+These tests run inside Docker using the official Playwright image, which ships with all three browsers installed.
+
 ```sh
-docker compose -f ../../docker-compose.yml run --rm playwright-cms
+npm run cms-tests
 ```
 
 Prerequisites, both one-off:
@@ -105,6 +107,12 @@ Prerequisites, both one-off:
 The `setup` project signs in through the login form and saves the session to `.auth/cms-admin.json`, which is rewritten on every run and gitignored. The CMS config (`playwright.cms.config.js`) keeps that signed-in state out of the base config, where it would sign in every other suite as well.
 
 The video tests upload to the media library of whatever instance `PLAYWRIGHT_BASE_URL` points at, so point them at a local instance.
+
+To run without Docker, use the `local:` variant. It drives the browsers on your machine, so install them first with `npm run install-deps`:
+
+```sh
+npm run local:cms-tests
+```
 
 ### Live page comparison tests
 
