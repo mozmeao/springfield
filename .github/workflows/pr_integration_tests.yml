@@ -26,9 +26,7 @@ jobs:
     name: PR integration tests
     if: github.repository == 'mozmeao/springfield'
     runs-on: ubuntu-latest
-    # Generous because a timeout cancels the job, which skips the log dump and the artifact
-    # upload and leaves a failure with no diagnostics.
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       CI: true
       BASE_URL: http://localhost:8000
@@ -46,12 +44,6 @@ jobs:
       #   a run on any branch with workflow_dispatch.
       # - Every changed file is in a path that can't change what the site serves or how these
       #   tests run. Anything else, including a path added to the repo later, runs the tests.
-      #
-      # `run_video_optimizer_tests` gates the CMS Playwright suite on the optimizer scripts, the
-      # upload form they post to and the suite's own config, because that suite runs a video
-      # encode in three browser engines against a second container.
-      # An edit to this file starts it too, so a change to those steps is exercised by the pull
-      # request that makes it.
       - name: Check for relevant changes
         id: changes
         env:
@@ -63,16 +55,13 @@ jobs:
         run: |
           skip_paths='^(docs/|\.github/|tests/(unit|redirects)/|[^/]+\.md$|LICENSE$|license_header/)'
           this_workflow='^\.github/workflows/pr_integration_tests\.yml$'
-          video_optimizer_paths='^(media/js/cms/wagtailadmin-video-optimizer(-init)?\.js|springfield/cms/media/forms\.py|tests/playwright/playwright\.cms\.config\.js)$'
           if [ "$EVENT_NAME" = "pull_request" ] && { [ "$HEAD_REPO" != "$BASE_REPO" ] || [ "$AUTHOR_TYPE" = "Bot" ]; }; then
             echo "This PR comes from a fork or a bot, so the tests run in the merge queue instead."
             echo "run_tests=false" >> "$GITHUB_OUTPUT"
-            echo "run_video_optimizer_tests=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
             echo "run_tests=true" >> "$GITHUB_OUTPUT"
-            echo "run_video_optimizer_tests=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
@@ -82,12 +71,6 @@ jobs:
           else
             echo "Only docs, GitHub config or unrelated test files changed; skipping."
             echo "run_tests=false" >> "$GITHUB_OUTPUT"
-          fi
-          if grep -qE "$video_optimizer_paths" <<< "$changed_files" || grep -qE "$this_workflow" <<< "$changed_files"; then
-            echo "run_video_optimizer_tests=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Nothing the CMS Playwright suite covers changed; skipping it."
-            echo "run_video_optimizer_tests=false" >> "$GITHUB_OUTPUT"
           fi
 
       # The pulled images are the build cache (see docker-compose.yml); a failed pull only means
@@ -195,71 +178,10 @@ jobs:
       - name: Run Playwright tests
         if: ${{ !cancelled() && steps.server.outcome == 'success' }}
         run: cd tests/playwright && npm run integration-tests
-      # - The CMS specs sign in at /cms-admin/, which springfield/urls.py mounts only when
-      #   WAGTAIL_ENABLE_ADMIN is on.
-      # - That flag gets its own container because it also appends three apps to INSTALLED_APPS
-      #   and inserts four middleware classes, changing the stack every other spec runs against.
-      # - USE_SSO_AUTH=False is what the login form needs, because the default
-      #   AUTHENTICATION_BACKENDS is OIDC-only and reaches no password backend.
-      # - GTM and stub attribution are left off because no spec here reads them.
-      # - WebKit runs in this suite too, so it needs the same CSP_UPGRADE_INSECURE_REQUESTS=False.
-      # - The container starts here rather than beside the first one so that it does not idle
-      #   through the suites above, which saturate the runner's 4 vCPUs.
-      - name: Start the CMS release container
-        id: cms-container
-        if: ${{ !cancelled() && steps.changes.outputs.run_video_optimizer_tests == 'true' && steps.server.outcome == 'success' }}
-        run: |
-          docker run -d \
-            --name springfield-cms \
-            -p 8001:8000 \
-            -e DEBUG=False \
-            -e DEV=False \
-            -e ALLOWED_HOSTS='*' \
-            -e WAGTAIL_ENABLE_ADMIN=True \
-            -e USE_SSO_AUTH=False \
-            -e CSP_UPGRADE_INSECURE_REQUESTS=False \
-            -e REFERRAL_INVITE_CODE_KEY_V1=abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd \
-            "mozmeao/springfield:$(git rev-parse HEAD)" \
-            sh -c 'touch data/last-run-update_locales data/last-run-download_database && exec bin/run-prod.sh'
-      - name: Wait for the CMS server
-        id: cms-server
-        if: ${{ !cancelled() && steps.changes.outputs.run_video_optimizer_tests == 'true' && steps.cms-container.outcome == 'success' }}
-        run: timeout 120 bash -c 'until curl -sf http://localhost:8001/healthz/; do sleep 2; done'
-      # - migrate runs because bin/sync-all.sh runs the build-time one with WAGTAIL_ENABLE_ADMIN
-      #   off, which skips any django.contrib.admin migration the downloaded production database
-      #   does not already carry.
-      # - Migrating here cannot touch the other container's sqlite file, which sits in that
-      #   container's own copy-on-write layer.
-      # - The credentials are the defaults in tests/playwright/cms/auth.setup.js.
-      - name: Create the CMS admin user
-        id: cms-admin-user
-        if: ${{ !cancelled() && steps.changes.outputs.run_video_optimizer_tests == 'true' && steps.cms-server.outcome == 'success' }}
-        run: |
-          docker exec springfield-cms ./manage.py migrate --noinput
-          docker exec \
-            -e DJANGO_SUPERUSER_USERNAME=playwright \
-            -e DJANGO_SUPERUSER_PASSWORD=playwright \
-            -e DJANGO_SUPERUSER_EMAIL=playwright@example.com \
-            springfield-cms ./manage.py createsuperuser --noinput
-      # - The `local:` script drives the browsers already installed on the runner, rather than the
-      #   Docker-backed `cms-tests` script, which would start a Playwright container for nothing.
-      # - The guard names steps.server as well, because the npm install that put those browsers
-      #   on the runner is itself guarded on it.
-      - name: Run CMS Playwright tests
-        if: ${{ !cancelled() && steps.changes.outputs.run_video_optimizer_tests == 'true' && steps.server.outcome == 'success' && steps.cms-admin-user.outcome == 'success' }}
-        env:
-          PLAYWRIGHT_BASE_URL: http://localhost:8001
-          CMS_ADMIN_USERNAME: playwright
-          CMS_ADMIN_PASSWORD: playwright
-        run: cd tests/playwright && npm run local:cms-tests
 
-      - name: Show the server logs
+      - name: Show the server log
         if: ${{ failure() && steps.changes.outputs.run_tests == 'true' }}
-        run: |
-          for container in springfield springfield-cms; do
-            echo "----- $container -----"
-            docker logs "$container" 2>&1 | tail -200
-          done
+        run: docker logs springfield 2>&1 | tail -200
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.changes.outputs.run_tests == 'true' }}
         with:

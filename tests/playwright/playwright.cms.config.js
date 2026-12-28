@@ -28,15 +28,14 @@ module.exports = defineConfig({
     /* These specs sit outside `specs/`, which the default config collects.
      * That config sets up no signed-in session, so collecting them there fails every one. */
     testDir: './cms',
-    /* The default suite writes to `test-results/`, and Playwright empties outputDir when a run
-     * starts. Sharing it would delete that suite's traces before CI uploads them. */
+    /* Playwright empties outputDir when a run starts, and the default suite writes to
+     * `test-results/`. Sharing it would delete one suite's traces when the other runs. */
     outputDir: './test-results/cms',
     /* A software video encode takes the machine the Django server runs on. */
     workers: 2,
-    /* `playwright.config.js` sets `retries: 2` on CI, which at three minutes per encode lets the
-     * 9 runs here (3 tests across 3 browser projects) outlast the CI job's own timeout, and a
-     * timeout cancels the job rather than failing it, so nothing is uploaded.
-     * 1 rather than 0 because `trace: 'on-first-retry'` writes a trace only on a retry. */
+    /* `playwright.config.js` sets `retries: 2` on CI, which would make up to 27 runs here. At the
+     * three-minute cap, 2 workers run those in 14 rounds, about 42 minutes of the job's budget.
+     * Not 0, because `trace: 'on-first-retry'` writes a trace only on a retry. */
     retries: process.env.CI ? 1 : 0,
     projects: [
         { name: 'setup', testMatch: /.*\.setup\.js/ },

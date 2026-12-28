@@ -1,0 +1,183 @@
+name: CMS tests
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+run-name: "CMS tests for ${{ github.head_ref || github.ref_name }}"
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cms-tests:
+    name: CMS tests
+    if: github.repository == 'mozmeao/springfield'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for CMS changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          cms_paths='^tests/playwright/cms/|^(media/js/cms/wagtailadmin-video-optimizer(-init)?\.js|springfield/cms/media/forms\.py|tests/playwright/playwright\.config\.js|tests/playwright/playwright\.cms\.config\.js|\.github/workflows/cms_tests\.yml)$'
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          changed_files=$(git diff --name-only --no-renames "$BASE_SHA" HEAD)
+          if grep -qE "$cms_paths" <<< "$changed_files"; then
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+          # The encoder the specs exercise is built on mediabunny, which
+          # media/js/cms/wagtailadmin-video-optimizer.js imports, so a version bump changes what
+          # the suite tests while touching no gated path. The lock file counts too, because the
+          # pin in package.json is a caret range that a bump can satisfy without changing.
+          # Only added and removed lines count: a neighbouring dependency's bump puts the
+          # mediabunny entry in the diff as context.
+          elif git diff "$BASE_SHA" HEAD -- package.json package-lock.json | grep -qE '^[-+].*mediabunny'; then
+            echo "The mediabunny version changed; running the CMS Playwright suite."
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing the CMS Playwright suite covers changed; skipping."
+            echo "run_tests=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.changes.outputs.run_tests == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/playwright/package-lock.json
+      - name: Install the Playwright packages
+        if: steps.changes.outputs.run_tests == 'true'
+        run: cd tests/playwright && npm ci
+
+      # A run that collects only the `setup` project exits 0 and reports "1 passed", so the exit
+      # code of the test step below cannot tell a green suite from a vanished one.
+      # Listing needs the packages and nothing else, so it runs before the image build and the
+      # browser install rather than after a quarter of an hour of setup.
+      - name: Check the suite collects every spec
+        if: steps.changes.outputs.run_tests == 'true'
+        run: |
+          cd tests/playwright
+          collected=$(npx playwright test --config playwright.cms.config.js --list | sed -n 's/^Total: \([0-9]*\) test.*/\1/p')
+          if [ "${collected:-0}" -lt 10 ]; then
+            echo "The CMS suite collected ${collected:-0} tests, fewer than the 10 it defines."
+            exit 1
+          fi
+          echo "The CMS suite collected $collected tests."
+
+      # The pulled images are the build cache (see docker-compose.yml); a failed pull only means
+      # an uncached build. The release image already carries the app-base layers, so only the two
+      # stages it copies from need their own images. bin/docker-compose.sh sets GIT_COMMIT and
+      # APT_REFRESH_WEEK for the build.
+      - name: Pull previous images to use as build cache
+        if: steps.changes.outputs.run_tests == 'true'
+        run: |
+          cp .env-dist .env
+          GIT_COMMIT= docker compose pull --ignore-pull-failures release builder assets
+      - name: Build the release image
+        if: steps.changes.outputs.run_tests == 'true'
+        run: bin/docker-compose.sh build release
+
+      # - The CMS specs sign in at /cms-admin/, which springfield/urls.py mounts only when
+      #   WAGTAIL_ENABLE_ADMIN is on.
+      # - USE_SSO_AUTH=False is what the login form needs, because the default
+      #   AUTHENTICATION_BACKENDS is OIDC-only and reaches no password backend.
+      # - GTM and stub attribution are left off because no spec here reads them.
+      # - WebKit upgrades http://localhost requests under `upgrade-insecure-requests`, so no
+      #   scripts load over plain http without CSP_UPGRADE_INSECURE_REQUESTS=False.
+      # - The startup marker files are normally written by the supervisor's update jobs. The image
+      #   already holds the database and translations from its build, so they only need to exist.
+      # - The referral key is the local-dev value from .env-dist.
+      # - Starting it detached before the browser install below lets it boot while
+      #   `npm run install-deps` downloads three browsers, so the wait step usually returns on
+      #   its first curl.
+      - name: Start the CMS release container
+        id: cms-container
+        if: steps.changes.outputs.run_tests == 'true'
+        run: |
+          docker run -d \
+            --name springfield-cms \
+            -p 8000:8000 \
+            -e DEBUG=False \
+            -e DEV=False \
+            -e ALLOWED_HOSTS='*' \
+            -e WAGTAIL_ENABLE_ADMIN=True \
+            -e USE_SSO_AUTH=False \
+            -e CSP_UPGRADE_INSECURE_REQUESTS=False \
+            -e REFERRAL_INVITE_CODE_KEY_V1=abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd \
+            "mozmeao/springfield:$(git rev-parse HEAD)" \
+            sh -c 'touch data/last-run-update_locales data/last-run-download_database && exec bin/run-prod.sh'
+
+      # Browser cache keyed on the runner's distro release; see integration_tests.yml for why.
+      - name: Record the runner image
+        id: runner-image
+        if: steps.changes.outputs.run_tests == 'true'
+        run: echo "os=${ImageOS}" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        if: steps.changes.outputs.run_tests == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-${{ steps.runner-image.outputs.os }}-${{ hashFiles('tests/playwright/package-lock.json') }}
+      - name: Install the Playwright browsers
+        if: steps.changes.outputs.run_tests == 'true'
+        run: cd tests/playwright && npm run install-deps
+      - name: Save Playwright browsers
+        if: ${{ steps.changes.outputs.run_tests == 'true' && steps.playwright-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+      - name: Wait for the CMS server
+        if: steps.changes.outputs.run_tests == 'true'
+        run: timeout 120 bash -c 'until curl -sf http://localhost:8000/healthz/; do sleep 2; done'
+      # - migrate runs because bin/sync-all.sh runs the build-time one with WAGTAIL_ENABLE_ADMIN
+      #   off, which skips any django.contrib.admin migration the downloaded production database
+      #   does not already carry.
+      # - The credentials are the defaults in tests/playwright/cms/auth.setup.js.
+      - name: Create the CMS admin user
+        if: steps.changes.outputs.run_tests == 'true'
+        run: |
+          docker exec springfield-cms ./manage.py migrate --noinput
+          docker exec \
+            -e DJANGO_SUPERUSER_USERNAME=playwright \
+            -e DJANGO_SUPERUSER_PASSWORD=playwright \
+            -e DJANGO_SUPERUSER_EMAIL=playwright@example.com \
+            springfield-cms ./manage.py createsuperuser --noinput
+      - name: Run CMS Playwright tests
+        if: steps.changes.outputs.run_tests == 'true'
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8000
+          CMS_ADMIN_USERNAME: playwright
+          CMS_ADMIN_PASSWORD: playwright
+        run: cd tests/playwright && npm run local:cms-tests
+
+      # A failure in the image build leaves no container, and `docker logs` on a name that was
+      # never created fails and turns a second step red.
+      - name: Show the server log
+        if: ${{ failure() && steps.changes.outputs.run_tests == 'true' && steps.cms-container.outcome == 'success' }}
+        run: docker logs springfield-cms 2>&1 | tail -200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.changes.outputs.run_tests == 'true' }}
+        with:
+          name: cms-test-results-${{ github.run_id }}
+          path: tests/playwright/test-results/cms/
+          if-no-files-found: ignore # this avoids a false "Warning" if there were no issues
+          retention-days: 30
