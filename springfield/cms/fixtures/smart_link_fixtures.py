@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from springfield.cms.fixtures.base_fixtures import get_flare_pages_docs_page, get_or_create_page
+from springfield.cms.fixtures.block_factories import rich_text, section
 from springfield.cms.models import SmartLinkIndexPage, SmartLinkPage
 from springfield.cms.routing.models import RoutingCondition, RoutingRule
 
@@ -20,9 +21,10 @@ def get_smart_link_index_page() -> SmartLinkIndexPage:
     return page
 
 
-def get_outcome_page(parent, slug, title, destination="") -> SmartLinkPage:
+def get_outcome_page(parent, slug, title, destination="", content=None) -> SmartLinkPage:
     page = get_or_create_page(SmartLinkPage, slug=slug, parent=parent, defaults={"title": title})
     page.destination = destination
+    page.content = content or []
     page.save_revision().publish()
     return page
 
@@ -45,6 +47,39 @@ def set_rules(page, rules):
             )
 
 
+def get_fallback_content() -> list:
+    return [
+        section(
+            "smartlink-fallback-0000-0000-000000000001",
+            "Your saved passwords",
+            subheading_text="Firefox keeps the passwords you save in one place, on your device and behind your device's own lock.",
+            content_blocks=[
+                rich_text(
+                    "smartlink-fallback-0000-0000-000000000002",
+                    "<p>In Firefox for desktop, open the application menu and choose <b>Passwords</b>. "
+                    "In Firefox for Android and iOS, open the menu, then <b>Settings</b>, then <b>Passwords</b>.</p>",
+                )
+            ],
+        )
+    ]
+
+
+def get_desktop_outcome_content() -> list:
+    return [
+        section(
+            "smartlink-desktop-00000-0000-000000000001",
+            "Opening your saved passwords",
+            subheading_text="Firefox is bringing up the passwords pane for you.",
+            content_blocks=[
+                rich_text(
+                    "smartlink-desktop-00000-0000-000000000002",
+                    "<p>If nothing opens, you can get there yourself: open the application menu and choose <b>Passwords</b>.</p>",
+                )
+            ],
+        )
+    ]
+
+
 def get_passwords_smart_link() -> SmartLinkPage:
     """A smart link to saved passwords, with one outcome for desktop Firefox.
 
@@ -58,11 +93,23 @@ def get_passwords_smart_link() -> SmartLinkPage:
         parent=index_page,
         defaults={"title": "Your saved passwords"},
     )
+    page.content = get_fallback_content()
     page.save_revision().publish()
 
-    desktop = get_outcome_page(page, "desktop", "Saved passwords on desktop", destination="passwords-desktop")
+    desktop = get_outcome_page(
+        page,
+        "desktop",
+        "Saved passwords on desktop",
+        destination="passwords-desktop",
+        content=get_desktop_outcome_content(),
+    )
 
     set_rules(page, [(desktop, [("platform", "in", DESKTOP_PLATFORMS), ("is_firefox", "is", "true")])])
+
+    # The rules reach an editor only through a revision saved after they exist. Reload first:
+    # set_rules() wrote past this instance's cluster, so a revision saved from it would be empty.
+    page = SmartLinkPage.objects.get(pk=page.pk)
+    page.save_revision().publish()
     return page
 
 

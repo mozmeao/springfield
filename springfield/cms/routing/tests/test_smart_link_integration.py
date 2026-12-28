@@ -17,6 +17,9 @@ from waffle.testutils import override_switch
 from wagtail.models import Site
 
 from springfield.base.tests.test_user_agent import USER_AGENTS
+from springfield.cms.fixtures.base_fixtures import SHOW_TO_ALL, get_flare_docs_index_page
+from springfield.cms.fixtures.block_factories import button, heading_value, show_to_value
+from springfield.cms.fixtures.smart_link_fixtures import get_passwords_smart_link
 from springfield.cms.models import SmartLinkPage
 from springfield.cms.routing import destinations
 from springfield.cms.routing.arming import OrganicArmingCondition
@@ -95,6 +98,8 @@ def test_only_a_smart_link_under_the_index_hosts_rules(smart_link):
 def test_no_smart_link_is_indexed_or_listed_in_the_sitemap(smart_link):
     assert smart_link.link.noindex is True
     assert smart_link.link.get_sitemap_urls() == []
+    assert smart_link.desktop.get_sitemap_urls() == []
+    assert smart_link.index.get_sitemap_urls() == []
 
 
 # ---------------------------------------------------------------------------
@@ -207,3 +212,86 @@ def test_a_destination_that_is_no_longer_offered_is_rejected_on_save(smart_link,
     monkeypatch.delitem(destinations.DESTINATIONS, DESKTOP_DESTINATION)
     with pytest.raises(ValidationError):
         smart_link.desktop.full_clean()
+
+
+def conditional_section(block_id, heading_text, show_to, buttons=None):
+    return {
+        "type": "section",
+        "value": {
+            "settings": {"show_to": show_to, "anchor_id": ""},
+            "heading": heading_value(block_id, heading_text),
+            "content": [],
+            "buttons": buttons or [],
+        },
+        "id": block_id,
+    }
+
+
+@override_switch(USER_ROUTING_SWITCH, active=True)
+def test_each_of_the_leading_mutually_exclusive_sections_opens_with_an_h1(client, smart_link):
+    """Whichever of the leading conditional sections a visitor is shown is their first heading.
+
+    An unconditional section ends that run, so it and everything after it sit below.
+    """
+    smart_link.bridge.content = [
+        conditional_section("sec1aaaa-0000-0000-0000-000000000001", "On desktop", show_to_value(platforms=["windows", "osx", "linux"])),
+        conditional_section("sec2aaaa-0000-0000-0000-000000000002", "On a phone", show_to_value(platforms=["android", "ios"])),
+        conditional_section("sec3aaaa-0000-0000-0000-000000000003", "Wherever you are", SHOW_TO_ALL),
+        conditional_section("sec4aaaa-0000-0000-0000-000000000004", "One more thing", SHOW_TO_ALL),
+    ]
+    smart_link.bridge.save_revision().publish()
+
+    response = client.get(smart_link.bridge.get_url(), HTTP_USER_AGENT=USER_AGENTS["firefox_windows"])
+    # Scoped to the page's own area, since the site header brings headings of its own.
+    main = BeautifulSoup(response.content, "html.parser").select_one(".fl-main")
+
+    assert [h.get_text(strip=True) for h in main.select("h1")] == ["On desktop", "On a phone"]
+    assert [h.get_text(strip=True) for h in main.select("h2")] == ["Wherever you are", "One more thing"]
+
+
+@override_switch(USER_ROUTING_SWITCH, active=True)
+def test_a_button_is_attributed_to_the_section_it_sits_in(client, smart_link):
+    """Without a top-level block_position every section's buttons report the same place."""
+    smart_link.bridge.content = [
+        conditional_section(
+            "sec1bbbb-0000-0000-0000-000000000001",
+            "First",
+            SHOW_TO_ALL,
+            buttons=[
+                button("btn1bbbb-0000-0000-0000-000000000001", "First button", "btn1bbbb-0000-0000-0000-000000000001", url="https://example.com/1")
+            ],
+        ),
+        conditional_section(
+            "sec2bbbb-0000-0000-0000-000000000002",
+            "Second",
+            SHOW_TO_ALL,
+            buttons=[
+                button("btn2bbbb-0000-0000-0000-000000000002", "Second button", "btn2bbbb-0000-0000-0000-000000000002", url="https://example.com/2")
+            ],
+        ),
+    ]
+    smart_link.bridge.save_revision().publish()
+
+    response = client.get(smart_link.bridge.get_url(), HTTP_USER_AGENT=USER_AGENTS["firefox_windows"])
+    # Scoped to the page's own area, since the site header's nav carries positions of its own.
+    main = BeautifulSoup(response.content, "html.parser").select_one(".fl-main")
+
+    positions = [element["data-cta-position"] for element in main.select("[data-cta-position]")]
+    assert len(positions) == 2
+    assert len(set(positions)) == 2
+    assert positions[0].startswith("block-1-section")
+    assert positions[1].startswith("block-2-section")
+
+
+def test_the_worked_example_keeps_its_rules_through_an_edit():
+    """Rules are child objects, so the CMS edit form reads them from the latest revision.
+
+    Saved before the rules existed, that revision opens the routing tab empty and the next
+    publish, the kill switch included, drops the live rule.
+    """
+    get_flare_docs_index_page()
+    page = get_passwords_smart_link()
+
+    from_revision = page.get_latest_revision_as_object()
+    assert [rule.target_id for rule in from_revision.routing_rules.all()] == [rule.target_id for rule in page.routing_rules.all()]
+    assert from_revision.routing_rules.count() == 1

@@ -698,6 +698,10 @@ class SmartLinkIndexPage(AbstractSpringfieldCMSPage):
     def serve_preview(self, request, *args, **kwargs):
         return redirect(reverse("firefox"))
 
+    def get_sitemap_urls(self, request=None):
+        """Nothing is published here; the URL only redirects away."""
+        return []
+
 
 class SmartLinkPage(RoutingMixin, AbstractSpringfieldCMSPage):
     """A link that resolves, at click time, to the best destination for the visitor.
