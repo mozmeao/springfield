@@ -72,7 +72,7 @@ def condition_matches(condition, value):
     return not matched if operator.negated else matched
 
 
-def allowed_server_signals(page):
+def get_allowed_server_signals(page):
     """The signals ``page``'s surface may match on the server.
 
     Falls back to the CDN-cacheable set, so a surface can only widen it deliberately, and
@@ -90,7 +90,7 @@ def matched_target(page, request):
     Match-all rules and rules on a signal this surface can't match are skipped. Saving either
     is blocked on organic pages; this covers the ORM/API path.
     """
-    allowed = allowed_server_signals(page)
+    allowed = get_allowed_server_signals(page)
     values = {}
 
     def read(signal):

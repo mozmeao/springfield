@@ -20,7 +20,7 @@ _PLATFORM_PATTERNS = (
     ("ios", re.compile(r"iPhone|iPad|iPod")),
     ("windows", re.compile(r"Windows")),
     ("osx", re.compile(r"Mac OS X|Macintosh")),
-    ("linux", re.compile(r"Linux|X11")),
+    ("linux", re.compile(r"Linux|CrOS")),
 )
 
 

@@ -30,7 +30,12 @@ from springfield.cms.routing.models import RoutingConfig, localized_target, rule
 from springfield.cms.routing.params import LOOP_BREAKER_PARAM
 from springfield.cms.routing.preview import get_preview_response, is_preview_admin, is_preview_request
 from springfield.cms.routing.resolver import render_resolver, usable_rules
-from springfield.cms.routing.server_match import CDN_CACHEABLE_SERVER_SIGNALS, matched_target, redirect_to_target
+from springfield.cms.routing.server_match import (
+    CDN_CACHEABLE_SERVER_SIGNALS,
+    get_allowed_server_signals,
+    matched_target,
+    redirect_to_target,
+)
 from springfield.cms.routing.signals import registry
 
 # Consumer-agnostic guidance shown at the top of the "User Routing" tab. Kept
@@ -62,7 +67,7 @@ ORGANIC_ROUTING_TAB_HELP = _(
 )
 
 
-def organic_routing_tab_help(responses_are_cached):
+def get_organic_routing_tab_help(responses_are_cached):
     """``ORGANIC_ROUTING_TAB_HELP`` with the kill-switch line this surface's caching calls for."""
     pause_reaches_visitors = (
         format_lazy(_("and reaches cached pages within {minutes} minutes"), minutes=settings.ROUTING_RESOLVER_CACHE_SECONDS // 60)
@@ -188,7 +193,7 @@ class RoutingPageForm(WagtailAdminPageForm):
         data = getattr(rule_form, "cleaned_data", None)
         if not data or data.get("DELETE"):
             return
-        allowed = type(self.instance).get_routing_server_signals()
+        allowed = get_allowed_server_signals(type(self.instance))
         for condition_form in self._live_condition_forms(rule_form):
             signal = condition_form.cleaned_data.get("signal")
             if signal and signal not in allowed:
@@ -341,13 +346,13 @@ class RoutingMixin(models.Model):
     def get_routing_tab(cls):
         """The "User Routing" tab: guidance, page-level options, then the rules."""
         on_server = cls.routing_matches_on_server()
-        server_signals = cls.get_routing_server_signals() if on_server else None
+        server_signals = get_allowed_server_signals(cls) if on_server else None
         panels = [
             # Consumer-agnostic guidance on how matching works. Only an uncached surface
             # widens its signal set, so the set it declares also says whether a pause
             # reaches visitors at once.
             HelpPanel(
-                content=organic_routing_tab_help(server_signals == CDN_CACHEABLE_SERVER_SIGNALS) if on_server else ROUTING_TAB_HELP,
+                content=get_organic_routing_tab_help(server_signals == CDN_CACHEABLE_SERVER_SIGNALS) if on_server else ROUTING_TAB_HELP,
             ),
             # Page-level routing options, grouped so future per-page settings nest here.
             # For now it holds the kill switch (0-or-1 per page); its pause checkbox always

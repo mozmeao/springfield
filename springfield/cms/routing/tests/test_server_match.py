@@ -17,8 +17,8 @@ from springfield.cms.routing.models import RoutingCondition, RoutingRule
 from springfield.cms.routing.server_match import (
     CDN_CACHEABLE_SERVER_SIGNALS,
     SERVER_SIGNALS,
-    allowed_server_signals,
     condition_matches,
+    get_allowed_server_signals,
     matched_target,
 )
 from springfield.cms.tests.factories import WhatsNewPage2026Factory
@@ -26,12 +26,12 @@ from springfield.cms.tests.factories import WhatsNewPage2026Factory
 rf = RequestFactory()
 
 
-def routing_condition(signal, operator, expected_value):
+def build_routing_condition(signal, operator, expected_value):
     return RoutingCondition(signal=signal, operator=operator, expected_value=expected_value)
 
 
 def country_condition(operator, expected_value):
-    return routing_condition("country", operator, expected_value)
+    return build_routing_condition("country", operator, expected_value)
 
 
 # ---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ def test_an_ordered_operator_never_matches():
     ),
 )
 def test_a_boolean_condition(operator, expected_value, value, matches):
-    assert condition_matches(routing_condition("is_firefox", operator, expected_value), value) is matches
+    assert condition_matches(build_routing_condition("is_firefox", operator, expected_value), value) is matches
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_a_cdn_cached_surface_may_only_match_the_country():
 
 
 def test_a_surface_that_declares_no_signals_gets_the_cdn_cacheable_set():
-    assert allowed_server_signals(object()) == CDN_CACHEABLE_SERVER_SIGNALS
+    assert get_allowed_server_signals(object()) == CDN_CACHEABLE_SERVER_SIGNALS
 
 
 def test_a_surface_may_declare_a_wider_set():
@@ -129,7 +129,7 @@ def test_a_surface_may_declare_a_wider_set():
         def get_routing_server_signals(cls):
             return set(SERVER_SIGNALS)
 
-    assert allowed_server_signals(NeverCachedPage) == set(SERVER_SIGNALS)
+    assert get_allowed_server_signals(NeverCachedPage) == set(SERVER_SIGNALS)
 
 
 def test_a_declared_signal_the_server_cannot_read_is_left_out():
@@ -140,7 +140,7 @@ def test_a_declared_signal_the_server_cannot_read_is_left_out():
         def get_routing_server_signals(cls):
             return {"country", "locale"}
 
-    assert allowed_server_signals(WidenedTooFarPage) == {"country"}
+    assert get_allowed_server_signals(WidenedTooFarPage) == {"country"}
 
 
 @pytest.mark.django_db

@@ -13,6 +13,8 @@ USER_AGENTS = {
     "firefox_windows": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Gecko/20100101 Firefox/142.0",
     "firefox_mac": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:142.0) Gecko/20100101 Firefox/142.0",
     "firefox_linux": "Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0",
+    "firefox_chromeos": "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0; rv:142.0) Gecko/20100101 Firefox/142.0",
+    "firefox_freebsd": "Mozilla/5.0 (X11; FreeBSD amd64; rv:142.0) Gecko/20100101 Firefox/142.0",
     "firefox_android": "Mozilla/5.0 (Android 14; Mobile; rv:142.0) Gecko/142.0 Firefox/142.0",
     "firefox_ios": (
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/127.0 Mobile/15E148 Safari/605.1.15"
@@ -33,6 +35,8 @@ USER_AGENTS = {
         ("firefox_windows", "windows"),
         ("firefox_mac", "osx"),
         ("firefox_linux", "linux"),
+        ("firefox_chromeos", "linux"),
+        ("firefox_freebsd", "other"),
         ("firefox_android", "android"),
         ("firefox_ios", "ios"),
         ("chrome_windows", "windows"),
