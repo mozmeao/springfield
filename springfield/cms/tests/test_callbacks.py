@@ -12,8 +12,17 @@ from wagtail.models import Page
 from wagtail_localize_smartling.exceptions import IncapableVisualContextCallback
 from wagtaildraftsharing.models import WagtaildraftsharingLink
 
-from springfield.cms.tests.factories import SimpleRichTextPageFactory, WagtailUserFactory
+from springfield.cms.tests.factories import SimpleRichTextPageFactory, WagtailUserFactory, create_unsynced_smartling_job_with_page_files
 from springfield.cms.wagtail_localize_smartling.callbacks import _get_html_for_sharing_link, visual_context
+
+
+def build_visual_context_arguments_mocks(source_object, user=None):
+    """Build the job and translation source that visual_context is called with."""
+    mock_job = mock.Mock()
+    mock_job.user = user
+    mock_source = mock.Mock()
+    mock_source.get_source_instance.return_value = source_object
+    return mock_job, mock_source
 
 
 @pytest.mark.django_db
@@ -32,11 +41,9 @@ def test_visual_context__for_page(client):
 
     user = WagtailUserFactory()
 
-    mock_job = mock.Mock()
-    mock_job.translation_source.get_source_instance.return_value = page
-    mock_job.user = user
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, user)
 
-    url, html = visual_context(smartling_job=mock_job)
+    url, html = visual_context(mock_job, mock_source)
 
     # light checks because we're not testing wagtaildraftsharing itself
     assert "<body" in html
@@ -45,6 +52,36 @@ def test_visual_context__for_page(client):
 
     sharing_link_key = WagtaildraftsharingLink.objects.get().key
     assert url == f"https://cms.example.com/_internal_draft_preview/{sharing_link_key}/"
+
+
+@pytest.mark.django_db
+@override_settings(WAGTAILADMIN_BASE_URL="https://cms.example.com")
+def test_visual_context__renders_each_page_of_an_order(client):
+    """An order of several pages is one Smartling job with a file per page."""
+    top_level_page = SimpleRichTextPageFactory()
+
+    first_page = SimpleRichTextPageFactory(parent=top_level_page, title="First page of the order", slug="first-page")
+    first_page.save_revision()
+    second_page = SimpleRichTextPageFactory(parent=top_level_page, title="Second page of the order", slug="second-page")
+    second_page.save_revision()
+
+    wagtail_factories.SiteFactory(
+        root_page=top_level_page,
+        is_default_site=True,
+        hostname=client._base_environ()["SERVER_NAME"],
+    )
+
+    job = create_unsynced_smartling_job_with_page_files([first_page, second_page])
+
+    # The sync walks the job's files and asks for the context of each one.
+    first_url, first_html = visual_context(job, job.files.all()[0].translation_source)
+    second_url, second_html = visual_context(job, job.files.all()[1].translation_source)
+
+    assert "First page of the order" in first_html
+    assert "Second page of the order" not in first_html
+    assert "First page of the order" not in second_html
+    assert "Second page of the order" in second_html
+    assert first_url != second_url
 
 
 @pytest.mark.django_db
@@ -66,11 +103,9 @@ def test_visual_context__cms_hostname_stripped_and_base_tag_injected(mock_get_ht
     mock_get_html.return_value = f'<html><head></head><body><img src="{cms_root_url}/media/image.jpg"></body></html>'
 
     user = WagtailUserFactory()
-    mock_job = mock.Mock()
-    mock_job.translation_source.get_source_instance.return_value = page
-    mock_job.user = user
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, user)
 
-    _, html = visual_context(smartling_job=mock_job)
+    _, html = visual_context(mock_job, mock_source)
 
     assert cms_root_url not in html
     assert "https://cms.example.com" not in html
@@ -108,11 +143,9 @@ def test_visual_context__strips_the_page_site_root_url_rather_than_the_default_s
         "</body></html>"
     )
 
-    mock_job = mock.Mock()
-    mock_job.translation_source.get_source_instance.return_value = page
-    mock_job.user = WagtailUserFactory()
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, WagtailUserFactory())
 
-    _, html = visual_context(smartling_job=mock_job)
+    _, html = visual_context(mock_job, mock_source)
 
     assert '<img src="/media/image.jpg">' in html
     assert f'<a href="{default_site.root_url}/elsewhere/">' in html
@@ -124,11 +157,10 @@ def test_visual_context__for_inviable_object(client):
 
     assert not isinstance(inviable_obj, Page)
 
-    mock_job = mock.Mock()
-    mock_job.translation_source.get_source_instance.return_value = inviable_obj
+    mock_job, mock_source = build_visual_context_arguments_mocks(inviable_obj)
 
     with pytest.raises(IncapableVisualContextCallback) as exc:
-        url, html = visual_context(smartling_job=mock_job)
+        url, html = visual_context(mock_job, mock_source)
 
     assert exc.value.args[0] == "Object was not visually previewable (i.e. not a Page)"
 
@@ -149,14 +181,12 @@ def test_visual_context__for_page__with_no_revision(mock_capture_message, client
 
     user = WagtailUserFactory()
 
-    mock_job = mock.Mock()
-    mock_job.translation_source.get_source_instance.return_value = page
-    mock_job.user = user
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, user)
 
     page.latest_revision = None
     page.save()
     with pytest.raises(IncapableVisualContextCallback) as ctx:
-        visual_context(smartling_job=mock_job)
+        visual_context(mock_job, mock_source)
 
     assert ctx.value.args[0] == (
         "Object was not visually previewable because it didn't have a saved revision. Are you a developer with a local export?"

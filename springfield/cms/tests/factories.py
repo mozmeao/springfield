@@ -2,11 +2,18 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+from django.utils import timezone
+
 import factory
 import wagtail_factories
 from wagtail import models as wagtail_models
+from wagtail_localize.models import TranslationSource
+from wagtail_localize_smartling import models as smartling_models
+from wagtail_localize_smartling.settings import settings as smartling_settings
 
 from springfield.cms import models
+
+SMARTLING_ACCOUNT_UID = "test-account"
 
 
 class WagtailUserFactory(factory.django.DjangoModelFactory):
@@ -203,3 +210,51 @@ class ShareFirefoxPageFactory(wagtail_factories.PageFactory):
 
     class Meta:
         model = models.ShareFirefoxPage
+
+
+def get_or_create_smartling_project() -> smartling_models.Project:
+    """The Smartling project the settings point at, which project-scoped admin queries match."""
+    project, _ = smartling_models.Project.objects.get_or_create(
+        environment=smartling_settings.ENVIRONMENT,
+        account_uid=SMARTLING_ACCOUNT_UID,
+        project_id=smartling_settings.PROJECT_ID,
+        defaults={
+            "archived": False,
+            "name": "Test project",
+            "type_code": "APPLICATION_RESOURCES",
+            "source_locale_description": "English (United States)",
+            "source_locale_id": "en-US",
+        },
+    )
+    return project
+
+
+def create_unsynced_smartling_job_with_page_files(pages, user=None):
+    """
+    An unsynced Smartling job in a submitted order, with one file per page.
+    Smartling has not received the job, so it holds no Smartling identifiers.
+
+    The Manage Translations queries do not find this job.
+    It has no translations, its order has no items and its files carry no content hash.
+    For those views, use test_translation_management/conftest.py::create_smartling_job.
+    """
+    user = user or WagtailUserFactory()
+    order = smartling_models.Order.objects.create(
+        name="Test order",
+        created_by=user,
+        submitted_at=timezone.now(),
+    )
+    job = smartling_models.Job.objects.create(
+        project=get_or_create_smartling_project(),
+        order=order,
+        user=user,
+        # Job names are unique within a project.
+        name=f"Job {order.pk}",
+        description="Test order",
+        reference_number=order.reference_number,
+    )
+    for page in pages:
+        translation_source, _ = TranslationSource.get_or_create_from_instance(page)
+        smartling_models.JobFile.objects.create(job=job, translation_source=translation_source)
+
+    return job
