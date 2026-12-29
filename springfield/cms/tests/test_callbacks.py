@@ -12,7 +12,7 @@ from wagtail.models import Page
 from wagtail_localize_smartling.exceptions import IncapableVisualContextCallback
 from wagtaildraftsharing.models import WagtaildraftsharingLink
 
-from springfield.cms.tests.factories import SimpleRichTextPageFactory, WagtailUserFactory, create_smartling_job
+from springfield.cms.tests.factories import SimpleRichTextPageFactory, WagtailUserFactory, create_unsynced_smartling_job_with_page_files
 from springfield.cms.wagtail_localize_smartling.callbacks import _get_html_for_sharing_link, visual_context
 
 
@@ -71,7 +71,7 @@ def test_visual_context__renders_each_page_of_an_order(client):
         hostname=client._base_environ()["SERVER_NAME"],
     )
 
-    job = create_smartling_job([first_page, second_page])
+    job = create_unsynced_smartling_job_with_page_files([first_page, second_page])
 
     # The sync walks the job's files and asks for the context of each one.
     first_url, first_html = visual_context(job, job.files.all()[0].translation_source)

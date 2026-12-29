@@ -23,9 +23,14 @@ from wagtail_localize_smartling.models import Job, JobFile, Order, OrderItem, Pr
 from wagtail_localize_smartling.settings import settings as smartling_settings
 from wagtail_localize_smartling.utils import compute_content_hash
 
-from springfield.cms.tests.factories import LocaleFactory, SimpleRichTextPageFactory, WagtailUserFactory
+from springfield.cms.tests.factories import (
+    SMARTLING_ACCOUNT_UID,
+    LocaleFactory,
+    SimpleRichTextPageFactory,
+    WagtailUserFactory,
+    get_or_create_smartling_project,
+)
 
-SMARTLING_ACCOUNT_UID = "test-account"
 SMARTLING_API_URL = {"production": "https://api.smartling.com", "staging": "https://api.stg.smartling.net"}
 
 
@@ -83,22 +88,6 @@ def get_current_content_hash(source: TranslationSource) -> str:
 def create_untracked_page(page: Page, language_code: str) -> Page:
     """A copy of `page` in another locale made outside wagtail-localize, so it has no Translation."""
     return page.copy_for_translation(get_or_create_locale(language_code), copy_parents=True)
-
-
-def get_or_create_smartling_project() -> Project:
-    project, _ = Project.objects.get_or_create(
-        environment=smartling_settings.ENVIRONMENT,
-        account_uid=SMARTLING_ACCOUNT_UID,
-        project_id=smartling_settings.PROJECT_ID,
-        defaults={
-            "archived": False,
-            "name": "Test project",
-            "type_code": "APPLICATION_RESOURCES",
-            "source_locale_description": "English (United States)",
-            "source_locale_id": "en-US",
-        },
-    )
-    return project
 
 
 def create_smartling_job(translation: Translation, status: JobStatus, content_hash: str) -> Job:
