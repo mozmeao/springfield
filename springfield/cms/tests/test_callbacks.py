@@ -16,6 +16,15 @@ from springfield.cms.tests.factories import SimpleRichTextPageFactory, WagtailUs
 from springfield.cms.wagtail_localize_smartling.callbacks import _get_html_for_sharing_link, visual_context
 
 
+def build_visual_context_arguments_mocks(source_object, user=None):
+    """Build the job and translation source that visual_context is called with."""
+    mock_job = mock.Mock()
+    mock_job.user = user
+    mock_source = mock.Mock()
+    mock_source.get_source_instance.return_value = source_object
+    return mock_job, mock_source
+
+
 @pytest.mark.django_db
 @override_settings(WAGTAILADMIN_BASE_URL="https://cms.example.com")
 def test_visual_context__for_page(client):
@@ -32,10 +41,7 @@ def test_visual_context__for_page(client):
 
     user = WagtailUserFactory()
 
-    mock_job = mock.Mock()
-    mock_job.user = user
-    mock_source = mock.Mock()
-    mock_source.get_source_instance.return_value = page
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, user)
 
     url, html = visual_context(mock_job, mock_source)
 
@@ -97,10 +103,7 @@ def test_visual_context__cms_hostname_stripped_and_base_tag_injected(mock_get_ht
     mock_get_html.return_value = f'<html><head></head><body><img src="{cms_root_url}/media/image.jpg"></body></html>'
 
     user = WagtailUserFactory()
-    mock_job = mock.Mock()
-    mock_job.user = user
-    mock_source = mock.Mock()
-    mock_source.get_source_instance.return_value = page
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, user)
 
     _, html = visual_context(mock_job, mock_source)
 
@@ -140,10 +143,7 @@ def test_visual_context__strips_the_page_site_root_url_rather_than_the_default_s
         "</body></html>"
     )
 
-    mock_job = mock.Mock()
-    mock_job.user = WagtailUserFactory()
-    mock_source = mock.Mock()
-    mock_source.get_source_instance.return_value = page
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, WagtailUserFactory())
 
     _, html = visual_context(mock_job, mock_source)
 
@@ -157,9 +157,7 @@ def test_visual_context__for_inviable_object(client):
 
     assert not isinstance(inviable_obj, Page)
 
-    mock_job = mock.Mock()
-    mock_source = mock.Mock()
-    mock_source.get_source_instance.return_value = inviable_obj
+    mock_job, mock_source = build_visual_context_arguments_mocks(inviable_obj)
 
     with pytest.raises(IncapableVisualContextCallback) as exc:
         url, html = visual_context(mock_job, mock_source)
@@ -183,10 +181,7 @@ def test_visual_context__for_page__with_no_revision(mock_capture_message, client
 
     user = WagtailUserFactory()
 
-    mock_job = mock.Mock()
-    mock_job.user = user
-    mock_source = mock.Mock()
-    mock_source.get_source_instance.return_value = page
+    mock_job, mock_source = build_visual_context_arguments_mocks(page, user)
 
     page.latest_revision = None
     page.save()

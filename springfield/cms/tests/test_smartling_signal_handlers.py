@@ -11,25 +11,21 @@ from springfield.cms.tests.factories import SimpleRichTextPageFactory, create_sm
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("failure", "permanent", "expected_report_count"),
+    [
+        pytest.param(ValueError("duplicate job name"), True, 1, id="permanent_failure"),
+        # Transient failures go unreported because a later sync usually succeeds.
+        pytest.param(TimeoutError(), False, 0, id="transient_failure"),
+    ],
+)
 @mock.patch("springfield.cms.wagtail_localize_smartling.signal_handlers.capture_exception")
-def test_a_permanent_failure_is_reported(mock_capture_exception):
-    job = create_smartling_job([SimpleRichTextPageFactory()])
-    error = ValueError("duplicate job name")
-
-    job_sync_failed.send(sender=type(job), instance=job, exception=error, permanent=True)
-
-    mock_capture_exception.assert_called_once_with(error)
-
-
-@pytest.mark.django_db
-@mock.patch("springfield.cms.wagtail_localize_smartling.signal_handlers.capture_exception")
-def test_a_transient_failure_is_not_reported(mock_capture_exception):
-    """It is retried every few minutes and usually resolves on its own."""
+def test_a_failure_is_reported_only_when_it_is_permanent(mock_capture_exception, failure, permanent, expected_report_count):
     job = create_smartling_job([SimpleRichTextPageFactory()])
 
-    job_sync_failed.send(sender=type(job), instance=job, exception=TimeoutError(), permanent=False)
+    job_sync_failed.send(sender=type(job), instance=job, exception=failure, permanent=permanent)
 
-    mock_capture_exception.assert_not_called()
+    assert mock_capture_exception.call_args_list == [mock.call(failure)] * expected_report_count
 
 
 @pytest.mark.django_db
