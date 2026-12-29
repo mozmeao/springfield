@@ -47,8 +47,6 @@ jobs:
       - name: "Run Python tests (on Docker)"
         # GIT_COMMIT and APT_REFRESH_WEEK become build args; see the Dockerfile. PR pushes skip tests
         # marked `slow`; the merge queue and main still run them, so they gate every merge.
-        # `shell: bash` adds -o pipefail, so piping the tests into tee can't hide a failure.
-        shell: bash
         env:
           GIT_COMMIT: ${{ github.sha }}
           PYTEST_ADDOPTS: ${{ github.event_name == 'pull_request' && '-m "not slow"' || '' }}
@@ -60,11 +58,9 @@ jobs:
             docker compose run \
                 -v "$PWD/test_db_cache:/app/test_db_cache" \
                 -e TEST_DB_TEMPLATE=/app/test_db_cache/springfield-test.sqlite3 \
-                test-image 2>&1 | tee pytest.log
+                test-image
             CONTAINER_ID=$(docker ps -alq)
             docker cp $CONTAINER_ID:/app/python_coverage .
-            # The coverage report says when the PR run skipped `slow` tests that main runs.
-            grep -oE '[0-9]+ deselected' pytest.log | head -n1 | cut -d' ' -f1 > python_coverage/deselected.txt || true
         timeout-minutes: 60
       - name: "Store coverage as an artifact"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -117,8 +113,12 @@ jobs:
             echo "$MARKER"
             echo "## Python coverage"
             echo
-            pipx run .github/scripts/coverage_summary.py base_cov/coverage.xml pr_cov/coverage.xml pr_cov/deselected.txt \
+            pipx run .github/scripts/coverage_summary.py base_cov/coverage.xml pr_cov/coverage.xml \
               || echo "Project coverage could not be worked out."
+            echo
+            # test-python passes `-m "not slow"` on PRs only.
+            echo "> [!NOTE]"
+            echo "> PR runs skip tests marked \`slow\`, which \`main\` runs. Project coverage can read slightly lower than it will after merge, and lines reached only by slow tests show as uncovered in patch coverage."
             echo
           } > report.md
           pipx run diff-cover==12.0.0 pr_cov/coverage.xml \
