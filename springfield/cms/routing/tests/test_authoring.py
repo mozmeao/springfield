@@ -11,6 +11,8 @@ end to end. Uses the ``admin_client`` fixture (routing ``conftest.py``): a naive
 ``force_login`` 302s to Auth0 on CI, so the fixture's ``override_settings`` is required.
 """
 
+from unittest.mock import patch
+
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
@@ -23,14 +25,15 @@ from wagtail.test.utils.form_data import (
     streamfield,
 )
 
+from springfield.cms.models.pages import DownloadPage
 from springfield.cms.routing.mixins import (
     BROWSER_SIGNAL_ON_SERVER_ERROR,
     MATCH_ALL_ON_SERVER_ERROR,
     NO_CONDITION_ON_SERVER_ERROR,
-    ORGANIC_ROUTING_TAB_HELP,
     ROUTING_TAB_HELP,
+    get_organic_routing_tab_help,
 )
-from springfield.cms.routing.models import RoutingCondition, RoutingConfig, RoutingRule
+from springfield.cms.routing.models import AllowingSelect, RoutingCondition, RoutingConfig, RoutingRule
 from springfield.cms.tests.factories import (
     DownloadIndexPageFactory,
     DownloadPageFactory,
@@ -556,4 +559,44 @@ def test_an_organic_tab_offers_only_server_signals_and_its_own_help(admin_client
     assert forms, "expected at least the add-a-row template"
     for form in forms:
         assert [name for name in _offered_signals(form) if name] == ["country"]
-    assert _help_panel_contents(response) == [ORGANIC_ROUTING_TAB_HELP]
+    # A download page's responses are CDN-cached, so its kill switch reaches them in time.
+    assert _help_panel_contents(response) == [get_organic_routing_tab_help(responses_are_cached=True)]
+
+
+def get_signal_widget(panel):
+    """The signal field's widget from anywhere in a routing tab's panel tree."""
+    if getattr(panel, "field_name", None) == "signal":
+        return panel.widget
+    for child in getattr(panel, "children", None) or getattr(panel, "panels", None) or ():
+        widget = get_signal_widget(child)
+        if widget is not None:
+            return widget
+    return None
+
+
+def test_a_signal_the_server_cannot_read_is_neither_offered_nor_accepted(admin_client, download):
+    """A surface can declare a signal this server has no reader for, by widening its set
+    before the reader lands or by naming one that was removed. Authoring has to drop it the
+    same way matching does, or an editor publishes a rule that silently never fires.
+    """
+    canonical, target = download
+    with patch.object(DownloadPage, "get_routing_server_signals", classmethod(lambda cls: {"country", "locale"})):
+        assert get_signal_widget(DownloadPage.get_routing_tab()).allowed == frozenset({"country"})
+
+        condition = {"signal": "locale", "operator": "is", "expected_value": "de-DE"}
+        response = admin_client.post(_edit_url(canonical), _download_post_data(canonical, _one_rule(target, conditions=[condition])))
+
+    _, condition_errors = _rule_errors(response)
+    assert condition_errors[0]["signal"] == [str(BROWSER_SIGNAL_ON_SERVER_ERROR) % {"name": "locale"}]
+    assert not RoutingRule.objects.filter(page=canonical).exists()
+
+
+def test_a_surface_left_with_no_readable_signal_offers_an_empty_dropdown():
+    """Nothing readable is still a narrowing. Treating the empty set as "no narrowing asked
+    for" would offer every signal, including the browser-only ones saving rejects.
+    """
+    with patch.object(DownloadPage, "get_routing_server_signals", classmethod(lambda cls: {"locale"})):
+        widget = get_signal_widget(DownloadPage.get_routing_tab())
+
+    assert isinstance(widget, AllowingSelect)
+    assert widget.allowed == frozenset()

@@ -114,7 +114,8 @@ def condition_panels(arming_param=None, server_signals=None):
     false) and quietly does nothing. ``RoutingPageForm`` enforces both on save, since a
     narrowed widget is presentation only.
     """
-    if server_signals:
+
+    if server_signals is not None:
         widget = AllowingSelect(allowed=server_signals)
     elif arming_param:
         widget = ExcludingSelect(excluded=arming_param)
