@@ -31,6 +31,7 @@ pytestmark = pytest.mark.django_db
 
 NOT_TRANSLATED_YET = "Not translated yet"
 OUTDATED = "Source changed since last sent to Smartling"
+DRAFT_ORDER_LINK_TEXT = "Smartling: Waiting in unsubmitted order '{order_name}'"
 OLDER_CONTENT_HASH = "older-content-hash"
 PENDING_STATUSES = [JobStatus.UNSYNCED, JobStatus.DRAFT, JobStatus.AWAITING_AUTHORIZATION, JobStatus.IN_PROGRESS]
 FINISHED_STATUSES = [JobStatus.COMPLETED, JobStatus.CLOSED, JobStatus.CANCELLED, JobStatus.DELETED]
@@ -49,6 +50,14 @@ def request_translated_via_cell(admin_client, page_with_translations):
 
 def get_inspect_url(job: Job) -> str:
     return reverse("wagtail_localize_smartling_jobs:inspect", args=[job.order_id])
+
+
+def get_edit_url(order: Order) -> str:
+    return reverse("wagtail_localize_smartling_jobs:edit", args=[order.pk])
+
+
+def get_draft_order_link_text(order: Order) -> str:
+    return DRAFT_ORDER_LINK_TEXT.format(order_name=order.name)
 
 
 def get_list_item_texts(cell: Tag) -> list[str]:
@@ -238,6 +247,61 @@ def test_job_without_an_order_is_not_linked(page_with_translations, request_tran
     Job.objects.filter(pk=job.pk).update(order=None)
 
     assert get_links(request_translated_via_cell("fr")) == {}
+
+
+def test_page_in_an_unsubmitted_order_links_to_that_order(page_with_translations, request_translated_via_cell):
+    order = create_draft_order([page_with_translations.translations["fr"]])
+
+    cell = request_translated_via_cell("fr")
+
+    assert get_links(cell) == {get_edit_url(order): get_draft_order_link_text(order)}
+    assert NOT_TRANSLATED_YET not in cell.get_text()
+
+
+def test_every_unsubmitted_order_holding_the_translation_is_linked_by_name(page_with_translations, request_translated_via_cell):
+    fr = page_with_translations.translations["fr"]
+    first_order = create_draft_order([fr])
+    second_order = create_draft_order([fr])
+    second_order.name = "Second order"
+    second_order.save(update_fields=["name"])
+
+    links = get_links(request_translated_via_cell("fr"))
+
+    assert list(links.items()) == [
+        (get_edit_url(first_order), get_draft_order_link_text(first_order)),
+        (get_edit_url(second_order), get_draft_order_link_text(second_order)),
+    ]
+    assert len(set(links.values())) == 2
+
+
+def test_unsubmitted_order_links_only_on_the_translations_it_holds(page_with_translations, request_translated_via_cell):
+    order = create_draft_order([page_with_translations.translations["de"]])
+
+    assert get_edit_url(order) not in get_links(request_translated_via_cell("fr"))
+    assert get_edit_url(order) in get_links(request_translated_via_cell("de"))
+
+
+def test_submitted_order_is_linked_once_by_its_job(page_with_translations, request_translated_via_cell, smartling_api):
+    order = create_draft_order([page_with_translations.translations["fr"]])
+    job = order.submit(user=order.created_by)
+
+    cell = request_translated_via_cell("fr")
+
+    links = [(link["href"], link.get_text(strip=True)) for link in cell.select("a")]
+    assert links == [(get_inspect_url(job), get_pending_job_link_text(job))]
+
+
+def test_unsubmitted_order_is_linked_after_the_outdated_job(page_with_translations, request_translated_via_cell):
+    fr = page_with_translations.translations["fr"]
+    outdated_job = create_smartling_job(fr, JobStatus.COMPLETED, content_hash=OLDER_CONTENT_HASH)
+    order = create_draft_order([fr])
+
+    links = get_links(request_translated_via_cell("fr"))
+
+    assert list(links.items()) == [
+        (get_inspect_url(outdated_job), OUTDATED),
+        (get_edit_url(order), get_draft_order_link_text(order)),
+    ]
 
 
 # Outdated job

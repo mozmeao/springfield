@@ -122,14 +122,32 @@ class SpringfieldPageTranslationsManageView(PageTranslationsManageView):
         if outdated_job:
             job_links = [(outdated_job, _("Source changed since last sent to Smartling"))]
         # The jobs URLs take an Order pk, and a job can be without an order.
-        job_links = [(reverse("wagtail_localize_smartling_jobs:inspect", args=[job.order_id]), text) for job, text in job_links if job.order_id]
+        order_links = [(reverse("wagtail_localize_smartling_jobs:inspect", args=[job.order_id]), text) for job, text in job_links if job.order_id]
+        # "Send to Smartling" refuses a translation in an unsubmitted order, which has no job to list it by.
+        draft_orders = (
+            OrderItem.objects.filter(
+                order__submitted_at__isnull=True,
+                translation_source=translation.source,
+                translations=translation,
+            )
+            .order_by("order_id")
+            .values_list("order_id", "order__name")
+        )
+        # The edit screen is where the order can be submitted, or the page removed from it.
+        order_links += [
+            (
+                reverse("wagtail_localize_smartling_jobs:edit", args=[order_id]),
+                _("Smartling: Waiting in unsubmitted order '%(order_name)s'") % {"order_name": order_name},
+            )
+            for order_id, order_name in draft_orders
+        ]
 
-        if not counts and not job_links:
+        if not counts and not order_links:
             return _("Not translated yet")
         return format_html(
             "{}{}",
             format_html("<ul>{}</ul>", format_html_join("", "<li>{} ({})</li>", sorted(counts.items()))) if counts else "",
-            format_html_join("", '<div><a href="{}">{}</a></div>', job_links),
+            format_html_join("", '<div><a href="{}">{}</a></div>', order_links),
         )
 
 
