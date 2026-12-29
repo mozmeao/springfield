@@ -27,7 +27,7 @@ from wagtail.models import Page
 from wagtail_localize.models import StringSegment, StringTranslation, Translation, TranslationSource
 from wagtail_localize_dashboard.views.management import PageTranslationsManageView, TranslationBulkAction
 from wagtail_localize_smartling.constants import TRANSLATED_STATUSES, UNSYNCED_OR_PENDING_STATUSES
-from wagtail_localize_smartling.models import Job, OrderItem
+from wagtail_localize_smartling.models import Job, JobFile, OrderItem
 from wagtail_localize_smartling.settings import settings as smartling_settings
 from wagtail_localize_smartling.utils import compute_content_hash
 
@@ -164,6 +164,7 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
         ).exists():
             # Waiting in an order nobody has submitted: it leaves for Smartling with that order.
             return False
+        own_file_was_never_sent = JobFile.objects.filter(job=OuterRef("pk"), translation_source=translation.source, file_uri="")
         # Unlike the library, count a job that also carries other pages: this page is already queued for Smartling.
         return not (
             Job.objects.filter(
@@ -175,8 +176,8 @@ class SendToSmartlingBulkAction(TranslationBulkAction):
                 files__content_hash=self.source_hashes[translation.source],
                 status__in=UNSYNCED_OR_PENDING_STATUSES,
             )
-            # A blocked job holding a file Smartling never took cannot deliver it, so the library sends a new one.
-            .exclude(Q(sync_blocked=True) & (Q(translation_job_uid="") | Q(files__file_uri="")))
+            # A blocked job cannot deliver this page if Smartling never took its file, so the library sends a new one.
+            .exclude(Q(sync_blocked=True) & (Q(translation_job_uid="") | Q(Exists(own_file_was_never_sent))))
             .exists()
         )
 

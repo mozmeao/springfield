@@ -181,6 +181,27 @@ def test_confirmation_lists_translation_as_eligible_when_its_blocked_job_never_r
     assert_confirmation_lists(response, eligible={"fr"}, no_access=set(), ineligible=set())
 
 
+def test_confirmation_judges_each_page_of_a_blocked_job_by_that_pages_file(
+    admin_client, get_send_to_smartling_url, other_page_with_translations, page_with_translations, smartling_api
+):
+    uploaded_fr = page_with_translations.translations["fr"]
+    never_uploaded_fr = other_page_with_translations.translations["fr"]
+    job = create_smartling_job(uploaded_fr, JobStatus.DRAFT, content_hash=get_current_content_hash(page_with_translations.source))
+    job.translations.add(never_uploaded_fr)
+    job.files.create(
+        translation_source=other_page_with_translations.source,
+        content_hash=get_current_content_hash(other_page_with_translations.source),
+    )
+    # Smartling took the first page's file, then the push blocked before the second page's.
+    Job.objects.filter(pk=job.pk).update(sync_blocked=True)
+
+    uploaded_response = admin_client.get(get_send_to_smartling_url([uploaded_fr]))
+    never_uploaded_response = admin_client.get(get_send_to_smartling_url([never_uploaded_fr]))
+
+    assert_confirmation_lists(uploaded_response, eligible=set(), no_access=set(), ineligible={"fr"})
+    assert_confirmation_lists(never_uploaded_response, eligible={"fr"}, no_access=set(), ineligible=set())
+
+
 def test_send_without_eligible_translations_offers_only_go_back_and_creates_no_job(
     admin_client, get_send_to_smartling_url, page_with_translations, smartling_api
 ):
