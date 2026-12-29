@@ -29,3 +29,15 @@ REFERRAL_INVITE_CODE_ACTIVE_KEY_VERSION = "1"
 # check on it. A bad edit above then fails as `ImproperlyConfigured` rather
 # than as an opaque crypto test failure.
 validate_invite_code_keyring(REFERRAL_INVITE_CODE_KEYS, REFERRAL_INVITE_CODE_ACTIVE_KEY_VERSION)
+
+# Pinned so that tests never use the Smartling project or credentials from a
+# developer's `.env`. No autouse fixture blocks network access, so an unmocked
+# API call reaches Smartling staging with these values. These are not production
+# values.
+WAGTAIL_LOCALIZE_SMARTLING = {
+    **WAGTAIL_LOCALIZE_SMARTLING,  # noqa: F405
+    "PROJECT_ID": "test-project",
+    "USER_IDENTIFIER": "test-user-identifier",
+    "USER_SECRET": "test-user-secret",
+    "ENVIRONMENT": "staging",
+}
