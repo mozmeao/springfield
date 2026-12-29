@@ -117,7 +117,8 @@ jobs:
             echo "$MARKER"
             echo "## Python coverage"
             echo
-            python3 .github/scripts/coverage_summary.py base_cov/coverage.xml pr_cov/coverage.xml pr_cov/deselected.txt
+            pipx run .github/scripts/coverage_summary.py base_cov/coverage.xml pr_cov/coverage.xml pr_cov/deselected.txt \
+              || echo "Project coverage could not be worked out."
             echo
           } > report.md
           pipx run diff-cover==12.0.0 pr_cov/coverage.xml \
