@@ -1808,6 +1808,8 @@ _allowed_page_models = [
     "cms.ReferralHubPage",
     "cms.ReferralGetFirefoxPage",
     "cms.ShareFirefoxPage",
+    "cms.SmartLinkIndexPage",
+    "cms.SmartLinkPage",
 ]
 
 if DEV is True:

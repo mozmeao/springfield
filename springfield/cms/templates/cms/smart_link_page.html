@@ -1,0 +1,49 @@
+{#
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#}
+
+{% extends "cms/base-flare.html" %}
+
+{% block flare_header %}
+  {% include 'cms/includes/site-header.html' %}
+{% endblock %}
+
+{% block main_class %}{% endblock %}
+
+{% block content %}
+<div class="fl-page fl-smart-link-page">
+  {# The call this outcome stands for, read by the bundle below. Empty on purpose: the
+     page's own blocks are what a visitor sees when UITour never answers. #}
+  {% if uitour_destination %}
+    <div class="qa-smart-link-uitour"
+      data-uitour-action="{{ uitour_destination.action }}"
+      data-uitour-argument="{{ uitour_destination.argument }}"></div>
+  {% endif %}
+  <div class="fl-main has-gradient-bottom">
+    {% set heading_state = namespace(headings=0, leading_conditional_run=True) %}
+    {% set block_level = 1 %}
+    {% for block in page.content %}
+      {% set block_position = "block-" ~ loop.index ~ "-" ~ block.block_type %}
+
+      {% if block.value.has_heading %}
+        {% set block_has_display_conditions = block.value.has_display_conditions %}
+        {% set block_level = 1 if heading_state.headings == 0 or (heading_state.leading_conditional_run and block_has_display_conditions) else 2 %}
+        {% set heading_state.headings = heading_state.headings + 1 %}
+        {% if not block_has_display_conditions %}
+          {% set heading_state.leading_conditional_run = False %}
+        {% endif %}
+      {% endif %}
+
+      {% include_block block %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block js %}
+  {% if uitour_destination %}
+    {{ js_bundle('cms_smart_link') }}
+  {% endif %}
+{% endblock %}
