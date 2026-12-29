@@ -49,6 +49,7 @@ def test_page_at_smartling_is_locked_for_an_editor_and_not_for_a_superuser(page_
 
     assert lock.for_user(editor_user) is True
     assert lock.for_user(superuser) is False
+    assert lock.get_description(editor_user) == "This page is being translated in Smartling into French."
 
 
 @pytest.mark.parametrize(
