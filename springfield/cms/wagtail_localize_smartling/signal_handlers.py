@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 def report_sync_failure(sender, instance, exception, permanent, **kwargs):
     """Report a Smartling job that has stopped being retried."""
     if not permanent:
-        logger.warning("Smartling job %s failed to sync and will be retried", instance.pk)
+        logger.warning("Smartling job %s failed to sync and will be included in the next sync run", instance.pk)
         return
 
     try:
