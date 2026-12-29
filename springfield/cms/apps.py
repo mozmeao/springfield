@@ -47,9 +47,9 @@ class CmsConfig(AppConfig):
     @staticmethod
     def _connect_smartling_receivers():
         """Send a Smartling job that can no longer be synced to Sentry."""
-        # Imported here because importing the module connects its receiver, and the
-        # library it imports pulls in Wagtail models, which cannot be imported while
-        # the app registry is still loading.
+        # Imported inside this method because importing the module connects its
+        # receiver, which belongs in app startup, rather than to any import of
+        # this AppConfig.
         from springfield.cms.wagtail_localize_smartling import signal_handlers  # noqa: F401
 
     @staticmethod
