@@ -18,6 +18,7 @@ from wagtail.admin.panels import FieldPanel
 from wagtail.models import Locale, Page as WagtailBasePage, Site
 from wagtail.search import index
 from wagtail_localize.fields import SynchronizedField
+from wagtail_localize_smartling.locks import PendingTranslationLockMixin
 
 from lib import l10n_utils
 from springfield.base.i18n import normalize_language
@@ -161,7 +162,7 @@ class PromotedPageMixin(models.Model):
 
 
 @method_decorator(never_cache, name="serve_password_required_response")
-class AbstractSpringfieldCMSPage(WagtailBasePage):
+class AbstractSpringfieldCMSPage(PendingTranslationLockMixin, WagtailBasePage):
     """Base page class for all Wagtail pages within Springfield
 
     Things we do to in particular are:
