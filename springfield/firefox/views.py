@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import hashlib
 import hmac
+import logging
 import re
 from collections import OrderedDict
 from urllib.parse import urlparse
@@ -33,6 +34,8 @@ from springfield.firefox.firefox_details import (
 from springfield.firefox.redirects import validate_param_value
 from springfield.newsletter.forms import NewsletterFooterForm
 from springfield.releasenotes import version_re
+
+logger = logging.getLogger(__name__)
 
 UA_REGEXP = re.compile(r"Firefox/(%s)" % version_re)
 
@@ -76,7 +79,10 @@ class InstallerHelpView(L10nTemplateView):
         ctx["installer_arch"] = None
 
         if installer_arch is not None:
-            ctx["installer_arch"] = {"1": "win", "2": "win64", "3": "win64-aarch64"}[installer_arch]
+            try:
+                ctx["installer_arch"] = {"1": "win", "2": "win64", "3": "win64-aarch64"}[installer_arch]
+            except KeyError:
+                logger.warning("Got a bad installer_arch value in InstallerHelpView: %r", installer_arch)
 
         if installer_lang and installer_lang in firefox_desktop.languages:
             ctx["installer_lang"] = installer_lang
