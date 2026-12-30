@@ -7,9 +7,9 @@
 # dependencies = ["defusedxml==0.7.1"]
 # ///
 
-"""Print a PR's project coverage, and its change from a base branch, as markdown.
+"""Print a PR's project coverage, and its change from main, as markdown.
 
-Usage: pipx run coverage_summary.py BASE_COVERAGE_XML PR_COVERAGE_XML BASE_BRANCH
+Usage: pipx run coverage_summary.py BASE_COVERAGE_XML PR_COVERAGE_XML
 
 A missing or unreadable file is reported in the output instead of failing, because the
 coverage report must never fail CI.
@@ -29,16 +29,16 @@ def get_line_rate_percent(coverage_xml_path: Path) -> float | None:
         return None
 
 
-def build_summary(base_percent: float | None, pr_percent: float | None, base_branch: str) -> str:
+def build_summary(base_percent: float | None, pr_percent: float | None) -> str:
     """Return the markdown summary for the PR comment."""
     if pr_percent is None:
         return "No coverage report was produced for this PR."
 
     summary = f"**Project coverage:** {pr_percent:.2f}%"
     if base_percent is None:
-        summary += f" (no baseline from {base_branch} was found)"
+        summary += " (no baseline from main was found)"
     else:
-        summary += f" ({pr_percent - base_percent:+.2f} percentage points vs {base_branch} at {base_percent:.2f}%)"
+        summary += f" ({pr_percent - base_percent:+.2f} percentage points vs main at {base_percent:.2f}%)"
     return summary
 
 
@@ -47,6 +47,5 @@ if __name__ == "__main__":
     summary = build_summary(
         base_percent=get_line_rate_percent(base_coverage_path),
         pr_percent=get_line_rate_percent(pr_coverage_path),
-        base_branch=sys.argv[3],
     )
     print(summary)
