@@ -192,3 +192,55 @@ class TestInstallerHelp(TestCase):
             platform="desktop",
             force_arch=None,
         )
+
+    def test_invalid_installer_arch_is_ignored(self):
+        self.client.get(
+            self.url,
+            {
+                "channel": "beta",
+                "installer_arch": "6502",
+            },
+        )
+
+        self.button_mock.assert_called_once_with(
+            "beta",
+            alt_copy=Markup("Download Now"),
+            button_class="mzp-t-md",
+            force_direct=True,
+            force_full_installer=True,
+            locale=None,
+            platform="desktop",
+            force_arch=None,
+        )
+
+    def test_invalid_installer_arch_is_logged(self):
+        with self.assertLogs(level="WARNING") as logs:
+            self.client.get(
+                self.url,
+                {
+                    "channel": "beta",
+                    "installer_arch": "6502",
+                },
+            )
+
+        self.assertTrue(any("installer_arch" in message and "6502" in message for message in logs.output))
+
+    def test_installer_arch_uses_expected_mapping(self):
+        self.client.get(
+            self.url,
+            {
+                "channel": "beta",
+                "installer_arch": "2",
+            },
+        )
+
+        self.button_mock.assert_called_once_with(
+            "beta",
+            alt_copy=Markup("Download Now"),
+            button_class="mzp-t-md",
+            force_direct=True,
+            force_full_installer=True,
+            locale=None,
+            platform="desktop",
+            force_arch="win64",
+        )
