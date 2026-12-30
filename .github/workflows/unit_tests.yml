@@ -140,6 +140,12 @@ jobs:
             --compare-branch="origin/$BASE_REF" --ignore-staged --ignore-unstaged \
             --format markdown:patch.md \
             || echo "::warning::diff-cover could not work out patch coverage"
+          # diff-cover's markdown uses H1 and H2 headings. Demote them so they nest under the
+          # report's "Python coverage" H2.
+          if [ -f patch.md ]; then
+            sed -i -e 's/^# Diff Coverage$/### Diff Coverage/' -e 's/^## Diff: /#### Diff: /' \
+              -e 's/^## Summary$/#### Summary/' patch.md
+          fi
           # GitHub rejects comment bodies over 65,536 characters, so a patch section that would
           # push the comment past that is left in the job summary and linked from the comment.
           cp report.md comment.md
