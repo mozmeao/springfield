@@ -69,21 +69,25 @@ jobs:
           path: python_coverage
 
   coverage-report:
-    # Reports this PR's Python coverage against the latest main run. It is informational, so every
-    # step that can fail is allowed to, and the job always passes.
+    # Reports this PR's Python coverage against the latest run on its base branch. It is
+    # informational, so it can never fail the workflow. It also runs when test-python fails, so the
+    # PR comment never keeps showing an earlier push's numbers.
     name: Coverage report
     needs: test-python
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request'
+    continue-on-error: true
     permissions:
       contents: read
-      actions: read  # Find main's latest run and download its coverage
+      actions: read  # Find the base branch's latest run and download its coverage
       pull-requests: write  # Post the report as a PR comment
     env:
-      GH_TOKEN: ${{ github.token }}
+      # GH_TOKEN is set only on the steps that call the GitHub API, so code that pipx installs
+      # from PyPI never sees it.
       GH_REPO: ${{ github.repository }}
       BASE_REF: ${{ github.base_ref }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       MARKER: "<!-- coverage-report -->"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,14 +100,23 @@ jobs:
         with:
           name: coverage-results
           path: pr_cov
-      - name: "Download the latest main coverage"
+      - name: "Download the base branch's latest coverage"
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(gh run list --workflow unit_tests.yml --branch main --event push \
-            --status success --limit 1 --json databaseId --jq '.[0].databaseId')" || true
-          if [ -n "$run_id" ]; then
-            gh run download "$run_id" --name coverage-results --dir base_cov \
-              || echo "::warning::Could not download coverage from main run $run_id"
-          fi
+          # Push runs only happen on main, so a PR into another branch (main-freeze during a code
+          # freeze) falls back to main's coverage. The summary names the branch it used.
+          for branch in "$BASE_REF" main; do
+            run_id="$(gh run list --workflow unit_tests.yml --branch "$branch" --event push \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')" || true
+            if [ -n "$run_id" ]; then
+              mkdir -p base_cov
+              echo "$branch" > base_cov/branch
+              gh run download "$run_id" --name coverage-results --dir base_cov \
+                || echo "::warning::Could not download coverage from $branch run $run_id"
+              break
+            fi
+          done
       - name: "Build the coverage report"
         run: |
           # coverage.xml is written in the test container, whose checkout is at /app. Point its
@@ -113,7 +126,9 @@ jobs:
             echo "$MARKER"
             echo "## Python coverage"
             echo
-            pipx run .github/scripts/coverage_summary.py base_cov/coverage.xml pr_cov/coverage.xml \
+            base_branch="$(cat base_cov/branch 2>/dev/null || echo main)"
+            pipx run .github/scripts/coverage_summary.py \
+              base_cov/coverage.xml pr_cov/coverage.xml "$base_branch" \
               || echo "Project coverage could not be worked out."
             echo
             # test-python passes `-m "not slow"` on PRs only.
@@ -125,21 +140,38 @@ jobs:
             --compare-branch="origin/$BASE_REF" --ignore-staged --ignore-unstaged \
             --format markdown:patch.md \
             || echo "::warning::diff-cover could not work out patch coverage"
-          if [ -f patch.md ]; then cat patch.md >> report.md; fi
+          # GitHub rejects comment bodies over 65,536 characters, so a patch section that would
+          # push the comment past that is left in the job summary and linked from the comment.
+          cp report.md comment.md
+          if [ -f patch.md ]; then
+            cat patch.md >> report.md
+            if [ "$(cat comment.md patch.md | wc -c)" -le 60000 ]; then
+              cat patch.md >> comment.md
+            else
+              echo "Patch coverage is too long for a comment. See the [job summary]($RUN_URL)." >> comment.md
+            fi
+          fi
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - name: "Post or update the PR comment"
         # Fork PRs get a read-only token, so they only get the job summary above.
         if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The lookup runs on its own, not in a pipeline, so a failed API call is caught here
+          # instead of leaving comment_id empty and posting a duplicate comment.
           # shellcheck disable=SC2016 # $ENV.MARKER is read by jq, not expanded by the shell
-          comment_id="$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
-            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($ENV.MARKER))) | .id' \
-            | head -n1)"
+          if ! comment_ids="$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($ENV.MARKER))) | .id')"; then
+            echo "::warning::Could not look up the existing coverage comment, so none was posted"
+            exit 0
+          fi
+          comment_id="$(head -n1 <<< "$comment_ids")"
           if [ -n "$comment_id" ]; then
-            gh api --method PATCH "repos/$GH_REPO/issues/comments/$comment_id" -F body=@report.md > /dev/null \
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$comment_id" -F body=@comment.md > /dev/null \
               || echo "::warning::Could not update the coverage comment"
           else
-            gh pr comment "$PR_NUMBER" --body-file report.md \
+            gh pr comment "$PR_NUMBER" --body-file comment.md \
               || echo "::warning::Could not post the coverage comment"
           fi
 
