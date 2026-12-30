@@ -193,7 +193,7 @@ class TestInstallerHelp(TestCase):
             force_arch=None,
         )
 
-    def test_invalid_installer_arch_is_ignored(self):
+    def test_invalid_installer_arch_is_ignored(self) -> None:
         self.client.get(
             self.url,
             {

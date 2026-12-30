@@ -82,7 +82,7 @@ class InstallerHelpView(L10nTemplateView):
             try:
                 ctx["installer_arch"] = {"1": "win", "2": "win64", "3": "win64-aarch64"}[installer_arch]
             except KeyError:
-                logger.warning("Got a bad installer_arch value in InstallerHelpview: %s", installer_arch)
+                logger.warning("Got a bad installer_arch value in InstallerHelpView: %r", installer_arch)
 
         if installer_lang and installer_lang in firefox_desktop.languages:
             ctx["installer_lang"] = installer_lang
