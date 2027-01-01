@@ -84,7 +84,7 @@ dev = [
     "pytest-mock==3.17.0",
     "pytest-rerunfailures==16.7",
     "pytest-selenium==4.1.0",
-    "pytest-xdist==3.8.0",
+    "pytest-xdist==3.9.0",
     "responses==0.26.3",
     "ruff==0.17.6",
     # Pinned: 4.52.0 rebuilt the getAttribute and isDisplayed atoms from TypeScript, and the
@@ -92,7 +92,7 @@ dev = [
     # the IE SauceLabs integration job then fails with "Error executing JavaScript". Hold here
     # until the IE job is removed or upstream ships ES5 atoms (SeleniumHQ/selenium#18175).
     "selenium==4.51.0",
-    "translate-toolkit==3.21.1",
+    "translate-toolkit==3.21.4",
     "wagtail-factories==4.5.0",
     # Related to moz-l10n-lint, used in CI
     "cl-ext.lang==0.1.0",
