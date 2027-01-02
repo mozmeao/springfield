@@ -79,6 +79,19 @@ class TestReleaseViews(TestCase):
         assert rel.version == "24.5.0"
         assert rel.channel == "ESR"
 
+    @override_settings(DEV=False)
+    def test_get_esr_release_versions_with_draft_at_same_url(self) -> None:
+        release = views.get_release_or_404("24.5.0", "Firefox")
+        assert release.channel == "ESR"
+        release.pk = None
+        release.channel = "Release"
+        release.is_public = False
+        release.save()
+
+        self.addCleanup(caches["release-notes"].clear)
+        assert views.get_release_or_404(release.version, "Firefox", include_drafts=True).channel == "Release"
+        assert views.get_esr_release_versions() == {"45.0esr"}
+
     def test_get_release_or_404_endswith_esr(self):
         rel = views.get_release_or_404("45.0esr", "Firefox")
         assert rel.version == "45.0esr"
