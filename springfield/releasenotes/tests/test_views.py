@@ -2,7 +2,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+
+from django.test import RequestFactory
 
 import pytest
 
@@ -186,49 +188,47 @@ def test_releases_index__esr_annotation(render_mock, rf):
     )
 
 
-@patch("springfield.firefox.views.l10n_utils.render")
-def test_releases_index__esr_suffixed_point_release_not_duplicated(render_mock, rf):
-    """Some older ESR trains kept the "esr" suffix on point releases too, not
-    just the baseline (e.g. real historical ESR-channel rows "115.0.2" *and*
-    "115.0.2esr" both exist). The unsuffixed form is already a real
-    firefox_history_stability_releases entry that the main loop flags as ESR
-    via normalized-set membership -- the raw suffixed form must not also get
-    injected as a "missing baseline", or it renders as a second, identical-
-    looking "115.0.2 ESR" pill next to the first."""
-    mock_major_releases_val = {"115.0": "2023-07-04"}
-    mock_minor_releases_val = {"115.0.2": "2023-07-11"}
-    mock_esr_versions = {"115.0.2esr"}
-    mock_release_versions = set()
-
-    request = rf.get("/")
-
+@pytest.mark.parametrize(
+    "stability_versions, esr_versions, release_versions, expected_minor, expected_esr",
+    [
+        pytest.param(["115.0.2"], {"115.0.2esr"}, set(), [], ["115.0.2esr"], id="suffixed-esr-only"),
+        pytest.param(["115.0.3"], {"115.0.3esr"}, {"115.0.3"}, ["115.0.3"], ["115.0.3esr"], id="separate-channel-urls"),
+        pytest.param(["115.0.2"], {"115.0.2", "115.0.2esr"}, {"115.0.2"}, ["115.0.2"], ["115.0.2esr"], id="shared-url-with-esr-alternative"),
+        pytest.param(["115.1.0"], {"115.1esr", "115.1.0"}, set(), [], ["115.1.0"], id="duplicate-esr-notes"),
+        pytest.param(["115.1.0"], {"115.1esr"}, set(), [], ["115.1esr"], id="short-version-only"),
+        pytest.param(["115.1", "115.1.0"], {"115.1esr", "115.1.0"}, set(), [], ["115.1.0"], id="both-stability-spellings"),
+        pytest.param(
+            [],
+            {"115.0esr", "115.2.0", "115.02.0", "115.2.0.0", "115.10.0", "0115.3.0", "115.8..1", "115.1.2.3.4"},
+            set(),
+            [],
+            ["115.0esr", "115.02.0", "115.2.0", "115.2.0.0", "0115.3.0", "115.10.0"],
+            id="distinct-esr-versions-outside-stability",
+        ),
+    ],
+)
+@patch("springfield.releasenotes.views.l10n_utils.render")
+def test_releases_index__esr_links(
+    render_mock: MagicMock,
+    rf: RequestFactory,
+    stability_versions: list[str],
+    esr_versions: set[str],
+    release_versions: set[str],
+    expected_minor: list[str],
+    expected_esr: list[str],
+) -> None:
     with (
-        patch("springfield.releasenotes.views.firefox_desktop") as mock_firefox_desktop,
-        patch("springfield.releasenotes.views.get_esr_release_versions", return_value=mock_esr_versions),
-        patch("springfield.releasenotes.views.get_release_channel_versions", return_value=mock_release_versions),
+        patch("springfield.releasenotes.views.firefox_desktop") as firefox_desktop,
+        patch("springfield.releasenotes.views.get_esr_release_versions", return_value=esr_versions),
+        patch("springfield.releasenotes.views.get_release_channel_versions", return_value=release_versions),
     ):
-        mock_firefox_desktop.firefox_history_major_releases = mock_major_releases_val
-        mock_firefox_desktop.firefox_history_stability_releases = mock_minor_releases_val
+        firefox_desktop.firefox_history_major_releases = {"115.0": "2023-07-04"}
+        firefox_desktop.firefox_history_stability_releases = dict.fromkeys(stability_versions)
+        releases_index(rf.get("/"), "Firefox")
 
-        releases_index(request, "Firefox")
-
-    expected_data = {
-        "releases": [
-            (
-                115.0,
-                {
-                    "major": "115.0",
-                    "minor": [],
-                    "minor_esr": ["115.0.2"],
-                },
-            ),
-        ],
-    }
-    render_mock.assert_called_once_with(
-        request,
-        "firefox/releases/index.html",
-        expected_data,
-    )
+    [(_, group)] = render_mock.call_args.args[2]["releases"]
+    assert group["minor"] == expected_minor
+    assert group["minor_esr"] == expected_esr
 
 
 @patch("springfield.firefox.views.l10n_utils.render")
